@@ -504,6 +504,7 @@ private fun DemuShell(
                 TabRow(
                     tabs = weekModes.map { it.second },
                     selectedTabIndex = weekModes.indexOfFirst { it.first == weekMode }.coerceAtLeast(0),
+                    height = 32.dp,
                     onTabSelected = { idx ->
                         weekMode = weekModes[idx].first
                         prefs.edit().putString("week_mode", weekMode).apply()
@@ -514,6 +515,8 @@ private fun DemuShell(
                 TextField(
                     state = semesterStartState,
                     label = "学期起始日（周一，格式 2026-02-23）",
+                    insideMargin = DpSize(12.dp, 6.dp),
+                    textStyle = MiuixTheme.textStyles.body2,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -561,6 +564,7 @@ private fun DemuShell(
                 TabRow(
                     tabs = dayNames.map { "周$it" },
                     selectedTabIndex = selDay - 1,
+                    height = 32.dp,
                     onTabSelected = { idx ->
                         save(schedule) // 切换天前保存当前天（开启自动同步则顺手推送）
                         selDay = idx + 1
@@ -593,6 +597,8 @@ private fun DemuShell(
                         TextField(
                             state = nameState,
                             label = if (c != null && c.teacher.isNotEmpty()) "教师：${c.teacher}" else "课程名",
+                            insideMargin = DpSize(12.dp, 4.dp),
+                            textStyle = MiuixTheme.textStyles.body2,
                             modifier = Modifier
                                 .weight(1f)
                                 .onFocusChanged { if (!it.isFocused) save(schedule) }
@@ -607,8 +613,18 @@ private fun DemuShell(
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton("节次时间", onClick = { showPeriods = true }, modifier = Modifier.weight(1f))
-                    TextButton("清空课程", onClick = { showClear = true }, modifier = Modifier.weight(1f))
+                    TextButton(
+                        "节次时间", onClick = { showPeriods = true },
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        textStyle = MiuixTheme.textStyles.body2,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        "清空课程", onClick = { showClear = true },
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        textStyle = MiuixTheme.textStyles.body2,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
