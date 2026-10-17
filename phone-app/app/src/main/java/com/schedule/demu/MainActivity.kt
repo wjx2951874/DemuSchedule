@@ -57,6 +57,7 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import java.io.File
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
 
@@ -323,10 +324,10 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                     TextButton("设为本周一", onClick = {
                         val c = Calendar.getInstance()
                         c.add(Calendar.DAY_OF_YEAR, -(c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
-                        semesterStartState.edit { text = AbWeek.format(c) }
+                        semesterStartState.edit { it.text = AbWeek.format(c) }
                     }, modifier = Modifier.weight(1f))
                     TextButton("清除", onClick = {
-                        semesterStartState.edit { text = "" }
+                        semesterStartState.edit { it.text = "" }
                     }, modifier = Modifier.weight(1f))
                     Button(
                         onClick = {
@@ -383,7 +384,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                             val c = schedule.courses.firstOrNull { it.dow == dow && it.period == p.id }
                             val courseColor = if (c != null) CourseColors.argb(CourseColors.of(c.name)) else 0
                             val bg = if (c != null) {
-                                courseColor and 0x66FFFFFF.toInt() // 半透明色块
+                                androidx.compose.ui.graphics.Color(courseColor and 0x66FFFFFF.toInt()) // 半透明色块
                             } else {
                                 MiuixTheme.colorScheme.surfaceContainer
                             }
@@ -392,7 +393,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                                     .weight(1f)
                                     .padding(3.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(androidx.compose.ui.graphics.Color(bg))
+                                    .background(bg)
                                     .clickable { editCell = Pair(dow, p.id) }
                                     .padding(3.dp),
                                 contentAlignment = Alignment.Center
@@ -565,7 +566,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                                 }
                             )
                         },
-                        colors = ButtonDefaults.buttonColorsSecondary(),
+                        colors = ButtonDefaults.buttonColors(),
                         cornerRadius = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
