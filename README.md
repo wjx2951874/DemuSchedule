@@ -83,12 +83,21 @@ export ANDROID_HOME=/path/to/sdk
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## 下载构建产物
+
+GitHub Actions 每次推送都会自动构建双端，并把产物发布到 Release：
+
+- Release 页面：https://github.com/wjx2951874/demu-schedule/releases/tag/v1.0.0
+- `com.schedule.demu.debug.1.0.0.rpk` — 手环端安装包
+- `app-debug.apk` — 安卓调试版（含完整日志，推荐先用它）
+- `app-release.apk` — 安卓正式版（体积更小）
+
 ## 安装到手环（官方接入通道）
 
 1. 手机安装小米运动健康 App 并配对手环 9
 2. 手环进入「设备工厂设置 → ThirdAppDemo」
 3. `click to input package name` 输入：`com.schedule.demu`
-4. `install third app` 选择手环端构建出的 `com.schedule.demu.debug.1.0.0.rpk`
+4. `install third app` 选择 Release 里的 `com.schedule.demu.debug.1.0.0.rpk`
 5. 手机安装 `app-debug.apk`，打开 Demu课程表
 6. 点「刷新设备」→「申请权限」（首次需在手环确认 DEVICE_MANAGER / NOTIFY）
 7. 编辑课程后点「同步到手环」，手环端即显示课程表
