@@ -70,6 +70,11 @@ dependencies {
     implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4'
     implementation 'top.yukonga.miuix.kmp:miuix-icons-android:0.9.4'
 
+    // 弹窗兜底返回分发器（HyperFlow beta31 根治 miuix 菜单闪退：OverlaySpinnerPreference 等
+    // 提层后需要 LocalNavigationEventDispatcherOwner 兜底，否则点击即崩）
+    implementation 'androidx.navigationevent:navigationevent-compose:1.1.2'
+    implementation 'androidx.navigationevent:navigationevent:1.1.2'
+
     // CSES（奶酪课程表 / ClassIsland）YAML 课表解析
     implementation 'org.yaml:snakeyaml:2.3'
 }

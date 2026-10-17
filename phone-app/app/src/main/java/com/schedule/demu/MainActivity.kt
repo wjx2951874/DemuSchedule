@@ -33,6 +33,10 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +47,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -149,11 +152,23 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
             navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000) { dark }
         )
     }
+    // 弹窗兜底返回分发器（HyperFlow beta31 根治）：miuix 菜单/气泡（外观 OverlaySpinnerPreference 等）
+    // 提层到独立 composition 后读不到 entry 内的 owner，NavigationBackHandler 直接抛
+    // "No NavigationEventDispatcher was provided" 闪退。这里在最外层提供空 dispatcher 兜底，
+    // 与 beta AppNavigation 完全一致。
+    val fallbackDispatcher = remember { NavigationEventDispatcher() }
+    val fallbackOwner = remember(fallbackDispatcher) {
+        object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = fallbackDispatcher
+        }
+    }
     MiuixTheme(controller = controller) {
-        DemuShell(sync, store, prefs, themeMode, onThemeChange = { mode ->
-            themeMode = mode
-            prefs.edit().putString("theme_mode", mode).apply()
-        })
+        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides fallbackOwner) {
+            DemuShell(sync, store, prefs, themeMode, onThemeChange = { mode ->
+                themeMode = mode
+                prefs.edit().putString("theme_mode", mode).apply()
+            })
+        }
     }
 }
 
