@@ -1,0 +1,203 @@
+<template>
+	<div class="page">
+		<!-- 顶部 -->
+		<div class="top">
+			<text class="title">设置</text>
+			<div class="top-right">
+				<text class="date">本机设置</text>
+			</div>
+		</div>
+
+		<div class="list">
+			<!-- 课前提醒 -->
+			<div class="row" @click="toggleRemind">
+				<text class="cell-label">课前提醒</text>
+				<text class="cell-value {{ remindClass }}">{{ remindLabel }}</text>
+			</div>
+
+			<!-- 提前提醒 -->
+			<div class="row">
+				<text class="cell-label">提前提醒</text>
+				<div class="stepper">
+					<text class="step-btn" @click.stop="decMinutes">－</text>
+					<text class="step-val">{{ remindMinutes }}分</text>
+					<text class="step-btn" @click.stop="incMinutes">＋</text>
+				</div>
+			</div>
+
+			<!-- 周型 -->
+			<div class="row" @click="cycleWeekType">
+				<text class="cell-label">周型</text>
+				<text class="cell-value">{{ weekTypeLabel }}</text>
+			</div>
+
+			<!-- 编辑课程 -->
+			<div class="row" @click="goEdit">
+				<text class="cell-label">编辑课程</text>
+				<text class="cell-value dim">进入</text>
+			</div>
+		</div>
+
+		<text class="empty-tip">设置仅保存在手环本地，不会被手机同步覆盖</text>
+
+		<!-- 底部导航 -->
+		<div class="tabbar">
+			<div class="tab" @click="goToday">
+				<text class="tab-text">今日</text>
+			</div>
+			<div class="tab" @click="goWeek">
+				<text class="tab-text">本周</text>
+			</div>
+			<div class="tab active" @click="goSettings">
+				<text class="tab-text active-text">设置</text>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+import storage from '@system.storage';
+
+export default {
+	private: {
+		remindLabel: '关',
+		remindClass: 'off',
+		remindMinutes: 5,
+		weekTypeLabel: '自动',
+		_baseMinutes: 5,
+		_scheduleEnabled: false
+	},
+	onReady() {
+		this.load();
+	},
+	onShow() {
+		this.load();
+	},
+	load() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				let baseMinutes = 5;
+				let schEnabled = false;
+				if (data && data !== '') {
+					try {
+						const sch = JSON.parse(data);
+						if (sch && sch.remind) {
+							if (typeof sch.remind.minutes === 'number') baseMinutes = sch.remind.minutes;
+							schEnabled = !!sch.remind.enabled;
+						}
+					} catch (e) {}
+				}
+				this._baseMinutes = baseMinutes;
+				this._scheduleEnabled = schEnabled;
+				this.loadLocal();
+			},
+			fail: () => {
+				this.loadLocal();
+			}
+		});
+	},
+	loadLocal() {
+		// 提醒开关：手环本地覆盖（remind_on）优先，否则用手机课表配置
+		storage.get({
+			key: 'remind_on',
+			default: '',
+			success: (ov) => {
+				let on = this._scheduleEnabled;
+				if (ov === '1') on = true;
+				else if (ov === '0') on = false;
+				this.applyRemind(on);
+			},
+			fail: () => {
+				this.applyRemind(this._scheduleEnabled);
+			}
+		});
+		// 提前分钟：本地覆盖（remind_minutes）优先，否则用手机配置
+		storage.get({
+			key: 'remind_minutes',
+			default: '',
+			success: (ov) => {
+				const v = ov !== '' && !isNaN(parseInt(ov, 10)) ? parseInt(ov, 10) : this._baseMinutes;
+				this.remindMinutes = v;
+			},
+			fail: () => {
+				this.remindMinutes = this._baseMinutes;
+			}
+		});
+		// 周型：''自动 '1'单周 '2'双周
+		storage.get({
+			key: 'week_override',
+			default: '',
+			success: (ov) => {
+				this.weekTypeLabel = ov === '1' ? '单周' : ov === '2' ? '双周' : '自动';
+			},
+			fail: () => {}
+		});
+	},
+	applyRemind(on) {
+		this.remindLabel = on ? '开' : '关';
+		this.remindClass = on ? 'on' : 'off';
+	},
+	toggleRemind() {
+		const next = this.remindClass !== 'on';
+		storage.set({
+			key: 'remind_on',
+			value: next ? '1' : '0',
+			fail: (d, code) => {
+				console.log('remind_on set fail', code);
+			}
+		});
+		this.applyRemind(next);
+	},
+	incMinutes() {
+		if (this.remindMinutes < 60) {
+			this.remindMinutes++;
+			this.saveMinutes();
+		}
+	},
+	decMinutes() {
+		if (this.remindMinutes > 1) {
+			this.remindMinutes--;
+			this.saveMinutes();
+		}
+	},
+	saveMinutes() {
+		storage.set({
+			key: 'remind_minutes',
+			value: String(this.remindMinutes),
+			fail: (d, code) => {
+				console.log('remind_minutes set fail', code);
+			}
+		});
+	},
+	cycleWeekType() {
+		const next = this.weekTypeLabel === '自动' ? '1' : this.weekTypeLabel === '单周' ? '2' : '';
+		this.weekTypeLabel = next === '1' ? '单周' : next === '2' ? '双周' : '自动';
+		storage.set({
+			key: 'week_override',
+			value: next,
+			fail: (d, code) => {
+				console.log('week_override set fail', code);
+			}
+		});
+	},
+	goToday() {
+		router.replace({ uri: 'pages/index' });
+	},
+	goWeek() {
+		router.replace({ uri: 'pages/week' });
+	},
+	goSettings() {
+		router.replace({ uri: 'pages/settings' });
+	},
+	goEdit() {
+		router.replace({ uri: 'pages/edit' });
+	}
+};
+</script>
+
+<style>
+@import '../../style/comm.css';
+</style>

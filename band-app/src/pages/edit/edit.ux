@@ -1,0 +1,217 @@
+<import name="input-method" src="../../components/InputMethod/InputMethod.ux"></import>
+<template>
+	<div class="page">
+		<!-- 顶部 -->
+		<div class="top">
+			<text class="title">编辑课程</text>
+			<div class="top-right">
+				<text class="date">保存在手环</text>
+			</div>
+		</div>
+
+		<!-- 星期选择 -->
+		<div class="days">
+			<div class="day {{ selDow === $item.v ? 'active' : '' }}" for="{{ days }}" @click="selectDay($item.v)">
+				<text class="day-text {{ selDow === $item.v ? 'active-text' : '' }}">{{ $item.label }}</text>
+			</div>
+		</div>
+
+		<!-- 时段列表 -->
+		<div class="list">
+			<div class="row" for="{{ periodList }}" @click="openEdit($item)">
+				<text class="cell-period">{{ $item.periodName }}</text>
+				<text class="cell-time">{{ $item.start }}-{{ $item.end }}</text>
+				<div class="cell-main">
+					<text class="cell-name" if="{{ $item.courseName }}">{{ $item.courseName }}</text>
+					<text class="cell-name dim" if="{{ !$item.courseName }}">自习</text>
+				</div>
+				<text class="cell-week">›</text>
+			</div>
+		</div>
+
+		<!-- 编辑浮层 -->
+		<div class="mask" if="{{ editPeriod > 0 }}" @click="closeEdit">
+			<div class="edit-card" @click.stop>
+				<text class="edit-title">{{ editPeriodName }} · 周{{ weekChar }}</text>
+				<text class="edit-name" if="{{ courseName }}">{{ courseName }}</text>
+				<text class="edit-name dim" if="{{ !courseName }}">（空）此节为自习</text>
+
+				<div class="quick-row" if="{{ quickNames.length > 0 }}">
+					<text class="quick-label">快速选择</text>
+					<div class="quick-list">
+						<text class="quick-chip" for="{{ quickNames }}" @click="pickName($item)">{{ $item }}</text>
+					</div>
+				</div>
+
+				<div class="btn-row">
+					<text class="edit-btn" @click="toggleIme">{{ showIme ? '收起键盘' : '打字输入' }}</text>
+					<text class="edit-btn" @click="clearName">清除</text>
+					<text class="edit-btn primary" @click="saveEdit">完成</text>
+				</div>
+			</div>
+		</div>
+
+		<!-- 输入法（打字编辑） -->
+		<input-method screentype="pill-shaped" keyboardtype="QWERTY" maxlength="8" hide="{{ !showIme }}" @complete="onImeComplete"></input-method>
+
+		<!-- 底部导航 -->
+		<div class="tabbar">
+			<div class="tab" @click="goToday">
+				<text class="tab-text">今日</text>
+			</div>
+			<div class="tab" @click="goWeek">
+				<text class="tab-text">本周</text>
+			</div>
+			<div class="tab" @click="goSettings">
+				<text class="tab-text">设置</text>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+import storage from '@system.storage';
+import { normalizeSchedule, dow, periodName } from '../../common/schedule';
+
+export default {
+	private: {
+		schedule: null,
+		days: [
+			{ v: 1, label: '一' },
+			{ v: 2, label: '二' },
+			{ v: 3, label: '三' },
+			{ v: 4, label: '四' },
+			{ v: 5, label: '五' },
+			{ v: 6, label: '六' },
+			{ v: 7, label: '日' }
+		],
+		selDow: 1,
+		weekChar: '一',
+		periodList: [],
+		quickNames: [],
+		editPeriod: 0,
+		editPeriodName: '',
+		courseName: '',
+		showIme: false
+	},
+	onReady() {
+		this.selDow = dow(new Date());
+		this.load();
+	},
+	onShow() {
+		this.selDow = dow(new Date());
+		this.load();
+	},
+	load() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (data && data !== '') {
+					const r = normalizeSchedule(data);
+					if (r.ok) {
+						this.schedule = r.data;
+					}
+				}
+				this.refresh();
+			},
+			fail: () => {
+				this.refresh();
+			}
+		});
+	},
+	refresh() {
+		this.weekChar = this.days[this.selDow - 1].label;
+		const sch = this.schedule;
+		if (!sch) {
+			this.periodList = [];
+			this.quickNames = [];
+			return;
+		}
+		const ps = sch.periods.slice().sort((a, b) => a.id - b.id);
+		this.periodList = ps.map((p) => {
+			const c = sch.courses.find((x) => x.dow === this.selDow && x.period === p.id);
+			return {
+				id: p.id,
+				start: p.start,
+				end: p.end,
+				periodName: periodName(p),
+				courseName: c && c.name ? c.name : '',
+				hasCourse: !!c
+			};
+		});
+		const names = [];
+		sch.courses.forEach((c) => {
+			if (c.name && names.indexOf(c.name) < 0) names.push(c.name);
+		});
+		this.quickNames = names;
+	},
+	selectDay(v) {
+		this.selDow = v;
+		this.refresh();
+	},
+	toggleIme() {
+		this.showIme = !this.showIme;
+	},
+	openEdit(item) {
+		this.editPeriod = item.id;
+		this.editPeriodName = item.periodName;
+		this.courseName = item.courseName;
+		this.showIme = false;
+	},
+	closeEdit() {
+		this.editPeriod = 0;
+		this.showIme = false;
+	},
+	pickName(n) {
+		this.courseName = n;
+	},
+	clearName() {
+		this.courseName = '';
+	},
+	onImeComplete(e) {
+		if (e && e.content) this.courseName = e.content;
+		this.showIme = false;
+		this.saveEdit();
+	},
+	saveEdit() {
+		if (!this.schedule || !this.editPeriod) return;
+		const sch = this.schedule;
+		const idx = sch.courses.findIndex((c) => c.dow === this.selDow && c.period === this.editPeriod);
+		const name = this.courseName.trim();
+		if (name) {
+			if (idx >= 0) {
+				sch.courses[idx].name = name;
+			} else {
+				sch.courses.push({ dow: this.selDow, period: this.editPeriod, name: name, location: '', week: 0 });
+			}
+		} else if (idx >= 0) {
+			sch.courses.splice(idx, 1);
+		}
+		storage.set({
+			key: 'schedule',
+			value: JSON.stringify(sch),
+			fail: (d, code) => {
+				console.log('schedule set fail', code);
+			}
+		});
+		this.editPeriod = 0;
+		this.showIme = false;
+		this.refresh();
+	},
+	goToday() {
+		router.replace({ uri: 'pages/index' });
+	},
+	goWeek() {
+		router.replace({ uri: 'pages/week' });
+	},
+	goSettings() {
+		router.replace({ uri: 'pages/settings' });
+	}
+};
+</script>
+
+<style>
+@import '../../style/comm.css';
+</style>

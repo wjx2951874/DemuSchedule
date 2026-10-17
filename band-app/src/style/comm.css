@@ -208,3 +208,117 @@
 .day.active {
   background-color: #2b2416;
 }
+
+/* 设置页 */
+.cell-label {
+  flex: 1;
+  font-size: 26px;
+  color: #ffffff;
+}
+.cell-value {
+  font-size: 24px;
+  color: #ffb25e;
+}
+.cell-value.dim {
+  color: #8a93a3;
+}
+.cell-value.on {
+  color: #3ddc84;
+}
+.cell-value.off {
+  color: #8a93a3;
+}
+.stepper {
+  flex-direction: row;
+  align-items: center;
+}
+.step-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  background-color: #1c212b;
+  text-align: center;
+  line-height: 52px;
+  font-size: 30px;
+  color: #ffb25e;
+}
+.step-val {
+  min-width: 72px;
+  text-align: center;
+  font-size: 26px;
+  color: #ffffff;
+}
+
+/* 编辑课程页：浮层 */
+.mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  justify-content: center;
+  align-items: center;
+}
+.edit-card {
+  width: 88%;
+  border-radius: 22px;
+  background-color: #1c2230;
+  padding: 20px 22px;
+  flex-direction: column;
+}
+.edit-title {
+  font-size: 24px;
+  color: #ffb25e;
+}
+.edit-name {
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-top: 6px;
+}
+.edit-name.dim {
+  color: #5c6472;
+}
+.quick-row {
+  margin-top: 14px;
+  flex-direction: column;
+}
+.quick-label {
+  font-size: 22px;
+  color: #8a93a3;
+}
+.quick-list {
+  margin-top: 6px;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.quick-chip {
+  font-size: 24px;
+  color: #ffffff;
+  background-color: #141920;
+  border-radius: 18px;
+  padding: 6px 16px;
+  margin: 4px;
+}
+.btn-row {
+  margin-top: 16px;
+  flex-direction: row;
+  justify-content: space-between;
+}
+.edit-btn {
+  flex: 1;
+  height: 52px;
+  margin: 0 4px;
+  border-radius: 16px;
+  background-color: #141920;
+  text-align: center;
+  line-height: 52px;
+  font-size: 24px;
+  color: #8a93a3;
+}
+.edit-btn.primary {
+  background-color: #2b2416;
+  color: #ffb25e;
+  font-weight: bold;
+}

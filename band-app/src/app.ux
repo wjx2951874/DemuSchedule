@@ -94,9 +94,24 @@ export default {
 	doRemind(schedule) {
 		const now = new Date();
 		const day = dow(now);
-		const minutes = schedule.remind ? schedule.remind.minutes : 5;
 		const keyDate = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
 		const nowMin = now.getHours() * 60 + now.getMinutes();
+		// 提前分钟：手环本地覆盖（storage remind_minutes）优先，否则用课表配置
+		storage.get({
+			key: 'remind_minutes',
+			default: '',
+			success: (ov) => {
+				let minutes = schedule.remind ? schedule.remind.minutes : 5;
+				if (ov !== '' && !isNaN(parseInt(ov, 10))) minutes = parseInt(ov, 10);
+				this.checkPeriods(schedule, day, nowMin, keyDate, minutes);
+			},
+			fail: () => {
+				const minutes = schedule.remind ? schedule.remind.minutes : 5;
+				this.checkPeriods(schedule, day, nowMin, keyDate, minutes);
+			}
+		});
+	},
+	checkPeriods(schedule, day, nowMin, keyDate, minutes) {
 		schedule.periods.forEach((p) => {
 			const c = courseOf(schedule, day, p.id);
 			if (!c) return;

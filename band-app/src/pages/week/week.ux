@@ -42,6 +42,9 @@
 			<div class="tab active" @click="goWeek">
 				<text class="tab-text active-text">本周</text>
 			</div>
+			<div class="tab" @click="goSettings">
+				<text class="tab-text">设置</text>
+			</div>
 		</div>
 	</div>
 </template>
@@ -130,11 +133,25 @@ export default {
 						this.schedule = r.data;
 					}
 				}
-				this.refresh();
+				this.applyWeekOverride(() => this.refresh());
 			},
 			fail: () => {
 				this.refresh();
 			}
+		});
+	},
+	// 本地周型覆盖：手环设置页可强制单/双周（storage week_override: ''自动 '1'单 '2'双），仅影响显示与过滤
+	applyWeekOverride(cb) {
+		storage.get({
+			key: 'week_override',
+			default: '',
+			success: (ov) => {
+				if ((ov === '1' || ov === '2') && this.schedule) {
+					this.schedule.curWeekType = parseInt(ov, 10);
+				}
+				cb && cb();
+			},
+			fail: () => cb && cb()
 		});
 	},
 	refresh() {
@@ -248,6 +265,9 @@ export default {
 	},
 	goWeek() {
 		router.replace({ uri: 'pages/week' });
+	},
+	goSettings() {
+		router.replace({ uri: 'pages/settings' });
 	}
 };
 </script>
