@@ -1,4 +1,4 @@
-// 课程表公共逻辑：数据校验、单双周过滤、当前节次计算（手环端共用）
+// 课程表公共逻辑：数据校验、单双周/周次过滤、当前节次计算（手环端共用）
 
 export const WEEK_ALL = 0; // 每周都有
 export const WEEK_ODD = 1; // 单周
@@ -34,14 +34,30 @@ export function normalizeSchedule(raw) {
       return c && c.dow >= 1 && c.dow <= 7 && c.period >= 1 && c.name;
     })
     .map(function (c) {
-      return {
+      const out = {
         dow: Number(c.dow),
         period: Number(c.period),
         name: String(c.name).slice(0, 20),
         location: c.location ? String(c.location).slice(0, 12) : '',
         week: c.week === WEEK_ODD || c.week === WEEK_EVEN ? Number(c.week) : WEEK_ALL
       };
+      if (c.teacher) out.teacher = String(c.teacher).slice(0, 12);
+      if (Array.isArray(c.weeks) && c.weeks.length) {
+        const ws = c.weeks
+          .map(Number)
+          .filter(function (w) { return w >= 1; });
+        if (ws.length) out.weeks = ws;
+      }
+      return out;
     });
+
+  // 提醒配置：{ enabled, minutes }，分钟为上课前提前量
+  const remind = raw.remind && typeof raw.remind === 'object'
+    ? {
+        enabled: !!raw.remind.enabled,
+        minutes: Math.max(0, Math.min(60, Number(raw.remind.minutes) || 0))
+      }
+    : { enabled: false, minutes: 0 };
 
   return {
     ok: true,
@@ -49,6 +65,9 @@ export function normalizeSchedule(raw) {
       v: raw.v || 1,
       updatedAt: raw.updatedAt || 0,
       curWeekType: raw.curWeekType === WEEK_ODD || raw.curWeekType === WEEK_EVEN ? Number(raw.curWeekType) : WEEK_ALL,
+      curWeek: typeof raw.curWeek === 'number' && raw.curWeek >= 1 ? Number(raw.curWeek) : 0,
+      semesterStart: raw.semesterStart || '',
+      remind: remind,
       periods: cleanedPeriods,
       courses: cleanedCourses
     }
@@ -66,17 +85,25 @@ export function dow(date) {
   return d === 0 ? 7 : d;
 }
 
+// 课程是否在当前周生效：
+// 1) 有 weeks 列表且 schedule.curWeek>0 → 看 curWeek 是否命中
+// 2) 否则按 week 三态 + curWeekType 过滤
+export function courseActive(schedule, c) {
+  if (c.weeks && c.weeks.length && schedule.curWeek > 0) {
+    return c.weeks.indexOf(schedule.curWeek) >= 0;
+  }
+  const wt = schedule.curWeekType;
+  if (wt === WEEK_ODD) return c.week === WEEK_ALL || c.week === WEEK_ODD;
+  if (wt === WEEK_EVEN) return c.week === WEEK_ALL || c.week === WEEK_EVEN;
+  return true;
+}
+
 // 取某天某节次的课程（应用单双周过滤），无则返回 null
 export function courseOf(schedule, day, period) {
   if (!schedule) return null;
   let list = schedule.courses.filter(function (c) {
-    return c.dow === day && c.period === period;
+    return c.dow === day && c.period === period && courseActive(schedule, c);
   });
-  if (schedule.curWeekType === WEEK_ODD) {
-    list = list.filter(function (c) { return c.week === WEEK_ALL || c.week === WEEK_ODD; });
-  } else if (schedule.curWeekType === WEEK_EVEN) {
-    list = list.filter(function (c) { return c.week === WEEK_ALL || c.week === WEEK_EVEN; });
-  }
   return list.length ? list[0] : null;
 }
 
@@ -109,4 +136,11 @@ export function currentPeriod(schedule, now) {
     if (!next && p.start > hm) next = p;
   });
   return { current: cur, next: next };
+}
+
+// 当前教学周文案：有 curWeek 时返回 "第N周·单/双"，否则空
+export function weekLabel(schedule) {
+  if (!schedule || !schedule.curWeek || schedule.curWeek <= 0) return '';
+  const w = schedule.curWeek;
+  return '第' + w + '周·' + (w % 2 === 1 ? '单' : '双');
 }

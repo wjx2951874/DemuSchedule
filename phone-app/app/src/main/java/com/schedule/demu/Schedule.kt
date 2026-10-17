@@ -3,13 +3,17 @@ package com.schedule.demu
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /**
  * 课程表数据模型与本地存储。
  *
  * 数据协议与手环端 `band-app/src/common/schedule.js` 完全一致：
- * 顶层 { v, updatedAt, curWeekType, periods[], courses[] }
+ * 顶层 { v, updatedAt, curWeekType, curWeek?, semesterStart?, periods[], courses[] }
  * week / curWeekType：0=每周 1=单周 2=双周
+ * weeks：具体周次列表（可空，优先级高于 week 三态），如 [1,2,3,4,5]
  */
 data class Period(val id: Int, val start: String, val end: String)
 
@@ -18,13 +22,23 @@ data class Course(
     val period: Int,       // 第几节
     val name: String,
     val location: String,
-    val week: Int          // 0=每周 1=单周 2=双周
+    val week: Int,         // 0=每周 1=单周 2=双周（weeks 为空时生效）
+    val weeks: List<Int>? = null,  // 具体周次列表，优先于 week
+    val teacher: String = ""       // 任课教师（可选）
+)
+
+data class RemindConfig(
+    val enabled: Boolean = false, // 手环端课前震动提醒总开关
+    val minutes: Int = 5          // 上课前提前分钟数（0..60）
 )
 
 data class Schedule(
     val version: Int = 1,
     val updatedAt: Long = System.currentTimeMillis(),
-    var curWeekType: Int = 0,
+    var curWeekType: Int = 0,          // 当前周型：0=每周 1=单周 2=双周（同步到手环）
+    var curWeek: Int? = null,          // 当前教学周（1 起），由手机端根据学期起始日算好下发
+    var semesterStart: String? = null, // 学期起始日 yyyy-MM-dd（建议为周一）
+    var remind: RemindConfig = RemindConfig(),
     val periods: MutableList<Period> = mutableListOf(),
     val courses: MutableList<Course> = mutableListOf()
 ) {
@@ -35,21 +49,30 @@ data class Schedule(
         }
         val c = JSONArray()
         courses.forEach { cc ->
-            c.put(
-                JSONObject()
-                    .put("dow", cc.dow)
-                    .put("period", cc.period)
-                    .put("name", cc.name)
-                    .put("location", cc.location)
-                    .put("week", cc.week)
-            )
+            val jo = JSONObject()
+                .put("dow", cc.dow)
+                .put("period", cc.period)
+                .put("name", cc.name)
+                .put("location", cc.location)
+                .put("week", cc.week)
+            if (cc.teacher.isNotEmpty()) jo.put("teacher", cc.teacher)
+            if (cc.weeks != null) {
+                val wa = JSONArray()
+                cc.weeks.distinct().sorted().forEach { wa.put(it) }
+                jo.put("weeks", wa)
+            }
+            c.put(jo)
         }
-        return JSONObject()
+        val o = JSONObject()
             .put("v", version)
             .put("updatedAt", updatedAt)
             .put("curWeekType", curWeekType)
             .put("periods", p)
             .put("courses", c)
+        if (curWeek != null) o.put("curWeek", curWeek)
+        if (semesterStart != null) o.put("semesterStart", semesterStart)
+        o.put("remind", JSONObject().put("enabled", remind.enabled).put("minutes", remind.minutes))
+        return o
     }
 
     companion object {
@@ -81,13 +104,19 @@ data class Schedule(
             o.optJSONArray("courses")?.let { ca ->
                 for (i in 0 until ca.length()) {
                     val cc = ca.getJSONObject(i)
+                    var weeks: List<Int>? = null
+                    cc.optJSONArray("weeks")?.let { wa ->
+                        weeks = (0 until wa.length()).map { wa.optInt(it) }
+                    }
                     courses.add(
                         Course(
                             cc.optInt("dow", 1),
                             cc.optInt("period", 1),
                             cc.optString("name", ""),
                             cc.optString("location", ""),
-                            cc.optInt("week", 0)
+                            cc.optInt("week", 0),
+                            weeks,
+                            cc.optString("teacher", "")
                         )
                     )
                 }
@@ -96,11 +125,79 @@ data class Schedule(
                 version = o.optInt("v", 1),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
                 curWeekType = o.optInt("curWeekType", 0),
+                curWeek = if (o.has("curWeek")) o.optInt("curWeek") else null,
+                semesterStart = o.optString("semesterStart", "").ifBlank { null },
+                remind = o.optJSONObject("remind")?.let { r ->
+                    RemindConfig(
+                        enabled = r.optBoolean("enabled", false),
+                        minutes = r.optInt("minutes", 5).coerceIn(0, 60)
+                    )
+                } ?: RemindConfig(),
                 periods = periods,
                 courses = courses
             )
         } catch (e: Exception) {
             null
+        }
+    }
+}
+
+/** AB 周工具：根据学期起始日与当前日期计算教学周与周型 */
+object AbWeek {
+    private val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+    /** 解析 yyyy-MM-dd，失败返回 null */
+    fun parse(date: String): Calendar? = try {
+        val c = Calendar.getInstance()
+        c.time = fmt.parse(date)
+        c
+    } catch (e: Exception) {
+        null
+    }
+
+    fun format(c: Calendar): String = fmt.format(c.time)
+
+    /**
+     * 计算当前教学周（1 起）。
+     * 规则：semesterStart 所在周为第 1 周，之后每周 +1；早于第 1 周返回 0。
+     * 若 semesterStart 不是周一，向前取到本周一作为锚点（与 Var 课程表一致，提示用户设周一）。
+     */
+    fun currentWeek(semesterStart: String, now: Calendar = Calendar.getInstance()): Int {
+        val start = parse(semesterStart) ?: return 0
+        val anchor = start.clone() as Calendar
+        // 向前对齐到周一（Calendar: SUNDAY=1 ... SATURDAY=7）
+        val day = anchor.get(Calendar.DAY_OF_WEEK)
+        val offset = (day + 5) % 7 // 周一=0 ... 周日=6
+        anchor.add(Calendar.DAY_OF_YEAR, -offset)
+        anchor.set(Calendar.HOUR_OF_DAY, 0); anchor.set(Calendar.MINUTE, 0)
+        anchor.set(Calendar.SECOND, 0); anchor.set(Calendar.MILLISECOND, 0)
+
+        val today = now.clone() as Calendar
+        today.set(Calendar.HOUR_OF_DAY, 0); today.set(Calendar.MINUTE, 0)
+        today.set(Calendar.SECOND, 0); today.set(Calendar.MILLISECOND, 0)
+
+        val days = ((today.timeInMillis - anchor.timeInMillis) / 86400000L).toInt()
+        if (days < 0) return 0
+        return days / 7 + 1
+    }
+
+    /** 教学周数 → 周型：奇=单周(1)，偶=双周(2)；week<=0 返回每周(0) */
+    fun weekTypeOf(weekNum: Int): Int = when {
+        weekNum <= 0 -> 0
+        weekNum % 2 == 1 -> 1
+        else -> 2
+    }
+
+    /**
+     * 计算同步到手环的周型（考虑强制模式）。
+     * mode: "auto"=自动奇偶，"a"=强制单周，"b"=强制双周；无学期起始日返回每周。
+     */
+    fun resolveWeekType(mode: String, semesterStart: String?): Int {
+        if (semesterStart == null) return 0
+        return when (mode) {
+            "a" -> 1
+            "b" -> 2
+            else -> weekTypeOf(currentWeek(semesterStart))
         }
     }
 }
@@ -120,5 +217,28 @@ class ScheduleStore(private val file: File) {
         } catch (e: Exception) {
             // 忽略写入失败，下次同步前仍以内存数据为准
         }
+    }
+}
+
+/** 课程配色：按课程名稳定取色（手机端网格与手环端色条共用同一算法） */
+object CourseColors {
+    private val palette = listOf(
+        "#5B8DEF", "#F2994A", "#27AE60", "#9B51E0", "#EB5757",
+        "#2D9CDB", "#F2C94C", "#00B8D9", "#FF8FB1", "#6FCF97"
+    )
+
+    fun of(name: String): String {
+        var h = 0
+        for (ch in name) h = h * 31 + ch.code
+        val idx = Math.floorMod(h, palette.size)
+        return palette[idx]
+    }
+
+    /** 解析 #RRGGBB → 0xAARRGGBB，失败返回深灰 */
+    fun argb(hex: String): Int = try {
+        val v = hex.removePrefix("#").toLong(16)
+        0xFF000000.toInt() or v.toInt()
+    } catch (e: Exception) {
+        0xFF5B8DEF.toInt()
     }
 }

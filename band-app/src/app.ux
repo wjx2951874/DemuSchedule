@@ -1,10 +1,118 @@
 <script>
+import storage from '@system.storage';
+import vibrator from '@system.vibrator';
+import {
+	normalizeSchedule,
+	courseOf,
+	dow,
+	pad2
+} from './common/schedule';
+
+// 全局：后台保活 + 离线课前提醒（息屏也能震动）
+// 提醒时间点 = 上课时间 - 提前分钟（schedule.remind.minutes，手机端可设，默认 5）
+const TICK_MS = 30000; // 30 秒检查一次
+const REMIND_WINDOW_MS = 45000; // 命中窗口，防止漏检
+
 export default {
-  onCreate() {
-    console.log('kebiao app created')
-  },
-  onDestroy() {
-    console.log('kebiao app destroyed')
-  }
-}
+	_timer: null,
+	_reminded: {},
+	_keepalive: 'off',
+	onCreate() {
+		this.startKeepalive();
+		this.startTicker();
+	},
+	onDestroy() {
+		if (this._timer) {
+			clearInterval(this._timer);
+			this._timer = null;
+		}
+		this.stopKeepalive();
+	},
+	// 后台保活：仅在“离线提醒开启”时运行（关提醒=零后台耗电）
+	// 播放静音音频以满足 Vela 后台运行条件（无扬声器仅用于保活）
+	startKeepalive() {
+		if (this._keepalive === 'on') return;
+		try {
+			const audio = require('@system.audio');
+			if (audio && audio.play) {
+				audio.play({ url: '/common/silence.wav', loop: true });
+				this._keepalive = 'on';
+				console.log('[demu] keepalive on');
+			}
+		} catch (e) {
+			this._keepalive = 'off';
+			console.log('[demu] keepalive off', JSON.stringify(e));
+		}
+	},
+	stopKeepalive() {
+		if (this._keepalive !== 'on') return;
+		try {
+			const audio = require('@system.audio');
+			if (audio && audio.pause) audio.pause();
+			this._keepalive = 'off';
+			console.log('[demu] keepalive off');
+		} catch (e) {}
+	},
+	startTicker() {
+		this._timer = setInterval(() => {
+			this.checkRemind();
+		}, TICK_MS);
+	},
+	checkRemind() {
+		try {
+			storage.get({
+				key: 'schedule',
+				default: '',
+				success: (data) => {
+					if (!data || data === '') return;
+					const r = normalizeSchedule(JSON.parse(data));
+					if (!r.ok || !r.data) return;
+					this.maybeRemind(r.data);
+				}
+			});
+		} catch (e) {
+			console.log('[demu] remind err', JSON.stringify(e));
+		}
+	},
+	maybeRemind(schedule) {
+		// 手环端手动开关优先（storage remind_on：'0' 关 '1' 开），否则用课表配置
+		storage.get({
+			key: 'remind_on',
+			default: '',
+			success: (ov) => {
+				let enabled = schedule.remind ? schedule.remind.enabled : false;
+				if (ov === '0') enabled = false;
+				else if (ov === '1') enabled = true;
+				// 提醒关 → 停保活（省电）；提醒开 → 拉保活（保证息屏也能震）
+				if (enabled) this.startKeepalive();
+				else this.stopKeepalive();
+				if (!enabled) return;
+				this.doRemind(schedule);
+			}
+		});
+	},
+	doRemind(schedule) {
+		const now = new Date();
+		const day = dow(now);
+		const minutes = schedule.remind ? schedule.remind.minutes : 5;
+		const keyDate = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+		const nowMin = now.getHours() * 60 + now.getMinutes();
+		schedule.periods.forEach((p) => {
+			const c = courseOf(schedule, day, p.id);
+			if (!c) return;
+			const hm = String(p.start).split(':');
+			const h = parseInt(hm[0], 10);
+			const m = parseInt(hm[1], 10);
+			if (isNaN(h) || isNaN(m)) return;
+			const remindMin = h * 60 + m - minutes;
+			const diff = nowMin - remindMin;
+			const key = keyDate + '|' + p.id;
+			if (diff >= 0 && diff * 60000 < REMIND_WINDOW_MS && !this._reminded[key]) {
+				this._reminded[key] = true;
+				vibrator.vibrate({ mode: 'long' });
+				console.log('[demu] remind ' + c.name);
+			}
+		});
+	}
+};
 </script>

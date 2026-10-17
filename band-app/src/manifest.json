@@ -18,11 +18,22 @@
     },
     {
       "name": "system.storage"
+    },
+    {
+      "name": "system.vibrator"
+    },
+    {
+      "name": "system.audio"
     }
   ],
   "config": {
     "logLevel": "log",
-    "designWidth": 192
+    "designWidth": 192,
+    "background": {
+      "features": [
+        "system.audio"
+      ]
+    }
   },
   "router": {
     "entry": "pages/index",

@@ -39,6 +39,34 @@
   color: #ff8f5e;
 }
 
+/* 教学周 + 提醒快捷开关 */
+.subbar {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 24px 4px 24px;
+}
+.week-label {
+  font-size: 22px;
+  color: #ffb25e;
+}
+.week-label.dim {
+  color: #5c6472;
+}
+.remind {
+  font-size: 22px;
+  padding: 4px 14px;
+  border-radius: 20px;
+}
+.remind.on {
+  color: #3ddc84;
+  background-color: #12342a;
+}
+.remind.off {
+  color: #8a93a3;
+  background-color: #1c212b;
+}
+
 /* 当前节次卡片 */
 .now-card {
   margin: 14px 20px;

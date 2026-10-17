@@ -4,37 +4,45 @@
 `@system.interconnect` / XMS Wearable SDK 通道实时同步课程表数据。
 
 > 替代收费且无法写入数据的 VA2 课程表：手机端编辑课程表，一键同步到手环，手环离线也能查看今日/本周课程。
+>
+> **给接手开发/维护的 AI 或开发者**：先读 [`AI_ONBOARDING.md`](AI_ONBOARDING.md)，那里有全部关键事实、操作命令与踩坑记录。
 
 ## 目录结构
 
 ```
 band9-schedule/
-├── band-app/                 # 手环端 Vela 快应用（rpk）
-│   ├── src/
-│   │   ├── common/schedule.js   # 数据协议校验 / 单双周过滤 / 当前节次计算
-│   │   ├── pages/index/         # 今日视图（当前节次卡片 + 课程列表）
-│   │   ├── pages/week/          # 本周视图（星期选择 + 当日列表）
-│   │   ├── style/comm.css       # 深色主题样式（designWidth 480，适配胶囊屏）
-│   │   └── manifest.json        # package: com.schedule.demu
-│   └── sign/                    # 与安卓端一致的签名（debug/release）
-└── phone-app/                # 安卓同步端（Kotlin + Compose + Miuix）
-    ├── app/src/main/java/com/schedule/demu/
-    │   ├── MainActivity.kt      # MIUI X 风格界面（编辑/导入/导出/同步）
-    │   ├── Schedule.kt          # 课程表模型 + 本地 JSON 存储
-    │   └── BandSync.kt          # XMS Wearable SDK 封装（分片发送/心跳/ack）
-    ├── app/libs/xms-wearable-lib_1.4_release.aar   # 官方 SDK
-    └── keystore/keystore.jks    # 双端共用签名（alias: handemu）
+├── README.md                  # 本文档（对外说明）
+├── AI_ONBOARDING.md           # AI 接续开发手册（唯一事实来源 + 交接说明）
+├── .github/workflows/build.yml# CI：手环 rpk + 安卓 apk 双 job，产物发布到 GitHub Release
+├── band-app/                  # 手环端 Vela 快应用（rpk）
+│   └── src/
+│       ├── app.ux             # 全局：后台保活（audio）+ 离线课前提醒（30s 轮询 + 震动）
+│       ├── common/schedule.js # 数据协议校验 / 单双周过滤 / 当前节次计算
+│       ├── common/silence.wav # 0.1s 静音音频（后台保活用）
+│       ├── pages/index/       # 今日视图（当前节次卡片 + 列表 + 教学周/提醒开关）
+│       ├── pages/week/        # 本周视图（星期选择 + 当日列表）
+│       └── manifest.json      # package: com.schedule.demu
+└── phone-app/                 # 安卓同步端（Kotlin + Compose + Miuix）
+    └── app/src/main/java/com/schedule/demu/
+        ├── MainActivity.kt    # MIUI X 风格界面（设备/AB周/网格/导入导出/提醒/同步）
+        ├── Schedule.kt        # 课程表模型 + AbWeek 教学周计算 + CourseColors 配色
+        ├── Importers.kt       # WakeUp / CSES(YAML) / ICS 三格式导入器
+        └── BandSync.kt        # XMS Wearable SDK 封装（分片发送/心跳/ack）
 ```
 
 ## 功能
 
-- 手机端：按星期×节次点格子编辑课程，支持课程名、地点、单双周标记
-- 单双周设置：每周 / 单周 / 双周，一键切换并同步
+- 手机端：按星期×节次点格子编辑课程，支持课程名、地点、**任课教师**、单双周标记
+- **多格式导入**：JSON（本应用备份）/ ICS（WakeUp、超级课程表等导出）/ WakeUp（备份/口令文件）/ CSES（奶酪课程表、ClassIsland）
+  - ICS 支持 RRULE（FREQ=WEEKLY；INTERVAL=2 自动判单双周；BYDAY；COUNT/UNTIL），自动推断学期起始日
+  - WakeUp/CSES 支持 weeks 周次列表（如 `1-5,7,9-11周`）与 odd/even 单双周
+- **AB 周（单双周）**：设置学期起始日（建议周一）→ 自动计算当前教学周与单/双周型；可强制单周/双周
+- **课程配色**：按课程名稳定分配颜色，手机网格彩色色块 + 手环端同步显示
+- **离线课前提醒（手环端）**：常驻后台，上课前 N 分钟（手机可调 0-60）手环自动震动，息屏也可用、无需带手机
+  - 提醒开启时才启动后台保活；关闭提醒则完全零后台耗电（手环首页铃铛可一键开关）
 - 节次时间自定义（默认 8 节，HH:MM 格式）
-- JSON 导入 / 导出：可从其他课程表导出的 JSON 一键导入，也可导出备份
-- 手环端：今日视图（当前节次卡片、今日课程列表）+ 本周视图（滑动选择星期）
-- 大课程表自动分片发送（≤380 字节/片），手环端重组并 ack 回执
-- 连接状态检测、权限申请、一键打开手环端应用
+- 大课程表自动分片发送（≤380 字节/片，60ms 节流），手环端重组校验并 ack 回执，失败自动重试
+- 连接状态检测、权限申请、一键打开手环端应用、自动同步开关
 
 ## 数据协议
 
@@ -47,23 +55,31 @@ band9-schedule/
 | 手环 → 手机 | `{"t":"ack","ok":true,"msg":"已保存"}` | 同步结果回执 |
 | 手环 → 手机 | `{"t":"pong"}` | ping 应答 |
 
-课程表本体（手环端以 key `schedule` 存入 storage）：
+课程表本体（手环端以 key `schedule` 存入 storage，改动须同步 `AI_ONBOARDING.md` 第 4 节）：
 
 ```json
 {
   "v": 1,
   "updatedAt": 1690000000000,
-  "curWeekType": 0,
+  "curWeekType": 1,
+  "curWeek": 13,
+  "semesterStart": "2026-02-23",
+  "remind": { "enabled": true, "minutes": 5 },
   "periods": [{"id": 1, "start": "08:00", "end": "08:45"}],
-  "courses": [{"dow": 1, "period": 1, "name": "语文", "location": "A101", "week": 0}]
+  "courses": [{"dow": 1, "period": 1, "name": "语文", "location": "A101", "week": 0, "weeks": null, "teacher": "王老师"}]
 }
 ```
 
-`week` / `curWeekType`：`0`=每周，`1`=单周，`2`=双周（单周只显示 0/1，双周只显示 0/2）。
+- `week` / `curWeekType`：`0`=每周，`1`=单周，`2`=双周（单周只显示 0/1，双周只显示 0/2）
+- `weeks`：具体周次列表（来自导入，优先级高于 `week`）；`teacher`：任课教师
+- `curWeek`：当前教学周（手机端按学期起始日算好下发）；`semesterStart`：学期起始日（周一锚点）
+- `remind`：课前提醒配置；手环端另有本地覆盖开关 `remind_on`（'0' 关 / '1' 开，首页铃铛）
 
 ## 构建
 
-### 手环端 rpk
+> 安卓端统一走 GitHub Actions 云端构建（本机 JDK 环境不可用）；手环端可在本机验证。
+
+### 手环端 rpk（本机可跑）
 
 ```bash
 cd band-app
@@ -71,16 +87,11 @@ npm install          # 已装好 aiot-toolkit
 npm run build        # aiot build，产出 .temp_band-app/dist/com.schedule.demu.debug.1.0.0.rpk
 ```
 
-### 安卓端 apk
-
-需要 JDK 17 + Android SDK（platform 36 / build-tools 36）：
+### 安卓端 apk（CI）
 
 ```bash
-cd phone-app
-export JAVA_HOME=/path/to/jdk17
-export ANDROID_HOME=/path/to/sdk
-./gradlew assembleDebug      # 或 assembleRelease
-# 产物：app/build/outputs/apk/debug/app-debug.apk
+git add -A && git commit -m "说明性提交信息" && git push origin main
+# CI 自动构建双端并把产物发布到 Release（见“下载构建产物”）
 ```
 
 ## 下载构建产物
@@ -92,18 +103,15 @@ GitHub Actions 每次推送都会自动构建双端，并把产物发布到 Rele
 - `app-debug.apk` — 安卓调试版（含完整日志，推荐先用它）
 - `app-release.apk` — 安卓正式版（体积更小）
 
-## 安装到手环（官方接入通道）
+## 安装到手环
 
-入口在手机端「小米运动健康」App 里（官方文档路径：Mi Fitness → 我的 → 关于 → 调试 → 第三方应用）：
+> 新版小米运动健康（3.59.x）「调试」入口已隐藏，请改用 **AstroBox**（https://astrobox.online）扫码安装 rpk。
 
 1. 手机安装小米运动健康 App 并配对手环 9
-2. 打开小米运动健康 → 底部「我的」→「关于」→「调试」
-   （部分版本「调试」是隐藏入口：在「关于」页连点版本号 5-7 次即可解锁）
-3. 点「第三方应用」→「点击输入包名」输入：`com.schedule.demu`
-4. 点「安装第三方应用」，选择 Release 里的 `com.schedule.demu.debug.1.0.0.rpk`，安装成功会弹 Toast 提示
-5. 手机安装 `app-debug.apk`，打开 Demu课程表
-6. 点「刷新设备」→「申请权限」（首次需在手环确认 DEVICE_MANAGER / NOTIFY）
-7. 编辑课程后点「同步到手环」，手环端即显示课程表
+2. 打开 AstroBox 官网，扫码或按提示安装 `com.schedule.demu.debug.1.0.0.rpk`
+3. 手机安装 `app-debug.apk`，打开 Demu课程表
+4. 点「刷新设备」→「申请权限」（首次需在手环确认 DEVICE_MANAGER / NOTIFY）
+5. 编辑课程（或导入）后点「同步到手环」，手环端即显示课程表
 
 ## 签名一致性（重要）
 
@@ -118,5 +126,7 @@ interconnect 自动建连的前提：**手环 rpk 与安卓 apk 的包名、签�
 
 - **提示未连接**：确认手环已配对、已安装 rpk、权限已授权；点「刷新设备」重试
 - **同步失败：手环无响应**：确认手环端 Demu课程表处于前台，重试
-- **导入失败**：JSON 需符合上述协议结构（`v/periods/courses`）
+- **导入失败**：JSON 需符合上述协议结构；ICS/WakeUp/CSES 见各导入器提示
 - **手环显示「暂无课程数据」**：先手机同步一次；手环端 storage 持久保存，断连也能看
+- **手环空间不足装不上**：删除不用的表盘/应用后重试，必要时重启手环
+- **耗电**：离线提醒开启时后台有轻量保活（30s 轮询 + 静音音频），正常上课日建议开启、放学/假期用手环首页铃铛一键关闭，关闭后零后台耗电

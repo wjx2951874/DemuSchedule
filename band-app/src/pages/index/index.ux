@@ -9,15 +9,22 @@
 			</div>
 		</div>
 
+		<!-- 教学周 + 提醒快捷开关 -->
+		<div class="subbar">
+			<text class="week-label" if="{{ weekLabelText }}">{{ weekLabelText }}</text>
+			<text class="week-label dim" else>未设置教学周</text>
+			<text class="remind {{ remindClass }}" @click="toggleRemind">{{ remindLabel }}</text>
+		</div>
+
 		<!-- 当前节次卡片 -->
 		<div class="now-card {{ nowCourse ? 'current' : '' }}">
 			<div class="now-left">
 				<text class="now-period" if="{{ nowCourse }}">第 {{ nowCourse.period }} 节 · {{ nowCourse.start }}-{{ nowCourse.end }}</text>
 				<text class="now-period" if="{{ !nowCourse && nextLabel }}">{{ nextLabel }}</text>
 				<text class="now-period" if="{{ !nowCourse && !nextLabel && schedule }}">今日课程已结束</text>
-				<text class="now-period" if="{{ !nowCourse && !schedule }}">等待手机同步数据</text>
+				<text class="now-period" if="{{ !nowCourse && !nextLabel && !schedule }}">等待手机同步数据</text>
 				<text class="now-name" if="{{ nowCourse }}">{{ nowCourse.name }}</text>
-				<text class="now-loc" if="{{ nowCourse && nowCourse.location }}">{{ nowCourse.location }}</text>
+				<text class="now-loc" if="{{ nowCourse && (nowCourse.location || nowCourse.teacher) }}">{{ nowCourse.location }}{{ nowCourse.teacher ? ' · ' + nowCourse.teacher : '' }}</text>
 				<text class="now-name" if="{{ !nowCourse }}">休息一下</text>
 			</div>
 			<text class="now-tag" if="{{ nowCourse }}">上课中</text>
@@ -31,9 +38,9 @@
 				<div class="cell-main">
 					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
 					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
-					<text class="cell-loc" if="{{ item.course && item.course.location }}">{{ item.course.location }}</text>
+					<text class="cell-loc" if="{{ item.course && (item.course.location || item.course.teacher) }}">{{ item.course.location }}{{ item.course.teacher ? ' · ' + item.course.teacher : '' }}</text>
 				</div>
-				<text class="cell-week" if="{{ item.course && item.course.week > 0 }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
+				<text class="cell-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
 			</div>
 		</div>
 
@@ -63,6 +70,8 @@ import {
 	dow,
 	dayCourses,
 	currentPeriod,
+	courseOf,
+	weekLabel,
 	WEEK_NAMES
 } from '../../common/schedule';
 
@@ -71,6 +80,9 @@ export default {
 		schedule: null,
 		dateLabel: '',
 		weekdayLabel: '',
+		weekLabelText: '',
+		remindLabel: '提醒：关',
+		remindClass: 'off',
 		connLabel: '未连接',
 		connClass: 'off',
 		nowCourse: null,
@@ -85,11 +97,13 @@ export default {
 	onReady() {
 		this.initConn();
 		this.loadSchedule();
+		this.initRemind();
 	},
 	onShow() {
 		// 每次回到页面都重新注册回调并刷新，保证连接与数据最新
 		this.initConn();
 		this.loadSchedule();
+		this.initRemind();
 	},
 	initConn() {
 		const conn = interconnect.instance();
@@ -144,25 +158,28 @@ export default {
 		this.weekdayLabel = WEEK_NAMES[dow(now)];
 		const sch = this.schedule;
 		if (!sch) {
+			this.weekLabelText = '';
 			this.todayList = [];
 			this.hasCourse = false;
 			this.nowCourse = null;
 			this.nextLabel = '';
 			return;
 		}
+		this.weekLabelText = weekLabel(sch);
 		const list = dayCourses(sch, dow(now));
 		this.todayList = list;
 		this.hasCourse = list.some((r) => r.course);
 		const cp = currentPeriod(sch, now);
 		if (cp.current) {
-			const c = this.courseOf(sch, dow(now), cp.current.id);
+			const c = courseOf(sch, dow(now), cp.current.id);
 			this.nowCourse = c
 				? {
 						period: cp.current.id,
 						start: cp.current.start,
 						end: cp.current.end,
 						name: c.name,
-						location: c.location
+						location: c.location,
+						teacher: c.teacher
 					}
 				: null;
 			this.nextLabel = '';
@@ -174,16 +191,38 @@ export default {
 			this.nextLabel = '';
 		}
 	},
-	courseOf(sch, day, period) {
-		if (!sch) return null;
-		let list = sch.courses.filter((c) => c.dow === day && c.period === period);
-		const wt = sch.curWeekType;
-		if (wt === 1) {
-			list = list.filter((c) => c.week === 0 || c.week === 1);
-		} else if (wt === 2) {
-			list = list.filter((c) => c.week === 0 || c.week === 2);
-		}
-		return list.length ? list[0] : null;
+	// 提醒开关：手环端本地覆盖（storage remind_on），优先于手机端下发的课表配置
+	initRemind() {
+		storage.get({
+			key: 'remind_on',
+			default: '',
+			success: (ov) => {
+				let on = this.schedule && this.schedule.remind ? this.schedule.remind.enabled : false;
+				if (ov === '0') on = false;
+				else if (ov === '1') on = true;
+				this.applyRemindState(on);
+			},
+			fail: () => {
+				const on = this.schedule && this.schedule.remind ? this.schedule.remind.enabled : false;
+				this.applyRemindState(on);
+			}
+		});
+	},
+	applyRemindState(on) {
+		this.remindLabel = on ? '提醒：开' : '提醒：关';
+		this.remindClass = on ? 'on' : 'off';
+	},
+	toggleRemind() {
+		const cur = this.remindClass === 'on';
+		const next = !cur;
+		storage.set({
+			key: 'remind_on',
+			value: next ? '1' : '0',
+			fail: (d, code) => {
+				console.log('remind_on set fail', code);
+			}
+		});
+		this.applyRemindState(next);
 	},
 	onMessage(data) {
 		if (!data) return;

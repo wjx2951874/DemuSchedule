@@ -72,4 +72,7 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation:1.11.4'
     implementation 'androidx.activity:activity-compose:1.12.4'
     implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.3'
+
+    // CSES（奶酪课程表 / ClassIsland）YAML 课表解析
+    implementation 'org.yaml:snakeyaml:2.3'
 }

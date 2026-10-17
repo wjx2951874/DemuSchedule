@@ -91,11 +91,19 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
     var permOk by remember { mutableStateOf<Boolean?>(null) }
     var syncing by remember { mutableStateOf(false) }
     var autoSync by remember { mutableStateOf(true) }
+    var remindEnabled by remember { mutableStateOf(schedule.remind.enabled) }
+    var remindMinutes by remember { mutableStateOf(schedule.remind.minutes) }
     var statusText by remember { mutableStateOf("尚未连接手环") }
     var progressText by remember { mutableStateOf("") }
     var editCell by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (dow, period)
     var showPeriods by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
+    var showImportMenu by remember { mutableStateOf(false) }
+    var importFormat by remember { mutableStateOf("json") }
+    // AB 周：weekMode 持久化到本地设置；semesterStart 跟随课表数据
+    val prefs = context.getSharedPreferences("demu_prefs", 0)
+    var weekMode by remember { mutableStateOf(prefs.getString("week_mode", "auto") ?: "auto") }
+    val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
 
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
     fun startSync(node: com.xiaomi.xms.wearable.node.Node, s: Schedule) {
@@ -115,16 +123,44 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         )
     }
 
-    /** 保存课程表；开启自动同步且已连接时，保存后自动推送 */
+    /** 保存课程表；开启自动同步且已连接时，保存后自动推送。保存时统一重算教学周与周型 */
     fun save(s: Schedule, autoPush: Boolean = true) {
-        schedule = s
-        store.save(s)
+        val semesterStart = s.semesterStart?.ifBlank { null }
+        val final = s.copy(
+            semesterStart = semesterStart,
+            curWeek = semesterStart?.let { AbWeek.currentWeek(it) },
+            curWeekType = AbWeek.resolveWeekType(weekMode, semesterStart),
+            remind = RemindConfig(remindEnabled, remindMinutes)
+        )
+        schedule = final
+        store.save(final)
         if (autoPush && autoSync && !syncing) {
             val node = sync.currentNode
             if (node != null && appInstalled != false && permOk != false) {
                 statusText = "已保存，自动同步…"
-                startSync(node, s)
+                startSync(node, final)
             }
+        }
+    }
+
+    /** 导入解析结果写入课表（替换现有课程，保留/采纳学期起始日） */
+    fun applyImport(r: ImportResult, label: String) {
+        if (r.courses.isEmpty()) {
+            statusText = r.message
+            toast(r.message)
+            return
+        }
+        val newSemesterStart = schedule.semesterStart ?: r.suggestedSemesterStart
+        save(
+            Schedule(
+                periods = r.periods.ifEmpty { schedule.periods }.toMutableList(),
+                courses = r.courses.toMutableList(),
+                semesterStart = newSemesterStart
+            )
+        )
+        statusText = "${r.message}，已自动同步"
+        if (schedule.semesterStart == null && r.suggestedSemesterStart != null) {
+            toast("已按课表推断学期起始日 $newSemesterStart，可在单双周设置中修改")
         }
     }
 
@@ -185,12 +221,19 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                 null
             }
             if (text != null) {
-                val s = Schedule.fromJson(text)
-                if (s != null) {
-                    save(s.copy(periods = if (s.periods.isEmpty()) Schedule.defaultPeriods() else s.periods))
-                    statusText = "导入成功"
-                } else {
-                    statusText = "导入失败：JSON 格式不正确"
+                when (importFormat) {
+                    "wakeup" -> applyImport(WakeupImporter.parse(text), "WakeUp")
+                    "cses" -> applyImport(CsesImporter.parse(text), "CSES")
+                    "ics" -> applyImport(IcsImporter.parse(text, schedule.semesterStart), "ICS")
+                    else -> {
+                        val s = Schedule.fromJson(text)
+                        if (s != null) {
+                            save(s.copy(periods = if (s.periods.isEmpty()) Schedule.defaultPeriods() else s.periods))
+                            statusText = "JSON 导入成功，已自动同步"
+                        } else {
+                            statusText = "导入失败：JSON 格式不正确"
+                        }
+                    }
                 }
             } else {
                 statusText = "导入失败：无法读取文件"
@@ -256,14 +299,59 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 单双周 ----------
-            SmallTitle("单双周设置")
+            // ---------- 单双周（AB 周） ----------
+            SmallTitle("单双周（AB 周）")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(14.dp)) {
+                val weekModes = listOf("auto" to "自动", "a" to "强制单周", "b" to "强制双周")
                 TabRow(
-                    tabs = weekTabs,
-                    selectedTabIndex = schedule.curWeekType.coerceIn(0, 2),
-                    onTabSelected = { idx -> save(schedule.copy(curWeekType = idx)) }
+                    tabs = weekModes.map { it.second },
+                    selectedTabIndex = weekModes.indexOfFirst { it.first == weekMode }.coerceAtLeast(0),
+                    onTabSelected = { idx ->
+                        weekMode = weekModes[idx].first
+                        prefs.edit().putString("week_mode", weekMode).apply()
+                        save(schedule.copy())
+                    }
                 )
+                Spacer(Modifier.height(10.dp))
+                TextField(
+                    state = semesterStartState,
+                    label = "学期起始日（周一，格式 2026-02-23）",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton("设为本周一", onClick = {
+                        val c = Calendar.getInstance()
+                        c.add(Calendar.DAY_OF_YEAR, -(c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
+                        semesterStartState.edit { text = AbWeek.format(c) }
+                    }, modifier = Modifier.weight(1f))
+                    TextButton("清除", onClick = {
+                        semesterStartState.edit { text = "" }
+                    }, modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            val v = semesterStartState.text.toString().trim()
+                            val ss = if (v.isEmpty()) null else if (Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(v) && AbWeek.parse(v) != null) v else {
+                                toast("日期格式应为 yyyy-MM-dd"); return@Button
+                            }
+                            save(schedule.copy(semesterStart = ss))
+                            statusText = if (ss != null) {
+                                val w = AbWeek.currentWeek(ss)
+                                "已设置学期起始日，当前第 ${w} 周（${if (AbWeek.weekTypeOf(w) == 1) "单周" else "双周"}）"
+                            } else "已清除学期起始日"
+                        },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("应用") }
+                }
+                schedule.curWeek?.let { w ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "当前教学周：第 $w 周 · ${if (schedule.curWeekType == 1) "单周" else if (schedule.curWeekType == 2) "双周" else "每周"}",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -293,8 +381,9 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                         repeat(7) { di ->
                             val dow = di + 1
                             val c = schedule.courses.firstOrNull { it.dow == dow && it.period == p.id }
+                            val courseColor = if (c != null) CourseColors.argb(CourseColors.of(c.name)) else 0
                             val bg = if (c != null) {
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                courseColor and 0x66FFFFFF.toInt() // 半透明色块
                             } else {
                                 MiuixTheme.colorScheme.surfaceContainer
                             }
@@ -303,7 +392,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                                     .weight(1f)
                                     .padding(3.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(bg)
+                                    .background(androidx.compose.ui.graphics.Color(bg))
                                     .clickable { editCell = Pair(dow, p.id) }
                                     .padding(3.dp),
                                 contentAlignment = Alignment.Center
@@ -314,7 +403,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = if (c != null) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackgroundVariant
+                                    color = if (c != null) androidx.compose.ui.graphics.Color(courseColor) else MiuixTheme.colorScheme.onBackgroundVariant
                                 )
                             }
                         }
@@ -332,15 +421,11 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
             // ---------- 导入导出 ----------
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton("导入 JSON", onClick = {
-                    importLauncher.launch(
-                        Intent(Intent.ACTION_GET_CONTENT).apply { type = "application/json" }
-                    )
-                }, modifier = Modifier.weight(1f))
+                TextButton("导入课表", onClick = { showImportMenu = true }, modifier = Modifier.weight(1f))
                 TextButton("导出 JSON", onClick = { exportJson(schedule) }, modifier = Modifier.weight(1f))
             }
             Text(
-                "可从其它课程表 App 导出的 JSON 一键导入，也可导出本表到新手机",
+                "支持导入：JSON（本应用备份）/ ICS（WakeUp、超级课程表等导出）/ WakeUp / CSES（奶酪课程表、ClassIsland）",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onBackgroundVariant
             )
@@ -365,6 +450,65 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                     onClick = { autoSync = !autoSync }
                 )
             }
+            Spacer(Modifier.height(10.dp))
+
+            // ---------- 课前提醒（手环端离线震动） ----------
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "课前提醒",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    "：上课前手环震动（离线可用）",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    if (remindEnabled) "关闭" else "开启",
+                    onClick = {
+                        remindEnabled = !remindEnabled
+                        save(schedule)
+                    }
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "提前提醒",
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    "－",
+                    onClick = {
+                        if (remindMinutes > 0) {
+                            remindMinutes--
+                            save(schedule)
+                        }
+                    }
+                )
+                Text(
+                    "$remindMinutes 分钟",
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                TextButton(
+                    "＋",
+                    onClick = {
+                        if (remindMinutes < 60) {
+                            remindMinutes++
+                            save(schedule)
+                        }
+                    }
+                )
+            }
+            Text(
+                "离线提醒：手环端常驻后台，到点自动震动（息屏也可）。请在手机上打开过一次 Demu课程表 App 并保持此项开启。",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackgroundVariant
+            )
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { push() },
@@ -395,6 +539,43 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         }
     }
 
+    // ---------- 导入格式选择弹窗 ----------
+    if (showImportMenu) {
+        OverlayDialog(
+            show = true,
+            title = "导入课表",
+            summary = "选择要导入的文件格式",
+            onDismissRequest = { showImportMenu = false }
+        ) {
+            Column {
+                val formats = listOf(
+                    "json" to "JSON（Demu / 本应用备份）",
+                    "ics" to "ICS（WakeUp、超级课程表等）",
+                    "wakeup" to "WakeUp 课程表（备份/口令文件）",
+                    "cses" to "CSES（奶酪课程表、ClassIsland）"
+                )
+                formats.forEach { (key, label) ->
+                    Button(
+                        onClick = {
+                            importFormat = key
+                            showImportMenu = false
+                            importLauncher.launch(
+                                Intent(Intent.ACTION_GET_CONTENT).apply {
+                                    type = if (key == "json") "application/json" else "*/*"
+                                }
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColorsSecondary(),
+                        cornerRadius = 14.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) { Text(label, fontSize = 14.sp) }
+                }
+            }
+        }
+    }
+
     // ---------- 编辑课程弹窗 ----------
     editCell?.let { cell ->
         val dow = cell.first
@@ -402,6 +583,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         val existing = schedule.courses.firstOrNull { it.dow == dow && it.period == period }
         val nameState = remember(dow, period) { TextFieldState(existing?.name ?: "") }
         val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
+        val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
 
         OverlayDialog(
@@ -419,6 +601,12 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                 TextField(
                     state = locState,
                     label = "上课地点（可选）",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    state = teacherState,
+                    label = "任课教师（可选）",
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
@@ -452,7 +640,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                                     .filterNot { it.dow == dow && it.period == period }
                                     .toMutableList()
                                 newCourses.add(
-                                    Course(dow, period, name, locState.text.toString().trim(), weekType)
+                                    Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim())
                                 )
                                 save(schedule.copy(courses = newCourses))
                                 editCell = null

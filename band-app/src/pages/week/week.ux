@@ -24,9 +24,9 @@
 				<div class="cell-main">
 					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
 					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
-					<text class="cell-loc" if="{{ item.course && item.course.location }}">{{ item.course.location }}</text>
+					<text class="cell-loc" if="{{ item.course && (item.course.location || item.course.teacher) }}">{{ item.course.location }}{{ item.course.teacher ? ' · ' + item.course.teacher : '' }}</text>
 				</div>
-				<text class="cell-week" if="{{ item.course && item.course.week > 0 }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
+				<text class="cell-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
 			</div>
 		</div>
 
@@ -54,6 +54,7 @@ import {
 	normalizeSchedule,
 	dow,
 	dayCourses,
+	weekLabel,
 	WEEK_NAMES
 } from '../../common/schedule';
 
@@ -137,8 +138,8 @@ export default {
 		});
 	},
 	refresh() {
-		this.weekLabel = WEEK_NAMES[this.selDow];
 		const sch = this.schedule;
+		this.weekLabel = sch ? (weekLabel(sch) || WEEK_NAMES[this.selDow]) : '';
 		if (!sch) {
 			this.dayList = [];
 			this.dayHasCourse = false;

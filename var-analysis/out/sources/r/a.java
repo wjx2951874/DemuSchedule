@@ -1,0 +1,8 @@
+package r;
+
+/* loaded from: /home/user/Doubao/chats/38447649732000770/band9-schedule/var-analysis/apk/classes.dex */
+public final class a extends g {
+    public a(p pVar) {
+        super(pVar);
+    }
+}
