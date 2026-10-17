@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +65,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Months
 import top.yukonga.miuix.kmp.icon.extended.SearchDevice
@@ -109,6 +116,11 @@ private fun GroupTitle(title: String) {
         color = MiuixTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 6.dp)
     )
+}
+
+/** 全局滚动 tick：液态玻璃 backdrop 依赖它重录内容（滚动页会平移 graphicsLayer 不触发重绘） */
+object DemuScroll {
+    var tick by mutableIntStateOf(0)
 }
 
 @Composable
@@ -331,6 +343,13 @@ private fun DemuShell(
         MiuixIcons.Regular.Months,
         MiuixIcons.Regular.Settings
     )
+    val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
+    // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
+    val glassSurface = MiuixTheme.colorScheme.surface
+    val glassBackdrop = rememberLayerBackdrop {
+        drawRect(glassSurface)
+        drawContent()
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -339,33 +358,58 @@ private fun DemuShell(
             )
         },
         bottomBar = {
-            NavigationBar {
-                tabTitles.forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = selectedTab == i,
-                        onClick = { selectedTab = i },
-                        icon = tabIcons[i],
-                        label = t
-                    )
-                }
+            if (!navFloat) {
+                LiquidNavBar(
+                    selectedTabIndex = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    items = tabItems,
+                    floatEnabled = false,
+                    glassEnabled = false,
+                    backdrop = null
+                )
             }
         },
         containerColor = MiuixTheme.colorScheme.surface,
     ) { innerPadding ->
-        when (selectedTab) {
-            0 -> DeviceTab(innerPadding)
-            1 -> ScheduleTab(innerPadding)
-            2 -> SettingsTab(innerPadding)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+                .graphicsLayer { DemuScroll.tick }
+                .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+        ) {
+            when (selectedTab) {
+                0 -> DeviceTab(innerPadding)
+                1 -> ScheduleTab(innerPadding)
+                2 -> SettingsTab(innerPadding)
+            }
+            // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标合法）
+            if (navFloat) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    LiquidNavBar(
+                        selectedTabIndex = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                        items = tabItems,
+                        floatEnabled = true,
+                        glassEnabled = glassEffect,
+                        backdrop = if (glassEffect) glassBackdrop else null
+                    )
+                }
+            }
         }
     }
 
     // ================= 设备 Tab =================
     @Composable
     fun DeviceTab(innerPadding: PaddingValues) {
+        val scrollState = rememberScrollState()
+        LaunchedEffect(scrollState) {
+            snapshotFlow { scrollState.value }.collect { DemuScroll.tick++ }
+        }
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             // ---------- 设备卡片 ----------
@@ -462,10 +506,14 @@ private fun DemuShell(
     // ================= 课程表 Tab =================
     @Composable
     fun ScheduleTab(innerPadding: PaddingValues) {
+        val scrollState = rememberScrollState()
+        LaunchedEffect(scrollState) {
+            snapshotFlow { scrollState.value }.collect { DemuScroll.tick++ }
+        }
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             // ---------- 单双周（AB 周） ----------
@@ -603,10 +651,14 @@ private fun DemuShell(
     // ================= 设置 Tab =================
     @Composable
     fun SettingsTab(innerPadding: PaddingValues) {
+        val scrollState = rememberScrollState()
+        LaunchedEffect(scrollState) {
+            snapshotFlow { scrollState.value }.collect { DemuScroll.tick++ }
+        }
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             // ---------- 主题 ----------
