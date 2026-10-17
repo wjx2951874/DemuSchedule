@@ -135,7 +135,8 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
    **省电设计：提醒关闭时（课表配置关 或 铃铛关）自动 stopKeepalive，零后台耗电；提醒开启才拉保活。**
    ⚠️ 已知不确定点：手环 9 无扬声器，audio 保活是否真能让应用息屏常驻**需用户实测**；若失效，提醒仅在手环端打开 App 时生效。
    ⚠️ 耗电预估（待实测）：30s 轮询≈可忽略；静音音频循环保活是主要开销（音频通路常驻），估计为关闭提醒时多耗 3-10% 电量/天；震动仅命中瞬间一次，可忽略。
-6. **教师字段 + 课程配色**：课程可填教师；手机网格按课程名稳定配色（CourseColors，10 色板）；手环列表显示"教室 · 教师"。
+6. **教师字段 + 课程配色**：课程可填教师；手机网格按课程名稳定配色（CourseColors，10 色板）；
+   手环端课程行**只显示教师名**（用户 2026-10-17 要求：教室不显示，仅教师名；教室数据保留在协议与手机端，需要时加回）。
 7. **同步体验改进**：分片节流 60ms、失败自动重试、手环端重组超时 3s 快速报错、自动同步开关、进度显示。
 
 ## 7. 已知踩坑与死路（不要再试）
@@ -148,6 +149,8 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏，连点版本号无效 → 用 AstroBox（astrobox.online）装 rpk
 - 手环空间不足装不上 → 清表盘/卸旧应用/重启手环
 - 手环 9 不支持 `vibrator.start/stop`（仅 Xiaomi Watch S5 支持），只能用 `vibrator.vibrate({mode:'long'/'short'})`
+- Compose `TextFieldState.edit { ... }` 的 block 是 **receiver**（`TextFieldBuffer.() -> Unit`），内部直接写 `text = "..."`；
+  写 `it.text = ...` 会报 Unresolved reference 'it'（若报 Unresolved 'text' 先检查同作用域其他未解析符号，常是连锁错误）
 
 ## 8. 后续可做 / 未完成（按优先级）
 
