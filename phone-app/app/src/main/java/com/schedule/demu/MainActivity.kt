@@ -10,8 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +34,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -129,8 +134,25 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
     val prefs = context.getSharedPreferences("demu_prefs", 0)
     var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
     val controller = remember(themeMode) { ThemeController(themeColorMode(themeMode)) }
+    // HyperFlow beta 同款：系统栏图标颜色随主题实时联动（App 内切深浅色时状态栏/导航栏图标即时翻转）
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> systemDark
+    }
+    val activity = context as ComponentActivity
+    SideEffect {
+        activity.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000) { dark },
+            navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000) { dark }
+        )
+    }
     MiuixTheme(controller = controller) {
-        DemuShell(sync, store, prefs, themeMode, onThemeChange = { themeMode = it })
+        DemuShell(sync, store, prefs, themeMode, onThemeChange = { mode ->
+            themeMode = mode
+            prefs.edit().putString("theme_mode", mode).apply()
+        })
     }
 }
 
@@ -603,21 +625,23 @@ private fun DemuShell(
             GroupTitle("主题")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
                 Column {
-                    val followSystem = themeMode == "system"
-                    SwitchPreference(
-                        title = "跟随系统主题",
-                        summary = if (followSystem) "已开启，浅色/深色自动跟随系统" else "关闭后使用下面的模式",
-                        checked = followSystem,
-                        onCheckedChange = { on -> if (on) onThemeChange("system") }
+                    // 深色模式三态循环（复刻 HyperFlow beta ThemeSettingsScreen：跟随系统→浅色→深色）
+                    ArrowPreference(
+                        title = "深色模式",
+                        summary = when (themeMode) {
+                            "light" -> "浅色"
+                            "dark" -> "深色"
+                            else -> "跟随系统"
+                        },
+                        onClick = {
+                            val next = when (themeMode) {
+                                "system" -> "light"
+                                "light" -> "dark"
+                                else -> "system"
+                            }
+                            onThemeChange(next)
+                        }
                     )
-                    if (!followSystem) {
-                        SwitchPreference(
-                            title = "深色模式",
-                            summary = if (themeMode == "dark") "已开启深色外观" else "已开启浅色外观",
-                            checked = themeMode == "dark",
-                            onCheckedChange = { on -> onThemeChange(if (on) "dark" else "light") }
-                        )
-                    }
                 }
             }
 

@@ -65,6 +65,7 @@ private fun PlainBar(
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
     items: List<Pair<ImageVector, String>>,
+    badgeIndex: Int?,
 ) {
     NavigationBar {
         items.forEachIndexed { i, (icon, label) ->
@@ -73,6 +74,7 @@ private fun PlainBar(
                 onClick = { onTabSelected(i) },
                 icon = icon,
                 label = label,
+                badge = null
             )
         }
     }
@@ -88,6 +90,7 @@ fun LiquidNavBar(
     floatEnabled: Boolean,
     glassEnabled: Boolean,
     backdrop: LayerBackdrop? = null,
+    badgeIndex: Int? = null,
 ) {
     if (items.isEmpty()) return
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -104,7 +107,8 @@ fun LiquidNavBar(
             else -> FloatingBottomBarMode.None
         }
         Box(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp + navBottom),
+            // HyperFlow 1.1.0 规范：悬浮胶囊离底 28dp（有导航条 inset 时 8dp+inset）
+            modifier = Modifier.fillMaxWidth().padding(bottom = if (navBottom != 0.dp) 8.dp + navBottom else 28.dp),
             contentAlignment = Alignment.Center,
         ) {
             FloatingBottomBar(
@@ -131,6 +135,6 @@ fun LiquidNavBar(
             )
         }
     } else {
-        PlainBar(selectedTabIndex, onTabSelected, items)
+        PlainBar(selectedTabIndex, onTabSelected, items, badgeIndex)
     }
 }
