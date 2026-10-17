@@ -22,7 +22,7 @@
   ],
   "config": {
     "logLevel": "log",
-    "designWidth": 480
+    "designWidth": 192
   },
   "router": {
     "entry": "pages/index",
