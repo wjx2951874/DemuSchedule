@@ -25,8 +25,8 @@
 | 应用名 | Demu课程表 |
 | 包名（双端一致，用户锁定） | `com.schedule.demu` |
 | 版本 | 1.0.0 |
-| GitHub 仓库 | `wjx2951874/demu-schedule`（**private**，默认分支 `main`） |
-| Release | v1.0.0（CI 自动发布，页面 https://github.com/wjx2951874/demu-schedule/releases/tag/v1.0.0 ） |
+| GitHub 仓库 | `wjx2951874/DemuSchedule`（**private**，默认分支 `main`） |
+| Release | v1.0.0（CI 自动发布，页面 https://github.com/wjx2951874/DemuSchedule/releases/tag/v1.0.0 ） |
 | 签名（双端必须一致） | `phone-app/keystore/keystore.jks`，alias `handemu`，store/key 密码 `handemu2026`；`phone-app/keystore.properties` 引用同一 jks；手环端 `band-app/sign/{debug,release}/{private,certificate}.pem` 由同一 jks 导出（互联前提：包名+签名一致） |
 | GitHub 访问 | 使用用户提供的 PAT（已存 `~/.git-credentials`；`gh` CLI 未登录；`GITHUB_TOKEN` 环境变量无效 401）。调用 GitHub REST 一律：`curl -H "Authorization: token $PAT" ...` |
 | 本机 JDK | Java 11（apt JDK17 会被还原，**不要在本机跑 APK 构建**） |
@@ -106,9 +106,9 @@ git add -A && git commit -m "描述性提交信息" && git push origin main
 查询 CI 结果（PAT 见 ~/.git-credentials）：
 ```bash
 PAT=$(grep -oP 'password=\K.*' ~/.git-credentials)
-curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/demu-schedule/actions/runs?per_page=1"
-curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/demu-schedule/actions/runs/{run_id}/jobs"
-curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/demu-schedule/releases/tags/v1.0.0"
+curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs?per_page=1"
+curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs/{run_id}/jobs"
+curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/releases/tags/v1.0.0"
 ```
 
 ### 构建栈关键值（安卓，勿乱动）
@@ -190,7 +190,7 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - GitHub Release v1.0.0：rpk 已是最新（27044B）；apk 仍是旧版（1038 大小，无新功能）——**待最新 CI 通过后自动覆盖**
 
 **下一个 AI 接手第一步（按顺序）**：
-1. 查 CI：`curl -H "Authorization: token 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" "https://api.github.com/repos/wjx2951874/demu-schedule/actions/runs?per_page=1"`，确认 8567f81 的安卓 job 是否 success
+1. 查 CI：`curl -H "Authorization: token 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" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs?per_page=1"`，确认 8567f81 的安卓 job 是否 success
 2. 若 success：核对 Release 里 app-debug.apk / app-release.apk 已更新（大小/时间戳变化）
 3. 若仍 failure：拉日志（方法见第 5 节），继续修；已排除的错误见第 7 节
 4. 交付最新 rpk + apk 给用户（present_files），并提醒用户实测：离线提醒息屏是否生效、耗电情况

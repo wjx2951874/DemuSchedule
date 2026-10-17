@@ -98,7 +98,7 @@ git add -A && git commit -m "说明性提交信息" && git push origin main
 
 GitHub Actions 每次推送都会自动构建双端，并把产物发布到 Release：
 
-- Release 页面：https://github.com/wjx2951874/demu-schedule/releases/tag/v1.0.0
+- Release 页面：https://github.com/wjx2951874/DemuSchedule/releases/tag/v1.0.0
 - `com.schedule.demu.debug.1.0.0.rpk` — 手环端安装包
 - `app-debug.apk` — 安卓调试版（含完整日志，推荐先用它）
 - `app-release.apk` — 安卓正式版（体积更小）
