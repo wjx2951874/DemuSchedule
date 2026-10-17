@@ -117,8 +117,9 @@ class BandSync(context: Context) {
     }
 
     /**
-     * 同步课程表：序列化为消息 -> 按字节上限分片 -> 顺序发送。
-     * 收到手环 ack（成功）或 ack 失败 / 全部发完 20 秒无响应时结束。
+     * 同步课程表：序列化为消息 -> 按字节上限分片 -> 节流顺序发送。
+     * 收到手环 ack（成功）或 ack 失败 / 全部发完 20 秒无响应时结束；
+     * 失败自动重试 [MAX_SYNC_RETRIES] 次，避免一次抖动就让用户手动重按。
      */
     fun sendSchedule(
         node: Node,
@@ -126,6 +127,21 @@ class BandSync(context: Context) {
         onProgress: (sent: Int, total: Int) -> Unit,
         onResult: (ok: Boolean, msg: String) -> Unit
     ) {
+        doSend(node, scheduleJson, 0, onProgress, onResult)
+    }
+
+    /** 上一次同步的看门狗线程（重试前打断，避免旧看门狗误判新轮次） */
+    private var watchdog: Thread? = null
+
+    private fun doSend(
+        node: Node,
+        scheduleJson: String,
+        attempt: Int,
+        onProgress: (sent: Int, total: Int) -> Unit,
+        onResult: (ok: Boolean, msg: String) -> Unit
+    ) {
+        watchdog?.interrupt()
+
         val payload = JSONObject()
             .put("t", "schedule")
             .put("data", JSONObject(scheduleJson))
@@ -133,6 +149,17 @@ class BandSync(context: Context) {
         val chunks = chunkString(payload, CHUNK_MAX_BYTES)
         val total = chunks.size
         val acked = AtomicBoolean(false)
+
+        val finish: (Boolean, String) -> Unit = { ok, msg ->
+            if (!ok && attempt < MAX_SYNC_RETRIES) {
+                main.postDelayed(
+                    { doSend(node, scheduleJson, attempt + 1, onProgress, onResult) },
+                    RETRY_DELAY_MS
+                )
+            } else {
+                main.post { onResult(ok, msg) }
+            }
+        }
 
         val listener = OnMessageReceivedListener { _, message ->
             try {
@@ -143,25 +170,33 @@ class BandSync(context: Context) {
                     val msg = if (ok) o.optString("msg", "手环已保存")
                     else o.optString("msg", "手环保存失败")
                     messageApi.removeListener(node.id)
-                    main.post { onResult(ok, msg) }
+                    finish(ok, msg)
                 }
             } catch (e: Exception) { /* 忽略非协议消息 */ }
         }
 
         messageApi.addListener(node.id, listener)
-            .addOnSuccessListener { sendChunk(node, chunks, 0, listener, acked, onProgress, onResult) }
+            .addOnSuccessListener {
+                sendChunk(node, chunks, 0, listener, acked, onProgress, finish)
+            }
             .addOnFailureListener { e ->
-                main.post { onResult(false, "注册监听失败：${e.message}") }
+                finish(false, "注册监听失败：${e.message}")
             }
 
         // 看门狗：全部发完仍无 ack 则判定超时
-        Thread {
-            Thread.sleep(SYNC_TIMEOUT_MS)
-            if (!acked.get()) {
-                messageApi.removeListener(node.id)
-                main.post { onResult(false, "手环无响应（超时），请重试") }
+        val wd = Thread {
+            try {
+                Thread.sleep(SYNC_TIMEOUT_MS)
+                if (!acked.get()) {
+                    messageApi.removeListener(node.id)
+                    finish(false, "手环无响应（超时），请重试")
+                }
+            } catch (e: InterruptedException) {
+                // 新一轮重试已启动，本看门狗退出
             }
-        }.start()
+        }
+        watchdog = wd
+        wd.start()
     }
 
     private fun sendChunk(
@@ -183,11 +218,17 @@ class BandSync(context: Context) {
             .addOnSuccessListener {
                 val sent = seq + 1
                 main.post { onProgress(sent, chunks.size) }
-                sendChunk(node, chunks, seq + 1, listener, acked, onProgress, onResult)
+                // 片间节流：避免手环接收端来不及处理导致丢片
+                if (!acked.get()) {
+                    main.postDelayed(
+                        { sendChunk(node, chunks, seq + 1, listener, acked, onProgress, onResult) },
+                        CHUNK_INTERVAL_MS
+                    )
+                }
             }
             .addOnFailureListener { e ->
                 messageApi.removeListener(node.id)
-                main.post { onResult(false, "发送第 ${seq + 1}/${chunks.size} 片失败：${e.message}") }
+                onResult(false, "发送第 ${seq + 1}/${chunks.size} 片失败：${e.message}")
             }
     }
 
@@ -213,7 +254,10 @@ class BandSync(context: Context) {
     companion object {
         private const val TAG = "DemuBandSync"
         private const val CHUNK_MAX_BYTES = 380
+        private const val CHUNK_INTERVAL_MS = 60L
         private const val PING_TIMEOUT_MS = 8000L
         private const val SYNC_TIMEOUT_MS = 20000L
+        private const val MAX_SYNC_RETRIES = 1
+        private const val RETRY_DELAY_MS = 400L
     }
 }

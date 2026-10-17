@@ -90,15 +90,42 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
     var appInstalled by remember { mutableStateOf<Boolean?>(null) }
     var permOk by remember { mutableStateOf<Boolean?>(null) }
     var syncing by remember { mutableStateOf(false) }
+    var autoSync by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("尚未连接手环") }
     var progressText by remember { mutableStateOf("") }
     var editCell by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (dow, period)
     var showPeriods by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
 
-    fun save(s: Schedule) {
+    /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
+    fun startSync(node: com.xiaomi.xms.wearable.node.Node, s: Schedule) {
+        if (syncing) return
+        syncing = true
+        progressText = "准备同步…"
+        statusText = "正在同步…"
+        sync.sendSchedule(
+            node,
+            s.toJson().toString(),
+            onProgress = { sent, total -> progressText = "同步中 $sent/$total" },
+            onResult = { ok, msg ->
+                syncing = false
+                progressText = ""
+                statusText = if (ok) "同步成功：$msg" else "同步失败：$msg"
+            }
+        )
+    }
+
+    /** 保存课程表；开启自动同步且已连接时，保存后自动推送 */
+    fun save(s: Schedule, autoPush: Boolean = true) {
         schedule = s
         store.save(s)
+        if (autoPush && autoSync && !syncing) {
+            val node = sync.currentNode
+            if (node != null && appInstalled != false && permOk != false) {
+                statusText = "已保存，自动同步…"
+                startSync(node, s)
+            }
+        }
     }
 
     fun refreshDevice() {
@@ -134,19 +161,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         val node = sync.currentNode ?: run { refreshDevice(); return }
         if (appInstalled == false) { statusText = "手环端未安装 Demu课程表（rpk）"; return }
         if (permOk == false) { statusText = "请先申请权限"; return }
-        syncing = true
-        progressText = "准备同步…"
-        statusText = "正在同步…"
-        sync.sendSchedule(
-            node,
-            schedule.toJson().toString(),
-            onProgress = { sent, total -> progressText = "同步中 $sent/$total" },
-            onResult = { ok, msg ->
-                syncing = false
-                progressText = ""
-                statusText = if (ok) "同步成功：$msg" else "同步失败：$msg"
-            }
-        )
+        startSync(node, schedule)
     }
 
     fun exportJson(s: Schedule) {
@@ -332,7 +347,25 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
             Spacer(Modifier.height(20.dp))
 
-            // ---------- 同步按钮 ----------
+            // ---------- 自动同步开关 + 同步按钮 ----------
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "自动同步",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    if (autoSync) "：编辑后自动推送到手环" else "：已关闭，需手动同步",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    if (autoSync) "关闭" else "开启",
+                    onClick = { autoSync = !autoSync }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { push() },
                 enabled = !syncing,

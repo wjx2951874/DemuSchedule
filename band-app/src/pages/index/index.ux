@@ -79,7 +79,8 @@ export default {
 		hasCourse: false,
 		_conn: null,
 		_chunks: [],
-		_chunkTotal: 0
+		_chunkTotal: 0,
+		_recvTimer: null
 	},
 	onReady() {
 		this.initConn();
@@ -206,6 +207,24 @@ export default {
 			// 分片消息：按 seq 组装
 			this._chunks[msg.s] = msg.d || '';
 			this._chunkTotal = msg.i;
+			// 第一片到达时启动重组超时：缺片 3 秒内不补齐，立即回报失败，避免手机端干等 20 秒
+			if (!this._recvTimer) {
+				this._recvTimer = setTimeout(() => {
+					this._recvTimer = null;
+					let complete = this._chunkTotal > 0;
+					for (let i = 0; i < this._chunkTotal; i++) {
+						if (!this._chunks[i]) {
+							complete = false;
+							break;
+						}
+					}
+					if (!complete) {
+						this._chunks = [];
+						this._chunkTotal = 0;
+						this.ack(false, '数据不完整，请重试');
+					}
+				}, 3000);
+			}
 			let complete = this._chunkTotal > 0;
 			for (let i = 0; i < this._chunkTotal; i++) {
 				if (!this._chunks[i]) {
@@ -214,6 +233,8 @@ export default {
 				}
 			}
 			if (complete) {
+				clearTimeout(this._recvTimer);
+				this._recvTimer = null;
 				const full = this._chunks.join('');
 				this._chunks = [];
 				this._chunkTotal = 0;
