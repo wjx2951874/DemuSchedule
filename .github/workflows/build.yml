@@ -1,0 +1,59 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  band-rpk:
+    name: 手环端 rpk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: band-app/package-lock.json
+
+      - name: Build rpk
+        working-directory: band-app
+        run: |
+          npm ci || npm install
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: band-rpk
+          path: band-app/.temp_band-app/dist/*.rpk
+
+  android-apk:
+    name: 安卓端 apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build APK (debug + release)
+        working-directory: phone-app
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: |
+            phone-app/app/build/outputs/apk/debug/*.apk
+            phone-app/app/build/outputs/apk/release/*.apk
