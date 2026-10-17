@@ -112,10 +112,11 @@ curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/
 ```
 
 ### 构建栈关键值（安卓，勿乱动）
-AGP 8.13.2 / Kotlin 2.4.20 / compose plugin 2.4.20 / Gradle 8.13 wrapper / compileSdk 37 /
-buildTools "36.0.0" / minSdk 23 / targetSdk 36 / miuix-ui-android **0.9.3**（0.9.4 要求 AGP≥9，已实测失败）/
-androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37` /
+AGP **9.1.0** / **AGP 内置 Kotlin（不再用 org.jetbrains.kotlin.android 插件）** / compose plugin **2.4.20** / Gradle **9.3.1** wrapper（AGP9.1 最低要求，文件名 `gradle-9.3.1-bin.zip` 带完整版本号）/
+compileSdk 37 / minSdk **33**（miuix-blur 硬性要求 RuntimeShader）/ targetSdk 36 / miuix **0.9.4** 四件套（ui/preference/blur/icons）/
+androidx compose **1.12.0** / activity-compose 1.12.4 / `gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37` /
 官方 SDK 本地 aar `app/libs/xms-wearable-lib_1.4_release.aar` / snakeyaml 2.3（CSES 解析）。
+**升级路径备忘**（从 8.13.2 升 9.1 依次踩过）：compose 1.12 → AGP≥9.1 → AGP 9.1 要 Gradle≥9.3.1 → AGP 9 内置 Kotlin（删 kotlin.android 插件 + kotlin{} 块）→ miuix-blur 要 minSdk 33。
 
 ## 6. 已实现的全部功能（每项都有对应文件）
 
@@ -141,12 +142,17 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 8. **按天列表式录入**（替代点格子，用户 2026-10-17 反馈点格子不好用）：星期 tab + 每时段一行，行内直接输课程名自动保存（`snapshotFlow` 监听 TextFieldState，逐键写盘但不逐键推送，失焦/切天触发自动同步）；点左侧时段打开教师/地点/单双周弹窗。
 9. **时段名称 + 高中作息模板**：`Period.name` 可选字段（协议第 4 节），节次时间弹窗可改名称（早读/午自习/晚自习…）与时间；内置「应用高中模板」一键填入 早读+上午4节+午自习+下午4节+晚读+晚自习3（14 节，`Schedule.highSchoolTemplate()`，时间为常见默认值）；换季作息只改时间，课程按 period.id 关联不丢。
 10. **手环端时段名显示**：`schedule.js` 新增 `periodName()`（name 优先，否则"第N节"），`dayCourses` 输出 `periodName`，index/week 页的节次列与当前节次卡显示时段名。
+11. **安卓三 Tab 重构**（v1.0.1）：设备 / 课程表 / 设置；`DemuApp`(主题持久化) → `DemuShell`(Tab 壳) → `DeviceTab`/`ScheduleTab`/`SettingsTab`；Tab 图标 MiuixIcons Regular：SearchDevice/Months/Settings。
+12. **设置页复刻 HyperFlow**（v1.0.1）：GroupTitle + Card + SwitchPreference/ArrowPreference 结构；主题组（跟随系统 + 深色开关）、界面组（悬浮导航栏开关 + 液态玻璃联动）、课前提醒组、关于组（版本/作者/查看源代码/开源许可）；**无调试组**（用户要求"调试就算了"）。
+13. **悬浮胶囊 + 液态玻璃**（v1.0.1）：从 HyperFlow/InstallerX Revived 移植 `liquid/{Lens,Vibrancy,CombinedBackdrop,InnerShadow}.kt`、`animation/{DampedDragAnimation,InteractiveHighlight}.kt`、`util/DragGestureInspector.kt`、`FloatingBottomBar.kt`、`LiquidNavBar.kt`（GPL-3.0）；MainActivity 用 `rememberLayerBackdrop{drawRect(surface);drawContent()}` 录整页 → 内容区 `graphicsLayer{DemuScroll.tick} + layerBackdrop`（滚动重录）→ 悬浮胶囊放录制容器外 overlay；普通模式走 LiquidNavBar(floatEnabled=false)=Miuix NavigationBar。
+14. **手环端设置页**（v1.0.1，简洁不用 Miuix）：tabbar 今日/本周/设置；课前提醒开关（`remind_on`）、提前 1-60 分钟步进（`remind_minutes` 本地覆盖手机）、周型循环（`week_override` ''/'1'/'2'，仅影响显示）、编辑课程入口；**全部存手环本地，不回推手机**（用户明确要求）。
+15. **手环端打字编辑课程**（v1.0.1）：`pages/edit` 星期选择 + 每时段一行；点行弹浮层（当前课程名/自习、快速选择 chips=已有课程名去重、打字输入/清除/完成）；打字输入用第三方 Vela 输入法（`components/InputMethod/`，fywmjj/better-Vela-IME 拷入，底层 NEORUAA/Vela_input_method）。踩坑：`<import name="input-method">` 必须写在 `<template>` 外且 template 只 1 根元素；组件标签 kebab-case `input-method`；事件不能内联表达式（写函数）；缺 `system.device` feature 报 missing feature；`screentype="pill-shaped"` 匹配 designWidth 192 仅全键盘。
 
 ## 7. 已知踩坑与死路（不要再试）
 
 - 本机构建安卓 APK：JDK 被还原 / /tmp 清空 / Gradle 守护进程锁 → 放弃，全走 CI
 - SDK platform 包名是 `platforms;android-37.2`（写 `android-37` 报 Failed to find package）
-- miuix 0.9.4+ 引入 Compose 1.12 → 要求 AGP≥9.1（AGP 9 与现有配置冲突）→ 固定 miuix 0.9.3
+- miuix 0.9.4+ 引入 Compose 1.12 → 要求 AGP≥9.1（AGP 9 与旧配置冲突）→ **已全链升级**：AGP 9.1.0 + Gradle 9.3.1 + 删 kotlin.android 插件（AGP9 内置）+ minSdk 33（miuix-blur 硬性）。不再回退 0.9.3。
 - upload-artifact 配额满 → 改用 gh release create/upload；`create` 不能用 `--clobber`（那是 upload 的参数）
 - rpk glob 在 CI 中不匹配 → 用 `find . -type f -name '*.rpk' | head -1` 定位
 - 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏，连点版本号无效 → 用 AstroBox（astrobox.online）装 rpk
@@ -184,20 +190,20 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - v1.0.0-4：多格式导入（JSON/ICS/WakeUp/CSES）+ AB 周/学期起始日 + 教师字段 + 课程配色 + 离线课前提醒（后台保活）+ AI_ONBOARDING 文档
 - v1.0.0-5（2026-10-17 当晚）：手环端课程行只显示教师名（用户要求去掉教室显示）；修复安卓编译错误 4 类（Calendar import / buttonColors / bg 类型 / TextFieldState API），CI 待验证
 - v1.0.0-6（2026-10-17）：按天列表式录入替代点格子 + 时段名称（Period.name）+ 高中作息模板一键应用 + 手环端时段名显示；仓库改名 DemuSchedule
+- v1.0.1（2026-10-17）：安卓三 Tab（设备/课程表/设置）+ 设置页复刻 HyperFlow（主题跟随系统/悬浮/液态玻璃/关于，无调试）+ 悬浮胶囊液态玻璃引擎（HyperFlow/InstallerX 移植）+ 手环端设置页（提醒/提前分钟/周型，存本地）+ 打字编辑课程（Vela 输入法）+ 快速选择；构建链升级 AGP 9.1 / Gradle 9.3.1 / compose 1.12 / miuix 0.9.4 / minSdk 33
 
-## 11. 当前进度快照（2026-10-17 21:10 UTC+8，换工具交接点）
+## 11. 当前进度快照（2026-10-17 22:45 UTC+8，换工具交接点）
 
 **已完成并推送到 GitHub main（commit 链见第 10 节）**：
-- 全部新功能代码（导入/AB周/提醒/教师配色/省电优化）已提交，最新 HEAD = `8567f81`
-- 手环端 rpk：本地构建通过，`release/com.schedule.demu.debug.1.0.0.rpk`（27122B）已更新，CI 也发布成功
-- 安卓端：本机不可构建，全靠 CI；**最近 4 次 CI 安卓 job 失败已逐一修复，最新提交 8567f81 正在构建中（修复了 setTextAndPlaceCursorAtEnd 未 import 的问题，预计可过）**
-- GitHub Release v1.0.0：rpk 已是最新（27044B）；apk 仍是旧版（1038 大小，无新功能）——**待最新 CI 通过后自动覆盖**
+- **v1.0.1 全部功能已提交并通过 CI 双端 success**，最新 HEAD = `e5c3c2c`；GitHub Release v1.0.0 产物已由 CI 自动更新：
+  `app-debug.apk` 32221319B / `app-release.apk` 24794350B / `com.schedule.demu.debug.1.0.0.rpk` 182007B（2026-10-17T14:36~41Z）
+- 三件套已下载到本地 `release/` 并已 `present_files` 交付用户（交付链接见对话记录）
+- 手环端本地构建仍可用：`cd band-app && npm run build`（产物 `.temp_band-app/dist/com.schedule.demu.debug.1.0.0.rpk`）
 
 **下一个 AI 接手第一步（按顺序）**：
-1. 查 CI：`curl -H "Authorization: token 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" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs?per_page=1"`，确认 8567f81 的安卓 job 是否 success
-2. 若 success：核对 Release 里 app-debug.apk / app-release.apk 已更新（大小/时间戳变化）
-3. 若仍 failure：拉日志（方法见第 5 节），继续修；已排除的错误见第 7 节
-4. 交付最新 rpk + apk 给用户（present_files），并提醒用户实测：离线提醒息屏是否生效、耗电情况
+1. 若用户报告 v1.0.1 真机问题：按功能定位（安卓 Tab/设置/液态玻璃 → MainActivity.kt；手环设置/编辑 → band-app/src/pages/settings、edit）
+2. 离线提醒真机验证：audio 保活息屏是否常驻震动、耗电实测（一直待用户反馈）
+3. 文档已更新到 v1.0.1；后续每轮功能完成仍按第 9 节流程更新文档 + README + 推送
 
 **已知待验证/未决（用户需要实测反馈，或新 AI 继续做）**：
 - 离线提醒：audio 保活能否让手环息屏常驻并震动（真机验证）
