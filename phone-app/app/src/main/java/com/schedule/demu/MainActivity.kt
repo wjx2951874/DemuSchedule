@@ -337,68 +337,6 @@ private fun DemuShell(
         }
     }
 
-    val tabTitles = listOf("设备", "课程表", "设置")
-    val tabIcons = listOf(
-        MiuixIcons.Regular.SearchDevice,
-        MiuixIcons.Regular.Months,
-        MiuixIcons.Regular.Settings
-    )
-    val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
-    // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
-    val glassSurface = MiuixTheme.colorScheme.surface
-    val glassBackdrop = rememberLayerBackdrop {
-        drawRect(glassSurface)
-        drawContent()
-    }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = "Demu课程表",
-                subtitle = tabTitles[selectedTab]
-            )
-        },
-        bottomBar = {
-            if (!navFloat) {
-                LiquidNavBar(
-                    selectedTabIndex = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    items = tabItems,
-                    floatEnabled = false,
-                    glassEnabled = false,
-                    backdrop = null
-                )
-            }
-        },
-        containerColor = MiuixTheme.colorScheme.surface,
-    ) { innerPadding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MiuixTheme.colorScheme.surface)
-                .graphicsLayer { DemuScroll.tick }
-                .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
-        ) {
-            when (selectedTab) {
-                0 -> DeviceTab(innerPadding)
-                1 -> ScheduleTab(innerPadding)
-                2 -> SettingsTab(innerPadding)
-            }
-            // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标合法）
-            if (navFloat) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    LiquidNavBar(
-                        selectedTabIndex = selectedTab,
-                        onTabSelected = { selectedTab = it },
-                        items = tabItems,
-                        floatEnabled = true,
-                        glassEnabled = glassEffect,
-                        backdrop = if (glassEffect) glassBackdrop else null
-                    )
-                }
-            }
-        }
-    }
-
     // ================= 设备 Tab =================
     @Composable
     fun DeviceTab(innerPadding: PaddingValues) {
@@ -787,6 +725,68 @@ private fun DemuShell(
                 }
             }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    val tabTitles = listOf("设备", "课程表", "设置")
+    val tabIcons = listOf(
+        MiuixIcons.Regular.SearchDevice,
+        MiuixIcons.Regular.Months,
+        MiuixIcons.Regular.Settings
+    )
+    val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
+    // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
+    val glassSurface = MiuixTheme.colorScheme.surface
+    val glassBackdrop = rememberLayerBackdrop {
+        drawRect(glassSurface)
+        drawContent()
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = "Demu课程表",
+                subtitle = tabTitles[selectedTab]
+            )
+        },
+        bottomBar = {
+            if (!navFloat) {
+                LiquidNavBar(
+                    selectedTabIndex = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    items = tabItems,
+                    floatEnabled = false,
+                    glassEnabled = false,
+                    backdrop = null
+                )
+            }
+        },
+        containerColor = MiuixTheme.colorScheme.surface,
+    ) { innerPadding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+                .graphicsLayer { DemuScroll.tick }
+                .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+        ) {
+            when (selectedTab) {
+                0 -> DeviceTab(innerPadding)
+                1 -> ScheduleTab(innerPadding)
+                2 -> SettingsTab(innerPadding)
+            }
+            // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标合法）
+            if (navFloat) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    LiquidNavBar(
+                        selectedTabIndex = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                        items = tabItems,
+                        floatEnabled = true,
+                        glassEnabled = glassEffect,
+                        backdrop = if (glassEffect) glassBackdrop else null
+                    )
+                }
+            }
         }
     }
 
