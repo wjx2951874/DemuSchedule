@@ -151,7 +151,8 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - 手环 9 不支持 `vibrator.start/stop`（仅 Xiaomi Watch S5 支持），只能用 `vibrator.vibrate({mode:'long'/'short'})`
 - Compose 1.11.4 `TextFieldState.text` 是**只读**（val CharSequence），`edit{}` 的 receiver TextFieldBuffer 里也**没有 text 属性**；
   修改文本用 `state.setTextAndPlaceCursorAtEnd("新文本")`（或 `edit { replace(0, length, 新文本) }`）。
-  写 `edit { text = ... }` 报 Unresolved 'text'、写 `edit { it.text = ... }` 报 Unresolved 'it'（block 是 receiver 形式且无参数）——两者都是错误写法。
+  ⚠️ `setTextAndPlaceCursorAtEnd` 是**顶层扩展函数，必须显式 import**：`import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd`，否则报 Unresolved reference。
+  写 `edit { text = ... }` 报 Unresolved 'text'、写 `edit { it.text = ... }` 报 Unresolved 'it'（block 是 receiver 形式且无参数）——都是错误写法。
 
 ## 8. 后续可做 / 未完成（按优先级）
 
@@ -177,4 +178,24 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - v1.0.0 初版：双端骨架 + 互联同步 + 蓝色图标 + CI 构建发布
 - v1.0.0-2：图标 192 圆角整底 + designWidth 192 界面放大
 - v1.0.0-3：同步体验改进（节流/重试/重组超时/自动同步）
-- v1.0.0-4：多格式导入（JSON/ICS/WakeUp/CSES）+ AB 周/学期起始日 + 教师字段 + 课程配色 + 离线课前提醒（后台保活）
+- v1.0.0-4：多格式导入（JSON/ICS/WakeUp/CSES）+ AB 周/学期起始日 + 教师字段 + 课程配色 + 离线课前提醒（后台保活）+ AI_ONBOARDING 文档
+- v1.0.0-5（2026-10-17 当晚）：手环端课程行只显示教师名（用户要求去掉教室显示）；修复安卓编译错误 4 类（Calendar import / buttonColors / bg 类型 / TextFieldState API），CI 待验证
+
+## 11. 当前进度快照（2026-10-17 21:10 UTC+8，换工具交接点）
+
+**已完成并推送到 GitHub main（commit 链见第 10 节）**：
+- 全部新功能代码（导入/AB周/提醒/教师配色/省电优化）已提交，最新 HEAD = `8567f81`
+- 手环端 rpk：本地构建通过，`release/com.schedule.demu.debug.1.0.0.rpk`（27122B）已更新，CI 也发布成功
+- 安卓端：本机不可构建，全靠 CI；**最近 4 次 CI 安卓 job 失败已逐一修复，最新提交 8567f81 正在构建中（修复了 setTextAndPlaceCursorAtEnd 未 import 的问题，预计可过）**
+- GitHub Release v1.0.0：rpk 已是最新（27044B）；apk 仍是旧版（1038 大小，无新功能）——**待最新 CI 通过后自动覆盖**
+
+**下一个 AI 接手第一步（按顺序）**：
+1. 查 CI：`curl -H "Authorization: token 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" "https://api.github.com/repos/wjx2951874/demu-schedule/actions/runs?per_page=1"`，确认 8567f81 的安卓 job 是否 success
+2. 若 success：核对 Release 里 app-debug.apk / app-release.apk 已更新（大小/时间戳变化）
+3. 若仍 failure：拉日志（方法见第 5 节），继续修；已排除的错误见第 7 节
+4. 交付最新 rpk + apk 给用户（present_files），并提醒用户实测：离线提醒息屏是否生效、耗电情况
+
+**已知待验证/未决（用户需要实测反馈，或新 AI 继续做）**：
+- 离线提醒：audio 保活能否让手环息屏常驻并震动（真机验证）
+- 耗电：保活开启时一天多耗多少（估算 3-10%，待实测）
+- 可选后续功能：手机端次日课程预告通知、桌面小组件、WebDAV 云备份（需用户配置服务器后再做）
