@@ -111,12 +111,12 @@ curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/releases/tags/v1.0.0"
 ```
 
-### 构建栈关键值（安卓，勿乱动）
-AGP **9.1.0** / **AGP 内置 Kotlin（不再用 org.jetbrains.kotlin.android 插件）** / compose plugin **2.4.20** / Gradle **9.3.1** wrapper（AGP9.1 最低要求，文件名 `gradle-9.3.1-bin.zip` 带完整版本号）/
+### 构建栈关键值（安卓，勿乱动，2026-10-17 最终对齐 HyperFlow beta 官方栈）
+AGP **9.4.1** / **AGP 内置 Kotlin（不用 org.jetbrains.kotlin.android 插件）** / compose plugin **2.4.20** / Gradle **9.7.1** wrapper（文件名 `gradle-9.7.1-bin.zip`）/ JDK **21** /
 compileSdk 37 / minSdk **33**（miuix-blur 硬性要求 RuntimeShader）/ targetSdk 36 / miuix **0.9.4** 四件套（ui/preference/blur/icons）/
-androidx compose **1.12.0** / activity-compose 1.12.4 / `gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37` /
+androidx compose **BOM 2025.06.01（= compose 1.8.x，HyperFlow beta 真机验证组合）** / activity-compose **1.9.3** / `gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37` /
 官方 SDK 本地 aar `app/libs/xms-wearable-lib_1.4_release.aar` / snakeyaml 2.3（CSES 解析）。
-**升级路径备忘**（从 8.13.2 升 9.1 依次踩过）：compose 1.12 → AGP≥9.1 → AGP 9.1 要 Gradle≥9.3.1 → AGP 9 内置 Kotlin（删 kotlin.android 插件 + kotlin{} 块）→ miuix-blur 要 minSdk 33。
+**教训**：曾误升 compose **1.12.0**（配 miuix-blur 0.9.4 运行时闪退，就是本次用户反馈的液态玻璃崩溃根因）→ 连带 AGP 9.1 → Gradle 9.3.1 连环。**正确组合是 compose 1.8.x + miuix 0.9.4（HyperFlow beta 原样）**，不要再升 compose 大版本。
 
 ## 6. 已实现的全部功能（每项都有对应文件）
 
@@ -152,7 +152,7 @@ androidx compose **1.12.0** / activity-compose 1.12.4 / `gradle.properties` 有 
 
 - 本机构建安卓 APK：JDK 被还原 / /tmp 清空 / Gradle 守护进程锁 → 放弃，全走 CI
 - SDK platform 包名是 `platforms;android-37.2`（写 `android-37` 报 Failed to find package）
-- miuix 0.9.4+ 引入 Compose 1.12 → 要求 AGP≥9.1（AGP 9 与旧配置冲突）→ **已全链升级**：AGP 9.1.0 + Gradle 9.3.1 + 删 kotlin.android 插件（AGP9 内置）+ minSdk 33（miuix-blur 硬性）。不再回退 0.9.3。
+- **compose 1.12.0 配 miuix-blur 0.9.4 → 开启液态玻璃运行时闪退**（用户 2026-10-17 反馈，HyperFlow 当年同坑）。正解：**compose 降到 BOM 2025.06.01（1.8.x），miuix 保持 0.9.4，AGP 9.4.1 + Gradle 9.7.1 + JDK 21**（HyperFlow beta 官方组合）。不要升 compose 大版本。
 - upload-artifact 配额满 → 改用 gh release create/upload；`create` 不能用 `--clobber`（那是 upload 的参数）
 - rpk glob 在 CI 中不匹配 → 用 `find . -type f -name '*.rpk' | head -1` 定位
 - 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏，连点版本号无效 → 用 AstroBox（astrobox.online）装 rpk
@@ -191,6 +191,7 @@ androidx compose **1.12.0** / activity-compose 1.12.4 / `gradle.properties` 有 
 - v1.0.0-5（2026-10-17 当晚）：手环端课程行只显示教师名（用户要求去掉教室显示）；修复安卓编译错误 4 类（Calendar import / buttonColors / bg 类型 / TextFieldState API），CI 待验证
 - v1.0.0-6（2026-10-17）：按天列表式录入替代点格子 + 时段名称（Period.name）+ 高中作息模板一键应用 + 手环端时段名显示；仓库改名 DemuSchedule
 - v1.0.1（2026-10-17）：安卓三 Tab（设备/课程表/设置）+ 设置页复刻 HyperFlow（主题跟随系统/悬浮/液态玻璃/关于，无调试）+ 悬浮胶囊液态玻璃引擎（HyperFlow/InstallerX 移植）+ 手环端设置页（提醒/提前分钟/周型，存本地）+ 打字编辑课程（Vela 输入法）+ 快速选择；构建链升级 AGP 9.1 / Gradle 9.3.1 / compose 1.12 / miuix 0.9.4 / minSdk 33
+- v1.0.1-fix（2026-10-17 当晚）：**液态玻璃闪退修复**（compose 1.12 → BOM 2025.06.01 1.8.x，对齐 HyperFlow beta 官方栈 AGP 9.4.1/Gradle 9.7.1/JDK 21）；**主题跟随系统复刻 beta**（深色模式 ArrowPreference 三态循环：跟随系统/浅色/深色 + enableEdgeToEdge 系统栏联动 + theme_mode 持久化修复）；LiquidNavBar 对齐 beta（badge/离底 28dp）
 
 ## 11. 当前进度快照（2026-10-17 22:45 UTC+8，换工具交接点）
 
