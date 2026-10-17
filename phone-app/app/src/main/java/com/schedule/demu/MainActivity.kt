@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -77,6 +78,7 @@ import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -620,31 +622,32 @@ private fun DemuShell(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            // ---------- 外观（复刻 HyperFlow beta ThemeSettingsScreen 原样：SmallTitle + 单 Card 三项）----------
-            SmallTitle("外观")
+            // ---------- 主题（复刻 HyperFlow beta SettingsScreen 原样：OverlaySpinnerPreference 外观）----------
+            GroupTitle("主题")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
                 Column {
-                    // 深色模式：跟随系统 → 浅色 → 深色 循环
-                    ArrowPreference(
-                        title = "深色模式",
-                        summary = when (themeMode) {
-                            "light" -> "浅色"
-                            "dark" -> "深色"
-                            else -> "跟随系统"
+                    // 外观：跟随系统 / 浅色 / 深色（页内 Overlay 气泡选择器，beta 同款）
+                    val themeOptions = listOf("跟随系统", "浅色", "深色")
+                    val themeValues = listOf("system", "light", "dark")
+                    val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
+                    OverlaySpinnerPreference(
+                        title = "外观",
+                        items = themeOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == themeIndex,
+                                onClick = { onThemeChange(themeValues[i]) }
+                            )
                         },
-                        onClick = {
-                            val next = when (themeMode) {
-                                "system" -> "light"
-                                "light" -> "dark"
-                                else -> "system"
-                            }
-                            onThemeChange(next)
+                        selectedIndex = themeIndex,
+                        onSelectedIndexChange = { i ->
+                            onThemeChange(themeValues[i])
                         }
                     )
                     // 悬浮导航栏
                     SwitchPreference(
                         title = "悬浮导航栏",
-                        summary = if (navFloat) "已开启悬浮导航栏" else "关闭后使用系统导航栏",
+                        summary = "以悬浮胶囊替代系统导航栏",
                         checked = navFloat,
                         onCheckedChange = { on ->
                             navFloat = on
@@ -655,7 +658,7 @@ private fun DemuShell(
                     if (navFloat) {
                         SwitchPreference(
                             title = "液态玻璃",
-                            summary = if (glassEffect) "已开启系统级液态玻璃" else "关闭后使用系统默认外观",
+                            summary = "为悬浮胶囊开启系统级液态玻璃",
                             checked = glassEffect,
                             onCheckedChange = { on ->
                                 glassEffect = on
