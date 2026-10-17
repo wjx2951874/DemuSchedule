@@ -10,7 +10,7 @@ keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 
 android {
     namespace 'com.schedule.demu'
-    compileSdk 37
+    compileSdk 36
     buildToolsVersion "36.0.0"
 
     defaultConfig {
@@ -67,9 +67,9 @@ dependencies {
     // 小米穿戴第三方 APP 能力开放 SDK（自带 com.xiaomi.xms.wearable.tasks.Task）
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
-    // Compose + Miuix（小米 HyperOS 设计风格）
-    implementation 'androidx.compose.ui:ui:1.12.1'
-    implementation 'androidx.compose.foundation:foundation:1.12.1'
+    // Compose + Miuix（小米 HyperOS 设计风格；miuix 0.9.3 使用 CMP 1.11.1，兼容 AGP 8.x）
+    implementation 'androidx.compose.ui:ui:1.11.4'
+    implementation 'androidx.compose.foundation:foundation:1.11.4'
     implementation 'androidx.activity:activity-compose:1.12.4'
-    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.3'
 }
