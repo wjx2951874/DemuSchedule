@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -28,21 +29,26 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -81,6 +87,10 @@ class MainActivity : ComponentActivity() {
 private val dayNames = listOf("一", "二", "三", "四", "五", "六", "日")
 private val weekTabs = listOf("每周", "单周", "双周")
 private val timeRe = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+
+/** 时段显示名：优先自定义名称（如"早读""午自习"），否则回退"第N节" */
+private fun periodLabel(p: Period): String =
+    if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
 @Composable
 fun DemuApp(sync: BandSync, store: ScheduleStore) {
@@ -142,6 +152,26 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                 statusText = "已保存，自动同步…"
                 startSync(node, final)
             }
+        }
+    }
+
+    /** 按天录入：行内输入课程名时实时更新内存并写盘（不逐键触发互联同步，避免抖动） */
+    fun setCourseName(dow: Int, period: Int, raw: String) {
+        val name = raw.trim()
+        val courses = schedule.courses.toMutableList()
+        val idx = courses.indexOfFirst { it.dow == dow && it.period == period }
+        if (name.isEmpty()) {
+            if (idx >= 0) {
+                courses.removeAt(idx)
+                save(schedule.copy(courses = courses), autoPush = false)
+            }
+        } else {
+            if (idx >= 0) {
+                courses[idx] = courses[idx].copy(name = name)
+            } else {
+                courses.add(Course(dow, period, name, "", 0, null, ""))
+            }
+            save(schedule.copy(courses = courses), autoPush = false)
         }
     }
 
@@ -358,61 +388,58 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 课程表网格 ----------
-            SmallTitle("课程表（点击格子编辑）")
+            // ---------- 课程表（按天录入） ----------
+            SmallTitle("课程表（按天录入）")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(14.dp)) {
-                // 表头
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(88.dp)) {
-                        Text("节次", fontSize = 12.sp, color = MiuixTheme.colorScheme.onBackgroundVariant)
+                var selDay by remember { mutableStateOf(1) }
+                TabRow(
+                    tabs = dayNames.map { "周$it" },
+                    selectedTabIndex = selDay - 1,
+                    onTabSelected = { idx ->
+                        save(schedule) // 切换天前保存当前天（开启自动同步则顺手推送）
+                        selDay = idx + 1
                     }
-                    dayNames.forEach { d ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Text("周$d", fontSize = 12.sp, color = MiuixTheme.colorScheme.onBackgroundVariant)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                // 每节一行
+                )
+                Spacer(Modifier.height(10.dp))
                 schedule.periods.sortedBy { it.id }.forEach { p ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.width(88.dp)) {
-                            Text("第${p.id}节", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text(p.start, fontSize = 10.sp, color = MiuixTheme.colorScheme.onBackgroundVariant)
-                        }
-                        repeat(7) { di ->
-                            val dow = di + 1
-                            val c = schedule.courses.firstOrNull { it.dow == dow && it.period == p.id }
-                            val courseColor = if (c != null) CourseColors.argb(CourseColors.of(c.name)) else 0
-                            val bg = if (c != null) {
-                                androidx.compose.ui.graphics.Color(courseColor and 0x66FFFFFF.toInt()) // 半透明色块
-                            } else {
-                                MiuixTheme.colorScheme.surfaceContainer
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(3.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(bg)
-                                    .clickable { editCell = Pair(dow, p.id) }
-                                    .padding(3.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    c?.name ?: "",
-                                    fontSize = 11.sp,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = if (c != null) androidx.compose.ui.graphics.Color(courseColor) else MiuixTheme.colorScheme.onBackgroundVariant
-                                )
-                            }
-                        }
+                    val c = schedule.courses.firstOrNull { it.dow == selDay && it.period == p.id }
+                    val nameState = remember(selDay, p.id) { TextFieldState(c?.name ?: "") }
+                    LaunchedEffect(nameState) {
+                        snapshotFlow { nameState.text.toString() }
+                            .distinctUntilChanged()
+                            .collect { n -> setCourseName(selDay, p.id, n) }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { editCell = Pair(selDay, p.id) }
+                    ) {
+                        Column(Modifier.width(96.dp)) {
+                            Text(periodLabel(p), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                "${p.start}-${p.end}",
+                                fontSize = 10.sp,
+                                color = MiuixTheme.colorScheme.onBackgroundVariant
+                            )
+                        }
+                        TextField(
+                            state = nameState,
+                            label = if (c != null && c.teacher.isNotEmpty()) "教师：${c.teacher}" else "课程名",
+                            modifier = Modifier
+                                .weight(1f)
+                                .onFocusChanged { if (!it.isFocused) save(schedule) }
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Text(
+                    "行内直接输课程名自动保存；点左侧时段可设置教师/地点/单双周",
+                    fontSize = 11.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant
+                )
+                Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton("节次时间", onClick = { showPeriods = true }, modifier = Modifier.weight(1f))
                     TextButton("清空课程", onClick = { showClear = true }, modifier = Modifier.weight(1f))
@@ -583,6 +610,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         val dow = cell.first
         val period = cell.second
         val existing = schedule.courses.firstOrNull { it.dow == dow && it.period == period }
+        val pLabel = schedule.periods.firstOrNull { it.id == period }?.let { periodLabel(it) } ?: "第${period}节"
         val nameState = remember(dow, period) { TextFieldState(existing?.name ?: "") }
         val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
         val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
@@ -590,7 +618,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
         OverlayDialog(
             show = true,
-            title = "第${period}节 · 周${dayNames[dow - 1]}",
+            title = "$pLabel · 周${dayNames[dow - 1]}",
             onDismissRequest = { editCell = null }
         ) {
             Column {
@@ -691,7 +719,8 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 }
 
 /** 节次时间编辑弹窗的行状态（各自持有独立的输入状态，避免重建时丢内容） */
-private class PeriodRowState(val id: Int, start: String, end: String) {
+private class PeriodRowState(val id: Int, start: String, end: String, name: String) {
+    val nameState = TextFieldState(name)
     val startState = TextFieldState(start)
     val endState = TextFieldState(end)
 }
@@ -705,23 +734,40 @@ private fun PeriodEditorDialog(
 ) {
     val rows = remember {
         schedule.periods.sortedBy { it.id }
-            .map { PeriodRowState(it.id, it.start, it.end) }
+            .map { PeriodRowState(it.id, it.start, it.end, it.name) }
             .toMutableStateList()
     }
 
     OverlayDialog(
         show = true,
         title = "节次时间",
-        summary = "格式 HH:MM，添加后需重新同步到手环",
+        summary = "可自定义时段名称与时间；换季作息只改时间，课程不会丢",
         onDismissRequest = { onDismiss() }
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 460.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             rows.forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "第${row.id}节",
-                        fontSize = 14.sp,
-                        modifier = Modifier.width(64.dp)
+                        fontSize = 13.sp,
+                        modifier = Modifier.width(52.dp)
+                    )
+                    TextField(
+                        state = row.nameState,
+                        label = "名称（如：早读/午自习）",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "时间",
+                        fontSize = 13.sp,
+                        modifier = Modifier.width(52.dp)
                     )
                     TextField(
                         state = row.startState,
@@ -742,9 +788,14 @@ private fun PeriodEditorDialog(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+            TextButton("应用高中模板（早读+4节+午自习+4节+晚读+晚自习3）", onClick = {
+                rows.clear()
+                Schedule.highSchoolTemplate().forEach { rows.add(PeriodRowState(it.id, it.start, it.end, it.name)) }
+                toast("已应用高中作息模板，可按自己学校微调")
+            })
             TextButton("添加一节", onClick = {
                 val maxId = rows.maxOfOrNull { it.id } ?: 0
-                rows.add(PeriodRowState(maxId + 1, "08:00", "08:45"))
+                rows.add(PeriodRowState(maxId + 1, "08:00", "08:45", ""))
             })
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -762,7 +813,7 @@ private fun PeriodEditorDialog(
                                 msg = "第${r.id}节时间格式应为 HH:MM"
                                 break
                             }
-                            newPeriods.add(Period(r.id, s, e))
+                            newPeriods.add(Period(r.id, s, e, r.nameState.text.toString().trim()))
                         }
                         if (ok) {
                             onSave(schedule.copy(periods = newPeriods.sortedBy { it.id }.toMutableList()))

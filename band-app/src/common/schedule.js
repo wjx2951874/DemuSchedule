@@ -21,11 +21,13 @@ export function normalizeSchedule(raw) {
   const cleanedPeriods = periods
     .filter(function (p) { return p && p.id >= 1; })
     .map(function (p) {
-      return {
+      const out = {
         id: Number(p.id),
         start: String(p.start || ''),
         end: String(p.end || '')
       };
+      if (p.name) out.name = String(p.name).slice(0, 8);
+      return out;
     })
     .sort(function (a, b) { return a.id - b.id; });
 
@@ -107,6 +109,11 @@ export function courseOf(schedule, day, period) {
   return list.length ? list[0] : null;
 }
 
+// 时段显示名：优先自定义名称（如"早读""午自习"），否则回退"第N节"
+export function periodName(p) {
+  return (p && p.name) ? p.name : '第' + (p ? p.id : '') + '节';
+}
+
 // 某天的完整节次列表（含无课节次，便于排版）
 export function dayCourses(schedule, day) {
   const out = [];
@@ -115,6 +122,8 @@ export function dayCourses(schedule, day) {
     const c = courseOf(schedule, day, p.id);
     out.push({
       period: p.id,
+      name: p.name || '',
+      periodName: periodName(p),
       start: p.start,
       end: p.end,
       course: c

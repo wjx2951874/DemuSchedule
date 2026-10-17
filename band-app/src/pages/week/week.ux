@@ -19,7 +19,7 @@
 		<!-- 所选日课程列表 -->
 		<div class="list">
 			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ dayList }}">
-				<text class="cell-period">{{ item.period }}</text>
+				<text class="cell-period">{{ item.periodName }}</text>
 				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
 				<div class="cell-main">
 					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>

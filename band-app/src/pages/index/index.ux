@@ -19,7 +19,7 @@
 		<!-- 当前节次卡片 -->
 		<div class="now-card {{ nowCourse ? 'current' : '' }}">
 			<div class="now-left">
-				<text class="now-period" if="{{ nowCourse }}">第 {{ nowCourse.period }} 节 · {{ nowCourse.start }}-{{ nowCourse.end }}</text>
+				<text class="now-period" if="{{ nowCourse }}">{{ nowCourse.periodName }} {{ nowCourse.start }}-{{ nowCourse.end }}</text>
 				<text class="now-period" if="{{ !nowCourse && nextLabel }}">{{ nextLabel }}</text>
 				<text class="now-period" if="{{ !nowCourse && !nextLabel && schedule }}">今日课程已结束</text>
 				<text class="now-period" if="{{ !nowCourse && !nextLabel && !schedule }}">等待手机同步数据</text>
@@ -33,7 +33,7 @@
 		<!-- 今日课程列表 -->
 		<div class="list">
 			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ todayList }}">
-				<text class="cell-period">{{ item.period }}</text>
+				<text class="cell-period">{{ item.periodName }}</text>
 				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
 				<div class="cell-main">
 					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
@@ -72,6 +72,7 @@ import {
 	currentPeriod,
 	courseOf,
 	weekLabel,
+	periodName,
 	WEEK_NAMES
 } from '../../common/schedule';
 
@@ -175,6 +176,7 @@ export default {
 			this.nowCourse = c
 				? {
 						period: cp.current.id,
+						periodName: periodName(cp.current),
 						start: cp.current.start,
 						end: cp.current.end,
 						name: c.name,
@@ -185,7 +187,7 @@ export default {
 			this.nextLabel = '';
 		} else if (cp.next) {
 			this.nowCourse = null;
-			this.nextLabel = '下一节：第 ' + cp.next.id + ' 节 ' + cp.next.start;
+			this.nextLabel = '下一节：' + periodName(cp.next) + ' ' + cp.next.start;
 		} else {
 			this.nowCourse = null;
 			this.nextLabel = '';

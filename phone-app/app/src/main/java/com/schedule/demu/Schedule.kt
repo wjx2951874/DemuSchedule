@@ -15,7 +15,12 @@ import java.util.Locale
  * week / curWeekType：0=每周 1=单周 2=双周
  * weeks：具体周次列表（可空，优先级高于 week 三态），如 [1,2,3,4,5]
  */
-data class Period(val id: Int, val start: String, val end: String)
+data class Period(
+    val id: Int,
+    val start: String,
+    val end: String,
+    val name: String = "" // 时段名称（如"早读""午自习"），空则显示"第N节"
+)
 
 data class Course(
     val dow: Int,          // 星期 1..7（1=周一）
@@ -45,7 +50,9 @@ data class Schedule(
     fun toJson(): JSONObject {
         val p = JSONArray()
         periods.sortedBy { it.id }.forEach { pp ->
-            p.put(JSONObject().put("id", pp.id).put("start", pp.start).put("end", pp.end))
+            val po = JSONObject().put("id", pp.id).put("start", pp.start).put("end", pp.end)
+            if (pp.name.isNotBlank()) po.put("name", pp.name)
+            p.put(po)
         }
         val c = JSONArray()
         courses.forEach { cc ->
@@ -85,6 +92,27 @@ data class Schedule(
             return times.mapIndexed { i, (s, e) -> Period(i + 1, s, e) }.toMutableList()
         }
 
+        /**
+         * 高中作息模板：早读 + 上午4节 + 午自习 + 下午4节 + 晚读 + 晚自习3 节（14 时段）。
+         * 时间为常见默认值，用户可在「节次时间」中随时修改（换季作息只改时间，课程不丢）。
+         */
+        fun highSchoolTemplate(): MutableList<Period> = listOf(
+            Period(1, "07:30", "07:50", "早读"),
+            Period(2, "08:00", "08:45", "第1节"),
+            Period(3, "08:55", "09:40", "第2节"),
+            Period(4, "10:00", "10:45", "第3节"),
+            Period(5, "10:55", "11:40", "第4节"),
+            Period(6, "12:30", "13:10", "午自习"),
+            Period(7, "14:00", "14:45", "第5节"),
+            Period(8, "14:55", "15:40", "第6节"),
+            Period(9, "16:00", "16:45", "第7节"),
+            Period(10, "16:55", "17:40", "第8节"),
+            Period(11, "18:20", "18:40", "晚读"),
+            Period(12, "19:00", "20:00", "晚自习1"),
+            Period(13, "20:10", "21:10", "晚自习2"),
+            Period(14, "21:20", "22:00", "晚自习3")
+        ).toMutableList()
+
         fun fromJson(text: String): Schedule? = try {
             val o = JSONObject(text)
             val periods = mutableListOf<Period>()
@@ -95,7 +123,8 @@ data class Schedule(
                         Period(
                             pp.optInt("id", 1),
                             pp.optString("start", "08:00"),
-                            pp.optString("end", "08:45")
+                            pp.optString("end", "08:45"),
+                            pp.optString("name", "")
                         )
                     )
                 }

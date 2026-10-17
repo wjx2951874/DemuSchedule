@@ -70,7 +70,7 @@ band9-schedule/
   "curWeek": 13,                 // 当前教学周（手机端按学期起始日算好下发，手环显示"第13周·单/双"）
   "semesterStart": "2026-02-23", // 学期起始日（建议周一）
   "remind": { "enabled": true, "minutes": 5 },  // 课前提醒：手环端离线震动
-  "periods": [ { "id": 1, "start": "08:00", "end": "08:45" } ],
+  "periods": [ { "id": 1, "start": "08:00", "end": "08:45", "name": "早读" } ],  // name 可选：时段名称（早读/午自习/晚自习…），空则显示"第N节"
   "courses": [
     {
       "dow": 1, "period": 1, "name": "语文", "location": "A101",
@@ -138,6 +138,9 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 6. **教师字段 + 课程配色**：课程可填教师；手机网格按课程名稳定配色（CourseColors，10 色板）；
    手环端课程行**只显示教师名**（用户 2026-10-17 要求：教室不显示，仅教师名；教室数据保留在协议与手机端，需要时加回）。
 7. **同步体验改进**：分片节流 60ms、失败自动重试、手环端重组超时 3s 快速报错、自动同步开关、进度显示。
+8. **按天列表式录入**（替代点格子，用户 2026-10-17 反馈点格子不好用）：星期 tab + 每时段一行，行内直接输课程名自动保存（`snapshotFlow` 监听 TextFieldState，逐键写盘但不逐键推送，失焦/切天触发自动同步）；点左侧时段打开教师/地点/单双周弹窗。
+9. **时段名称 + 高中作息模板**：`Period.name` 可选字段（协议第 4 节），节次时间弹窗可改名称（早读/午自习/晚自习…）与时间；内置「应用高中模板」一键填入 早读+上午4节+午自习+下午4节+晚读+晚自习3（14 节，`Schedule.highSchoolTemplate()`，时间为常见默认值）；换季作息只改时间，课程按 period.id 关联不丢。
+10. **手环端时段名显示**：`schedule.js` 新增 `periodName()`（name 优先，否则"第N节"），`dayCourses` 输出 `periodName`，index/week 页的节次列与当前节次卡显示时段名。
 
 ## 7. 已知踩坑与死路（不要再试）
 
@@ -180,6 +183,7 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - v1.0.0-3：同步体验改进（节流/重试/重组超时/自动同步）
 - v1.0.0-4：多格式导入（JSON/ICS/WakeUp/CSES）+ AB 周/学期起始日 + 教师字段 + 课程配色 + 离线课前提醒（后台保活）+ AI_ONBOARDING 文档
 - v1.0.0-5（2026-10-17 当晚）：手环端课程行只显示教师名（用户要求去掉教室显示）；修复安卓编译错误 4 类（Calendar import / buttonColors / bg 类型 / TextFieldState API），CI 待验证
+- v1.0.0-6（2026-10-17）：按天列表式录入替代点格子 + 时段名称（Period.name）+ 高中作息模板一键应用 + 手环端时段名显示；仓库改名 DemuSchedule
 
 ## 11. 当前进度快照（2026-10-17 21:10 UTC+8，换工具交接点）
 
