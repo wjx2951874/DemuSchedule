@@ -115,15 +115,14 @@ private val timeRe = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
 private fun periodLabel(p: Period): String =
     if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
-/** 设置页分组标题（复刻 HyperFlow 设置页风格） */
+/** 设置页分组标题（HyperFlow beta CommonUi 原样） */
 @Composable
-private fun GroupTitle(title: String) {
+fun GroupTitle(text: String) {
     Text(
-        title,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Bold,
-        color = MiuixTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 6.dp)
+        text,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
     )
 }
 
@@ -635,11 +634,11 @@ private fun DemuShell(
             modifier = Modifier
                 .padding(innerPadding)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp)
         ) {
             // ---------- 主题（复刻 HyperFlow beta SettingsScreen 原样：OverlaySpinnerPreference 外观）----------
             GroupTitle("主题")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+            Card(Modifier.fillMaxWidth()) {
                 Column {
                     // 外观：跟随系统 / 浅色 / 深色（页内 Overlay 气泡选择器，beta 同款）
                     val themeOptions = listOf("跟随系统", "浅色", "深色")
@@ -686,7 +685,7 @@ private fun DemuShell(
 
             // ---------- 课前提醒 ----------
             GroupTitle("课前提醒")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+            Card(Modifier.fillMaxWidth()) {
                 Column {
                     SwitchPreference(
                         title = "课前提醒",
@@ -738,11 +737,38 @@ private fun DemuShell(
                 }
             }
 
-            // ---------- 关于 ----------
+            // ---------- 关于（HyperFlow beta SettingsScreen 原样结构）----------
             GroupTitle("关于")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+            Card(Modifier.fillMaxWidth()) {
                 Column {
-                    ArrowPreference(title = "版本", summary = "v1.0.0（Demu课程表）")
+                    // 版本行：自绘 Row（标题 Medium + 副文本 + 右箭头），beta 同款
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "版本",
+                                style = MiuixTheme.textStyles.body1,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "已是最新版本 · v1.0.0",
+                                style = MiuixTheme.textStyles.body2,
+                                fontWeight = FontWeight.Light,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        )
+                    }
                     ArrowPreference(
                         title = "作者",
                         summary = "GitHub @wjx2951874",
@@ -750,12 +776,12 @@ private fun DemuShell(
                     )
                     ArrowPreference(
                         title = "查看源代码",
-                        summary = "github.com/wjx2951874/DemuSchedule",
+                        summary = "在 GitHub 上查看源代码",
                         onClick = { browse("https://github.com/wjx2951874/DemuSchedule") }
                     )
                     ArrowPreference(
-                        title = "开源许可",
-                        summary = "Miuix / AndroidX / snakeyaml 等开源库许可",
+                        title = "开放源代码许可",
+                        summary = "查看本应用所使用的第三方开源库及其许可证信息",
                         onClick = { toast("开源许可详情见 GitHub 仓库 LICENSE") }
                     )
                 }
