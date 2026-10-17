@@ -149,8 +149,9 @@ androidx compose 1.11.4 / activity-compose 1.12.4 / `gradle.properties` 有 `and
 - 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏，连点版本号无效 → 用 AstroBox（astrobox.online）装 rpk
 - 手环空间不足装不上 → 清表盘/卸旧应用/重启手环
 - 手环 9 不支持 `vibrator.start/stop`（仅 Xiaomi Watch S5 支持），只能用 `vibrator.vibrate({mode:'long'/'short'})`
-- Compose `TextFieldState.edit { ... }` 的 block 是 **receiver**（`TextFieldBuffer.() -> Unit`），内部直接写 `text = "..."`；
-  写 `it.text = ...` 会报 Unresolved reference 'it'（若报 Unresolved 'text' 先检查同作用域其他未解析符号，常是连锁错误）
+- Compose 1.11.4 `TextFieldState.text` 是**只读**（val CharSequence），`edit{}` 的 receiver TextFieldBuffer 里也**没有 text 属性**；
+  修改文本用 `state.setTextAndPlaceCursorAtEnd("新文本")`（或 `edit { replace(0, length, 新文本) }`）。
+  写 `edit { text = ... }` 报 Unresolved 'text'、写 `edit { it.text = ... }` 报 Unresolved 'it'（block 是 receiver 形式且无参数）——两者都是错误写法。
 
 ## 8. 后续可做 / 未完成（按优先级）
 

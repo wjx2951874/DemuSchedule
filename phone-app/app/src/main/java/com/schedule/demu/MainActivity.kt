@@ -324,10 +324,10 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                     TextButton("设为本周一", onClick = {
                         val c = Calendar.getInstance()
                         c.add(Calendar.DAY_OF_YEAR, -(c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
-                        semesterStartState.edit { text = AbWeek.format(c) }
+                        semesterStartState.setTextAndPlaceCursorAtEnd(AbWeek.format(c))
                     }, modifier = Modifier.weight(1f))
                     TextButton("清除", onClick = {
-                        semesterStartState.edit { text = "" }
+                        semesterStartState.setTextAndPlaceCursorAtEnd("")
                     }, modifier = Modifier.weight(1f))
                     Button(
                         onClick = {
