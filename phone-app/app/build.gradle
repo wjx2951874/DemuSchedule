@@ -1,0 +1,75 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+
+android {
+    namespace 'com.schedule.demu'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId "com.schedule.demu"
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file(keystoreProperties['debug.store.file'])
+            storePassword keystoreProperties['debug.store.password']
+            keyAlias keystoreProperties['debug.key.alias']
+            keyPassword keystoreProperties['debug.key.password']
+        }
+        release {
+            storeFile file(keystoreProperties['release.store.file'])
+            storePassword keystoreProperties['release.store.password']
+            keyAlias keystoreProperties['release.key.alias']
+            keyPassword keystoreProperties['release.key.password']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // 小米穿戴第三方 APP 能力开放 SDK（自带 com.xiaomi.xms.wearable.tasks.Task）
+    implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
+
+    // Compose + Miuix（小米 HyperOS 设计风格）
+    implementation 'androidx.compose.ui:ui:1.12.1'
+    implementation 'androidx.compose.foundation:foundation:1.12.1'
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
+}

@@ -1,0 +1,27 @@
+# node
+node_modules/
+
+# aiot build outputs
+.temp_band-app/
+band-app/build/
+dist/
+
+# 官方 interconnect demo（体积大，可从小米官网重新下载）
+interconnect_demo/
+interconnect_demo.zip
+
+# android
+phone-app/.gradle/
+phone-app/local.properties
+phone-app/app/build/
+phone-app/build/
+*.iml
+.idea/
+captures/
+
+# os
+.DS_Store
+Thumbs.db
+
+# logs
+*.log

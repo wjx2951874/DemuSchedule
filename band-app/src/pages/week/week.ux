@@ -1,0 +1,235 @@
+<template>
+	<div class="page">
+		<!-- 顶部 -->
+		<div class="top">
+			<text class="title">本周课程</text>
+			<div class="top-right">
+				<text class="date">{{ weekLabel }}</text>
+				<text class="conn {{ connClass }}">{{ connLabel }}</text>
+			</div>
+		</div>
+
+		<!-- 星期选择 -->
+		<div class="days">
+			<div class="day {{ selDow === $item.v ? 'active' : '' }}" for="{{ days }}" @click="selectDay($item.v)">
+				<text class="day-text {{ selDow === $item.v ? 'active-text' : '' }}">{{ $item.label }}</text>
+			</div>
+		</div>
+
+		<!-- 所选日课程列表 -->
+		<div class="list">
+			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ dayList }}">
+				<text class="cell-period">{{ item.period }}</text>
+				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
+				<div class="cell-main">
+					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
+					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
+					<text class="cell-loc" if="{{ item.course && item.course.location }}">{{ item.course.location }}</text>
+				</div>
+				<text class="cell-week" if="{{ item.course && item.course.week > 0 }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
+			</div>
+		</div>
+
+		<!-- 空状态 -->
+		<text class="empty-tip" if="{{ !dayHasCourse && schedule }}">这一天没有课</text>
+		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
+
+		<!-- 底部导航 -->
+		<div class="tabbar">
+			<div class="tab" @click="goToday">
+				<text class="tab-text">今日</text>
+			</div>
+			<div class="tab active" @click="goWeek">
+				<text class="tab-text active-text">本周</text>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+import interconnect from '@system.interconnect';
+import storage from '@system.storage';
+import {
+	normalizeSchedule,
+	dow,
+	dayCourses,
+	WEEK_NAMES
+} from '../../common/schedule';
+
+export default {
+	private: {
+		schedule: null,
+		days: [
+			{ v: 1, label: '一' },
+			{ v: 2, label: '二' },
+			{ v: 3, label: '三' },
+			{ v: 4, label: '四' },
+			{ v: 5, label: '五' },
+			{ v: 6, label: '六' },
+			{ v: 7, label: '日' }
+		],
+		selDow: 1,
+		weekLabel: '',
+		connLabel: '未连接',
+		connClass: 'off',
+		dayList: [],
+		dayHasCourse: false,
+		_conn: null,
+		_chunks: [],
+		_chunkTotal: 0
+	},
+	onReady() {
+		this.selDow = dow(new Date());
+		this.initConn();
+		this.loadSchedule();
+	},
+	onShow() {
+		this.selDow = dow(new Date());
+		this.initConn();
+		this.loadSchedule();
+	},
+	initConn() {
+		const conn = interconnect.instance();
+		this._conn = conn;
+		conn.onmessage = (res) => {
+			this.onMessage(res && res.data);
+		};
+		conn.onopen = () => {
+			this.connLabel = '手机已连接';
+			this.connClass = 'on';
+		};
+		conn.onclose = () => {
+			this.connLabel = '未连接';
+			this.connClass = 'off';
+		};
+		conn.onerror = () => {
+			this.connLabel = '未连接';
+			this.connClass = 'off';
+		};
+		try {
+			const st = conn.getApkStatus();
+			if (st === 1 || st === '1') {
+				this.connLabel = '手机已连接';
+				this.connClass = 'on';
+			}
+		} catch (e) {
+			console.log('getApkStatus error', e);
+		}
+	},
+	loadSchedule() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (data && data !== '') {
+					const r = normalizeSchedule(data);
+					if (r.ok) {
+						this.schedule = r.data;
+					}
+				}
+				this.refresh();
+			},
+			fail: () => {
+				this.refresh();
+			}
+		});
+	},
+	refresh() {
+		this.weekLabel = WEEK_NAMES[this.selDow];
+		const sch = this.schedule;
+		if (!sch) {
+			this.dayList = [];
+			this.dayHasCourse = false;
+			return;
+		}
+		const list = dayCourses(sch, this.selDow);
+		this.dayList = list;
+		this.dayHasCourse = list.some((r) => r.course);
+	},
+	selectDay(v) {
+		this.selDow = v;
+		this.refresh();
+	},
+	onMessage(data) {
+		if (!data) return;
+		let msg = null;
+		try {
+			msg = JSON.parse(data);
+		} catch (e) {
+			return;
+		}
+		if (!msg || !msg.t) return;
+		if (msg.t === 'ping') {
+			this._conn && this._conn.send({ data: { t: 'pong' } });
+			return;
+		}
+		if (msg.t === 'schedule') {
+			this.applySchedule(msg.data);
+			this.ack(true, '已保存');
+			return;
+		}
+		if (msg.t === 'c') {
+			this._chunks[msg.s] = msg.d || '';
+			this._chunkTotal = msg.i;
+			let complete = this._chunkTotal > 0;
+			for (let i = 0; i < this._chunkTotal; i++) {
+				if (!this._chunks[i]) {
+					complete = false;
+					break;
+				}
+			}
+			if (complete) {
+				const full = this._chunks.join('');
+				this._chunks = [];
+				this._chunkTotal = 0;
+				let obj = null;
+				try {
+					obj = JSON.parse(full);
+				} catch (e) {
+					obj = null;
+				}
+				if (obj && obj.t === 'schedule' && obj.data) {
+					this.applySchedule(obj.data);
+					this.ack(true, '已保存');
+				} else {
+					this.ack(false, '数据解析失败');
+				}
+			}
+			return;
+		}
+	},
+	applySchedule(raw) {
+		const r = normalizeSchedule(raw);
+		if (!r.ok) {
+			this.ack(false, r.error || '数据格式错误');
+			return;
+		}
+		this.schedule = r.data;
+		storage.set({
+			key: 'schedule',
+			value: JSON.stringify(r.data),
+			fail: (d, code) => {
+				console.log('storage.set fail', code);
+			}
+		});
+		this.refresh();
+	},
+	ack(ok, msg) {
+		this._conn &&
+			this._conn.send({
+				data: { t: 'ack', ok: ok, msg: msg || '' }
+			});
+	},
+	goToday() {
+		router.replace({ uri: 'pages/index' });
+	},
+	goWeek() {
+		router.replace({ uri: 'pages/week' });
+	}
+};
+</script>
+
+<style>
+@import '../../style/comm.css';
+</style>

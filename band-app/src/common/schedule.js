@@ -1,0 +1,112 @@
+// 课程表公共逻辑：数据校验、单双周过滤、当前节次计算（手环端共用）
+
+export const WEEK_ALL = 0; // 每周都有
+export const WEEK_ODD = 1; // 单周
+export const WEEK_EVEN = 2; // 双周
+
+export const WEEK_NAMES = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+export const WEEK_SHORT = ['', '一', '二', '三', '四', '五', '六', '日'];
+
+export function pad2(n) {
+  return n < 10 ? '0' + n : '' + n;
+}
+
+// 校验并规范化课程表数据；失败返回 { ok:false, error }
+export function normalizeSchedule(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: '数据格式错误' };
+  }
+  const periods = Array.isArray(raw.periods) ? raw.periods : [];
+  const courses = Array.isArray(raw.courses) ? raw.courses : [];
+  const cleanedPeriods = periods
+    .filter(function (p) { return p && p.id >= 1; })
+    .map(function (p) {
+      return {
+        id: Number(p.id),
+        start: String(p.start || ''),
+        end: String(p.end || '')
+      };
+    })
+    .sort(function (a, b) { return a.id - b.id; });
+
+  const cleanedCourses = courses
+    .filter(function (c) {
+      return c && c.dow >= 1 && c.dow <= 7 && c.period >= 1 && c.name;
+    })
+    .map(function (c) {
+      return {
+        dow: Number(c.dow),
+        period: Number(c.period),
+        name: String(c.name).slice(0, 20),
+        location: c.location ? String(c.location).slice(0, 12) : '',
+        week: c.week === WEEK_ODD || c.week === WEEK_EVEN ? Number(c.week) : WEEK_ALL
+      };
+    });
+
+  return {
+    ok: true,
+    data: {
+      v: raw.v || 1,
+      updatedAt: raw.updatedAt || 0,
+      curWeekType: raw.curWeekType === WEEK_ODD || raw.curWeekType === WEEK_EVEN ? Number(raw.curWeekType) : WEEK_ALL,
+      periods: cleanedPeriods,
+      courses: cleanedCourses
+    }
+  };
+}
+
+// 日期文案，如 "10月17日"
+export function dateStr(date) {
+  return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+}
+
+// 星期几：周一=1 ... 周日=7
+export function dow(date) {
+  const d = date.getDay();
+  return d === 0 ? 7 : d;
+}
+
+// 取某天某节次的课程（应用单双周过滤），无则返回 null
+export function courseOf(schedule, day, period) {
+  if (!schedule) return null;
+  let list = schedule.courses.filter(function (c) {
+    return c.dow === day && c.period === period;
+  });
+  if (schedule.curWeekType === WEEK_ODD) {
+    list = list.filter(function (c) { return c.week === WEEK_ALL || c.week === WEEK_ODD; });
+  } else if (schedule.curWeekType === WEEK_EVEN) {
+    list = list.filter(function (c) { return c.week === WEEK_ALL || c.week === WEEK_EVEN; });
+  }
+  return list.length ? list[0] : null;
+}
+
+// 某天的完整节次列表（含无课节次，便于排版）
+export function dayCourses(schedule, day) {
+  const out = [];
+  if (!schedule || !schedule.periods || !schedule.periods.length) return out;
+  schedule.periods.forEach(function (p) {
+    const c = courseOf(schedule, day, p.id);
+    out.push({
+      period: p.id,
+      start: p.start,
+      end: p.end,
+      course: c
+    });
+  });
+  return out;
+}
+
+// 当前与下一节：返回 { current: 节次|null, next: 节次|null }
+export function currentPeriod(schedule, now) {
+  if (!schedule || !schedule.periods || !schedule.periods.length) {
+    return { current: null, next: null };
+  }
+  const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  let cur = null;
+  let next = null;
+  schedule.periods.forEach(function (p) {
+    if (hm >= p.start && hm <= p.end) cur = p;
+    if (!next && p.start > hm) next = p;
+  });
+  return { current: cur, next: next };
+}

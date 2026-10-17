@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.log('kebiao app created')
+  },
+  onDestroy() {
+    console.log('kebiao app destroyed')
+  }
+}
+</script>

@@ -1,0 +1,269 @@
+<template>
+	<div class="page">
+		<!-- 顶部：标题 + 日期 + 连接状态 -->
+		<div class="top">
+			<text class="title">课程表</text>
+			<div class="top-right">
+				<text class="date">{{ dateLabel }} {{ weekdayLabel }}</text>
+				<text class="conn {{ connClass }}">{{ connLabel }}</text>
+			</div>
+		</div>
+
+		<!-- 当前节次卡片 -->
+		<div class="now-card {{ nowCourse ? 'current' : '' }}">
+			<div class="now-left">
+				<text class="now-period" if="{{ nowCourse }}">第 {{ nowCourse.period }} 节 · {{ nowCourse.start }}-{{ nowCourse.end }}</text>
+				<text class="now-period" if="{{ !nowCourse && nextLabel }}">{{ nextLabel }}</text>
+				<text class="now-period" if="{{ !nowCourse && !nextLabel && schedule }}">今日课程已结束</text>
+				<text class="now-period" if="{{ !nowCourse && !schedule }}">等待手机同步数据</text>
+				<text class="now-name" if="{{ nowCourse }}">{{ nowCourse.name }}</text>
+				<text class="now-loc" if="{{ nowCourse && nowCourse.location }}">{{ nowCourse.location }}</text>
+				<text class="now-name" if="{{ !nowCourse }}">休息一下</text>
+			</div>
+			<text class="now-tag" if="{{ nowCourse }}">上课中</text>
+		</div>
+
+		<!-- 今日课程列表 -->
+		<div class="list">
+			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ todayList }}">
+				<text class="cell-period">{{ item.period }}</text>
+				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
+				<div class="cell-main">
+					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
+					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
+					<text class="cell-loc" if="{{ item.course && item.course.location }}">{{ item.course.location }}</text>
+				</div>
+				<text class="cell-week" if="{{ item.course && item.course.week > 0 }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
+			</div>
+		</div>
+
+		<!-- 空状态 -->
+		<text class="empty-tip" if="{{ !hasCourse && schedule }}">今天没有课程安排</text>
+		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
+
+		<!-- 底部导航 -->
+		<div class="tabbar">
+			<div class="tab active" @click="goToday">
+				<text class="tab-text active-text">今日</text>
+			</div>
+			<div class="tab" @click="goWeek">
+				<text class="tab-text">本周</text>
+			</div>
+		</div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+import interconnect from '@system.interconnect';
+import storage from '@system.storage';
+import {
+	normalizeSchedule,
+	dateStr,
+	dow,
+	dayCourses,
+	currentPeriod,
+	WEEK_NAMES
+} from '../../common/schedule';
+
+export default {
+	private: {
+		schedule: null,
+		dateLabel: '',
+		weekdayLabel: '',
+		connLabel: '未连接',
+		connClass: 'off',
+		nowCourse: null,
+		nextLabel: '',
+		todayList: [],
+		hasCourse: false,
+		_conn: null,
+		_chunks: [],
+		_chunkTotal: 0
+	},
+	onReady() {
+		this.initConn();
+		this.loadSchedule();
+	},
+	onShow() {
+		// 每次回到页面都重新注册回调并刷新，保证连接与数据最新
+		this.initConn();
+		this.loadSchedule();
+	},
+	initConn() {
+		const conn = interconnect.instance();
+		this._conn = conn;
+		conn.onmessage = (res) => {
+			this.onMessage(res && res.data);
+		};
+		conn.onopen = () => {
+			this.connLabel = '手机已连接';
+			this.connClass = 'on';
+		};
+		conn.onclose = () => {
+			this.connLabel = '未连接';
+			this.connClass = 'off';
+		};
+		conn.onerror = () => {
+			this.connLabel = '未连接';
+			this.connClass = 'off';
+		};
+		// 同步查询当前连接状态
+		try {
+			const st = conn.getApkStatus();
+			if (st === 1 || st === '1') {
+				this.connLabel = '手机已连接';
+				this.connClass = 'on';
+			}
+		} catch (e) {
+			console.log('getApkStatus error', e);
+		}
+	},
+	loadSchedule() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (data && data !== '') {
+					const r = normalizeSchedule(data);
+					if (r.ok) {
+						this.schedule = r.data;
+					}
+				}
+				this.refresh();
+			},
+			fail: () => {
+				this.refresh();
+			}
+		});
+	},
+	refresh() {
+		const now = new Date();
+		this.dateLabel = dateStr(now);
+		this.weekdayLabel = WEEK_NAMES[dow(now)];
+		const sch = this.schedule;
+		if (!sch) {
+			this.todayList = [];
+			this.hasCourse = false;
+			this.nowCourse = null;
+			this.nextLabel = '';
+			return;
+		}
+		const list = dayCourses(sch, dow(now));
+		this.todayList = list;
+		this.hasCourse = list.some((r) => r.course);
+		const cp = currentPeriod(sch, now);
+		if (cp.current) {
+			const c = this.courseOf(sch, dow(now), cp.current.id);
+			this.nowCourse = c
+				? {
+						period: cp.current.id,
+						start: cp.current.start,
+						end: cp.current.end,
+						name: c.name,
+						location: c.location
+					}
+				: null;
+			this.nextLabel = '';
+		} else if (cp.next) {
+			this.nowCourse = null;
+			this.nextLabel = '下一节：第 ' + cp.next.id + ' 节 ' + cp.next.start;
+		} else {
+			this.nowCourse = null;
+			this.nextLabel = '';
+		}
+	},
+	courseOf(sch, day, period) {
+		if (!sch) return null;
+		let list = sch.courses.filter((c) => c.dow === day && c.period === period);
+		const wt = sch.curWeekType;
+		if (wt === 1) {
+			list = list.filter((c) => c.week === 0 || c.week === 1);
+		} else if (wt === 2) {
+			list = list.filter((c) => c.week === 0 || c.week === 2);
+		}
+		return list.length ? list[0] : null;
+	},
+	onMessage(data) {
+		if (!data) return;
+		let msg = null;
+		try {
+			msg = JSON.parse(data);
+		} catch (e) {
+			return;
+		}
+		if (!msg || !msg.t) return;
+		if (msg.t === 'ping') {
+			this._conn && this._conn.send({ data: { t: 'pong' } });
+			return;
+		}
+		if (msg.t === 'schedule') {
+			this.applySchedule(msg.data);
+			this.ack(true, '已保存');
+			return;
+		}
+		if (msg.t === 'c') {
+			// 分片消息：按 seq 组装
+			this._chunks[msg.s] = msg.d || '';
+			this._chunkTotal = msg.i;
+			let complete = this._chunkTotal > 0;
+			for (let i = 0; i < this._chunkTotal; i++) {
+				if (!this._chunks[i]) {
+					complete = false;
+					break;
+				}
+			}
+			if (complete) {
+				const full = this._chunks.join('');
+				this._chunks = [];
+				this._chunkTotal = 0;
+				let obj = null;
+				try {
+					obj = JSON.parse(full);
+				} catch (e) {
+					obj = null;
+				}
+				if (obj && obj.t === 'schedule' && obj.data) {
+					this.applySchedule(obj.data);
+					this.ack(true, '已保存');
+				} else {
+					this.ack(false, '数据解析失败');
+				}
+			}
+			return;
+		}
+	},
+	applySchedule(raw) {
+		const r = normalizeSchedule(raw);
+		if (!r.ok) {
+			this.ack(false, r.error || '数据格式错误');
+			return;
+		}
+		this.schedule = r.data;
+		storage.set({
+			key: 'schedule',
+			value: JSON.stringify(r.data),
+			fail: (d, code) => {
+				console.log('storage.set fail', code);
+			}
+		});
+		this.refresh();
+	},
+	ack(ok, msg) {
+		this._conn &&
+			this._conn.send({
+				data: { t: 'ack', ok: ok, msg: msg || '' }
+			});
+	},
+	goToday() {
+		router.replace({ uri: 'pages/index' });
+	},
+	goWeek() {
+		router.replace({ uri: 'pages/week' });
+	}
+};
+</script>
+
+<style>
+@import '../../style/comm.css';
+</style>
