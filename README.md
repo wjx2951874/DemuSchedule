@@ -94,10 +94,13 @@ GitHub Actions 每次推送都会自动构建双端，并把产物发布到 Rele
 
 ## 安装到手环（官方接入通道）
 
+入口在手机端「小米运动健康」App 里（官方文档路径：Mi Fitness → 我的 → 关于 → 调试 → 第三方应用）：
+
 1. 手机安装小米运动健康 App 并配对手环 9
-2. 手环进入「设备工厂设置 → ThirdAppDemo」
-3. `click to input package name` 输入：`com.schedule.demu`
-4. `install third app` 选择 Release 里的 `com.schedule.demu.debug.1.0.0.rpk`
+2. 打开小米运动健康 → 底部「我的」→「关于」→「调试」
+   （部分版本「调试」是隐藏入口：在「关于」页连点版本号 5-7 次即可解锁）
+3. 点「第三方应用」→「点击输入包名」输入：`com.schedule.demu`
+4. 点「安装第三方应用」，选择 Release 里的 `com.schedule.demu.debug.1.0.0.rpk`，安装成功会弹 Toast 提示
 5. 手机安装 `app-debug.apk`，打开 Demu课程表
 6. 点「刷新设备」→「申请权限」（首次需在手环确认 DEVICE_MANAGER / NOTIFY）
 7. 编辑课程后点「同步到手环」，手环端即显示课程表
