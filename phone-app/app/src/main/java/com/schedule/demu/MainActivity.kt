@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,7 +118,7 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                 }
                 sync.checkPermission(node) { dm, nt ->
                     permOk = dm && nt
-                    if (!permOk) statusText = "需要申请设备管理权限"
+                    if (permOk == false) statusText = "需要申请设备管理权限"
                     else statusText = "已连接：${node.name}，权限正常"
                 }
             }
