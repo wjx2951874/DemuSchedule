@@ -620,11 +620,11 @@ private fun DemuShell(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            // ---------- 主题 ----------
-            GroupTitle("主题")
+            // ---------- 外观（复刻 HyperFlow beta ThemeSettingsScreen 原样：SmallTitle + 单 Card 三项）----------
+            SmallTitle("外观")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
                 Column {
-                    // 深色模式三态循环（复刻 HyperFlow beta ThemeSettingsScreen：跟随系统→浅色→深色）
+                    // 深色模式：跟随系统 → 浅色 → 深色 循环
                     ArrowPreference(
                         title = "深色模式",
                         summary = when (themeMode) {
@@ -641,26 +641,21 @@ private fun DemuShell(
                             onThemeChange(next)
                         }
                     )
-                }
-            }
-
-            // ---------- 界面 ----------
-            GroupTitle("界面")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
-                Column {
+                    // 悬浮导航栏
                     SwitchPreference(
                         title = "悬浮导航栏",
-                        summary = if (navFloat) "已开启悬浮胶囊导航" else "使用系统底部导航栏",
+                        summary = if (navFloat) "已开启悬浮导航栏" else "关闭后使用系统导航栏",
                         checked = navFloat,
                         onCheckedChange = { on ->
                             navFloat = on
                             prefs.edit().putBoolean("nav_float", on).apply()
                         }
                     )
+                    // 液态玻璃（仅悬浮开启时显示）
                     if (navFloat) {
                         SwitchPreference(
                             title = "液态玻璃",
-                            summary = if (glassEffect) "已开启液态玻璃效果" else "关闭后使用普通外观",
+                            summary = if (glassEffect) "已开启系统级液态玻璃" else "关闭后使用系统默认外观",
                             checked = glassEffect,
                             onCheckedChange = { on ->
                                 glassEffect = on
@@ -785,19 +780,31 @@ private fun DemuShell(
         },
         containerColor = MiuixTheme.colorScheme.surface,
     ) { innerPadding ->
+        // HyperFlow beta 同款双层结构（v0.5.10.1）：
+        // 外层内容 Box 不带 backdrop；内层【录制容器】只录页面内容。
+        // 悬浮胶囊必须放在录制容器【之外】——否则 LayerBackdropNode.draw() 里 recordLayer
+        // 重放 drawContent() 时会把胶囊自身的 LiquidGlass 绘制卷进录制层，而胶囊又 drawLayer
+        // 采样同一 layer → 递归记录 → 闪退（HyperFlow 当年同坑）。
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
-                .graphicsLayer { DemuScroll.tick }
-                .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
         ) {
-            when (selectedTab) {
-                0 -> DeviceTab(innerPadding)
-                1 -> ScheduleTab(innerPadding)
-                2 -> SettingsTab(innerPadding)
+            // 录制容器：液态玻璃开启时只把页面内容录进 glassBackdrop
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MiuixTheme.colorScheme.surface)
+                    .graphicsLayer { DemuScroll.tick }
+                    .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+            ) {
+                when (selectedTab) {
+                    0 -> DeviceTab(innerPadding)
+                    1 -> ScheduleTab(innerPadding)
+                    2 -> SettingsTab(innerPadding)
+                }
             }
-            // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标合法）
+            // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
             if (navFloat) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     LiquidNavBar(
