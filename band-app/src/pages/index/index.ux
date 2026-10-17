@@ -24,7 +24,7 @@
 				<text class="now-period" if="{{ !nowCourse && !nextLabel && schedule }}">今日课程已结束</text>
 				<text class="now-period" if="{{ !nowCourse && !nextLabel && !schedule }}">等待手机同步数据</text>
 				<text class="now-name" if="{{ nowCourse }}">{{ nowCourse.name }}</text>
-				<text class="now-loc" if="{{ nowCourse && (nowCourse.location || nowCourse.teacher) }}">{{ nowCourse.location }}{{ nowCourse.teacher ? ' · ' + nowCourse.teacher : '' }}</text>
+				<text class="now-loc" if="{{ nowCourse && nowCourse.location }}">{{ nowCourse.location }}</text>
 				<text class="now-name" if="{{ !nowCourse }}">休息一下</text>
 			</div>
 			<text class="now-tag" if="{{ nowCourse }}">上课中</text>
@@ -38,7 +38,7 @@
 				<div class="cell-main">
 					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
 					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
-					<text class="cell-loc" if="{{ item.course && (item.course.location || item.course.teacher) }}">{{ item.course.location }}{{ item.course.teacher ? ' · ' + item.course.teacher : '' }}</text>
+					<text class="cell-loc" if="{{ item.course && item.course.location }}">{{ item.course.location }}</text>
 				</div>
 				<text class="cell-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
 			</div>
