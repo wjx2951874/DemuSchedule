@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -478,7 +480,7 @@ private fun DemuShell(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
         }
     }
 
@@ -599,7 +601,7 @@ private fun DemuShell(
                     Spacer(Modifier.height(6.dp))
                 }
                 Text(
-                    "行内直接输课程名自动保存；点左侧时段可设置教师/地点/单双周",
+                    "行内直接输课程名自动保存；点左侧时段可设置时间/教师/地点/单双周",
                     fontSize = 11.sp,
                     color = MiuixTheme.colorScheme.onBackgroundVariant
                 )
@@ -623,7 +625,7 @@ private fun DemuShell(
                 color = MiuixTheme.colorScheme.onBackgroundVariant
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
         }
     }
 
@@ -790,7 +792,7 @@ private fun DemuShell(
                     )
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
         }
     }
 
@@ -801,6 +803,8 @@ private fun DemuShell(
         MiuixIcons.Regular.Settings
     )
     val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
+    // v0.6.8 同款：Miuix 大标题 TopAppBar（largeTitle 随内容滚动收起，Tab 名作标题）
+    val topBarScroll = MiuixScrollBehavior()
     // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
     val glassSurface = MiuixTheme.colorScheme.surface
     val glassBackdrop = rememberLayerBackdrop {
@@ -808,10 +812,15 @@ private fun DemuShell(
         drawContent()
     }
     Scaffold(
+        modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = "Demu课程表",
-                subtitle = tabTitles[selectedTab]
+                title = tabTitles[selectedTab],
+                largeTitle = tabTitles[selectedTab],
+                color = MiuixTheme.colorScheme.surface,
+                titleColor = MiuixTheme.colorScheme.onSurface,
+                largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                scrollBehavior = topBarScroll,
             )
         },
         bottomBar = {
@@ -914,6 +923,9 @@ private fun DemuShell(
         val nameState = remember(dow, period) { TextFieldState(existing?.name ?: "") }
         val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
         val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
+        val periodObj = schedule.periods.firstOrNull { it.id == period }
+        val startState = remember(dow, period) { TextFieldState(periodObj?.start ?: "08:00") }
+        val endState = remember(dow, period) { TextFieldState(periodObj?.end ?: "08:45") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
 
         OverlayDialog(
@@ -927,6 +939,25 @@ private fun DemuShell(
                     label = "课程名称",
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "时间",
+                        fontSize = 13.sp,
+                        modifier = Modifier.width(48.dp)
+                    )
+                    TextField(
+                        state = startState,
+                        label = "开始",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextField(
+                        state = endState,
+                        label = "结束",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = locState,
@@ -972,7 +1003,16 @@ private fun DemuShell(
                                 newCourses.add(
                                     Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim())
                                 )
-                                save(schedule.copy(courses = newCourses))
+                                // 同时更新该节次的时间（点击即可设置课程时间）
+                                val newPeriods = schedule.periods
+                                    .map { p ->
+                                        if (p.id == period) p.copy(
+                                            start = startState.text.toString().trim().ifEmpty { p.start },
+                                            end = endState.text.toString().trim().ifEmpty { p.end }
+                                        ) else p
+                                    }
+                                    .toMutableList()
+                                save(schedule.copy(courses = newCourses, periods = newPeriods))
                                 editCell = null
                             }
                         },
