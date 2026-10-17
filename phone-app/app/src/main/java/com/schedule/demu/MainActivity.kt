@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +51,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRow
@@ -59,7 +60,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Months
+import top.yukonga.miuix.kmp.icon.extended.SearchDevice
+import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -92,10 +99,53 @@ private val timeRe = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
 private fun periodLabel(p: Period): String =
     if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
+/** 设置页分组标题（复刻 HyperFlow 设置页风格） */
+@Composable
+private fun GroupTitle(title: String) {
+    Text(
+        title,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        color = MiuixTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 6.dp)
+    )
+}
+
 @Composable
 fun DemuApp(sync: BandSync, store: ScheduleStore) {
     val context = LocalContext.current
+    val prefs = context.getSharedPreferences("demu_prefs", 0)
+    var themeMode by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+    val controller = remember(themeMode) { ThemeController(themeColorMode(themeMode)) }
+    MiuixTheme(controller = controller) {
+        DemuShell(sync, store, prefs, themeMode, onThemeChange = { themeMode = it })
+    }
+}
+
+/** 主题模式字符串 → ColorSchemeMode */
+private fun themeColorMode(mode: String): ColorSchemeMode = when (mode) {
+    "dark" -> ColorSchemeMode.Dark
+    "light" -> ColorSchemeMode.Light
+    else -> ColorSchemeMode.System
+}
+
+@Composable
+private fun DemuShell(
+    sync: BandSync,
+    store: ScheduleStore,
+    prefs: android.content.SharedPreferences,
+    themeMode: String,
+    onThemeChange: (String) -> Unit
+) {
+    val context = LocalContext.current
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    fun browse(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            toast("无法打开链接：$url")
+        }
+    }
 
     var schedule by remember { mutableStateOf(store.load()) }
     var deviceName by remember { mutableStateOf<String?>(null) }
@@ -113,8 +163,10 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
     var showImportMenu by remember { mutableStateOf(false) }
     var importFormat by remember { mutableStateOf("json") }
     // AB 周：weekMode 持久化到本地设置；semesterStart 跟随课表数据
-    val prefs = context.getSharedPreferences("demu_prefs", 0)
     var weekMode by remember { mutableStateOf(prefs.getString("week_mode", "auto") ?: "auto") }
+    var selectedTab by remember { mutableStateOf(0) }
+    var navFloat by remember { mutableStateOf(prefs.getBoolean("nav_float", false)) }
+    var glassEffect by remember { mutableStateOf(prefs.getBoolean("glass_effect", false)) }
     val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
 
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
@@ -273,15 +325,43 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
         }
     }
 
+    val tabTitles = listOf("设备", "课程表", "设置")
+    val tabIcons = listOf(
+        MiuixIcons.Regular.SearchDevice,
+        MiuixIcons.Regular.Months,
+        MiuixIcons.Regular.Settings
+    )
     Scaffold(
         topBar = {
             TopAppBar(
                 title = "Demu课程表",
-                subtitle = "手环课程表同步"
+                subtitle = tabTitles[selectedTab]
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                tabTitles.forEachIndexed { i, t ->
+                    NavigationBarItem(
+                        selected = selectedTab == i,
+                        onClick = { selectedTab = i },
+                        icon = tabIcons[i],
+                        label = t
+                    )
+                }
+            }
         },
         containerColor = MiuixTheme.colorScheme.surface,
     ) { innerPadding ->
+        when (selectedTab) {
+            0 -> DeviceTab(innerPadding)
+            1 -> ScheduleTab(innerPadding)
+            2 -> SettingsTab(innerPadding)
+        }
+    }
+
+    // ================= 设备 Tab =================
+    @Composable
+    fun DeviceTab(innerPadding: PaddingValues) {
         Column(
             modifier = Modifier
                 .padding(innerPadding)
@@ -331,6 +411,63 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
 
             Spacer(Modifier.height(16.dp))
 
+            // ---------- 自动同步 + 同步到手环 ----------
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "自动同步",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    if (autoSync) "：编辑后自动推送到手环" else "：已关闭，需手动同步",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    if (autoSync) "关闭" else "开启",
+                    onClick = { autoSync = !autoSync }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { push() },
+                enabled = !syncing,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                cornerRadius = 18.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Text(
+                    if (syncing) "同步中…" else "同步到手环",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (progressText.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    progressText,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    // ================= 课程表 Tab =================
+    @Composable
+    fun ScheduleTab(innerPadding: PaddingValues) {
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
             // ---------- 单双周（AB 周） ----------
             SmallTitle("单双周（AB 周）")
             Card(cornerRadius = 28.dp, insideMargin = PaddingValues(14.dp)) {
@@ -459,110 +596,143 @@ fun DemuApp(sync: BandSync, store: ScheduleStore) {
                 color = MiuixTheme.colorScheme.onBackgroundVariant
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(28.dp))
+        }
+    }
 
-            // ---------- 自动同步开关 + 同步按钮 ----------
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "自动同步",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    if (autoSync) "：编辑后自动推送到手环" else "：已关闭，需手动同步",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    if (autoSync) "关闭" else "开启",
-                    onClick = { autoSync = !autoSync }
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-
-            // ---------- 课前提醒（手环端离线震动） ----------
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "课前提醒",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    "：上课前手环震动（离线可用）",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    if (remindEnabled) "关闭" else "开启",
-                    onClick = {
-                        remindEnabled = !remindEnabled
-                        save(schedule)
+    // ================= 设置 Tab =================
+    @Composable
+    fun SettingsTab(innerPadding: PaddingValues) {
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            // ---------- 主题 ----------
+            GroupTitle("主题")
+            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+                Column {
+                    val followSystem = themeMode == "system"
+                    SwitchPreference(
+                        title = "跟随系统主题",
+                        summary = if (followSystem) "已开启，浅色/深色自动跟随系统" else "关闭后使用下面的模式",
+                        checked = followSystem,
+                        onCheckedChange = { on -> if (on) onThemeChange("system") }
+                    )
+                    if (!followSystem) {
+                        SwitchPreference(
+                            title = "深色模式",
+                            summary = if (themeMode == "dark") "已开启深色外观" else "已开启浅色外观",
+                            checked = themeMode == "dark",
+                            onCheckedChange = { on -> onThemeChange(if (on) "dark" else "light") }
+                        )
                     }
-                )
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "提前提醒",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    "－",
-                    onClick = {
-                        if (remindMinutes > 0) {
-                            remindMinutes--
+
+            // ---------- 界面 ----------
+            GroupTitle("界面")
+            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+                Column {
+                    SwitchPreference(
+                        title = "悬浮导航栏",
+                        summary = if (navFloat) "已开启悬浮胶囊导航" else "使用系统底部导航栏",
+                        checked = navFloat,
+                        onCheckedChange = { on ->
+                            navFloat = on
+                            prefs.edit().putBoolean("nav_float", on).apply()
+                        }
+                    )
+                    if (navFloat) {
+                        SwitchPreference(
+                            title = "液态玻璃",
+                            summary = if (glassEffect) "已开启液态玻璃效果" else "关闭后使用普通外观",
+                            checked = glassEffect,
+                            onCheckedChange = { on ->
+                                glassEffect = on
+                                prefs.edit().putBoolean("glass_effect", on).apply()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // ---------- 课前提醒 ----------
+            GroupTitle("课前提醒")
+            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+                Column {
+                    SwitchPreference(
+                        title = "课前提醒",
+                        summary = if (remindEnabled) "已开启：上课前手环震动" else "已关闭：手环不震动",
+                        checked = remindEnabled,
+                        onCheckedChange = { on ->
+                            remindEnabled = on
                             save(schedule)
                         }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "提前提醒",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            modifier = Modifier.padding(start = 16.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            "－",
+                            onClick = {
+                                if (remindMinutes > 0) {
+                                    remindMinutes--
+                                    save(schedule)
+                                }
+                            }
+                        )
+                        Text(
+                            "$remindMinutes 分钟",
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        TextButton(
+                            "＋",
+                            onClick = {
+                                if (remindMinutes < 60) {
+                                    remindMinutes++
+                                    save(schedule)
+                                }
+                            }
+                        )
                     }
-                )
-                Text(
-                    "$remindMinutes 分钟",
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-                TextButton(
-                    "＋",
-                    onClick = {
-                        if (remindMinutes < 60) {
-                            remindMinutes++
-                            save(schedule)
-                        }
-                    }
-                )
+                    Text(
+                        "离线提醒：手环端常驻后台，到点自动震动（息屏也可）。关闭提醒时手环零后台耗电（首页铃铛可一键开关）。",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
             }
-            Text(
-                "离线提醒：手环端常驻后台，到点自动震动（息屏也可）。请在手机上打开过一次 Demu课程表 App 并保持此项开启。",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onBackgroundVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { push() },
-                enabled = !syncing,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                cornerRadius = 18.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Text(
-                    if (syncing) "同步中…" else "同步到手环",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            if (progressText.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    progressText,
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+
+            // ---------- 关于 ----------
+            GroupTitle("关于")
+            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(4.dp)) {
+                Column {
+                    ArrowPreference(title = "版本", summary = "v1.0.0（Demu课程表）")
+                    ArrowPreference(
+                        title = "作者",
+                        summary = "GitHub @wjx2951874",
+                        onClick = { browse("https://github.com/wjx2951874") }
+                    )
+                    ArrowPreference(
+                        title = "查看源代码",
+                        summary = "github.com/wjx2951874/DemuSchedule",
+                        onClick = { browse("https://github.com/wjx2951874/DemuSchedule") }
+                    )
+                    ArrowPreference(
+                        title = "开源许可",
+                        summary = "Miuix / AndroidX / snakeyaml 等开源库许可",
+                        onClick = { toast("开源许可详情见 GitHub 仓库 LICENSE") }
+                    )
+                }
             }
             Spacer(Modifier.height(28.dp))
         }
