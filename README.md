@@ -24,10 +24,14 @@ band9-schedule/
 │       └── manifest.json      # package: com.schedule.demu
 └── phone-app/                 # 安卓同步端（Kotlin + Compose + Miuix）
     └── app/src/main/java/com/schedule/demu/
-        ├── MainActivity.kt    # MIUI X 风格界面（设备/AB周/网格/导入导出/提醒/同步）
-        ├── Schedule.kt        # 课程表模型 + AbWeek 教学周计算 + CourseColors 配色
+        ├── MainActivity.kt    # Miuix UI（三 Tab：设备/课程表/设置 + 大标题顶栏 + 编辑弹窗）
+        ├── Schedule.kt        # 课程表模型 + AbWeek 教学周计算 + CourseColors 配色 + 高中作息模板
         ├── Importers.kt       # WakeUp / CSES(YAML) / ICS 三格式导入器
-        └── BandSync.kt        # XMS Wearable SDK 封装（分片发送/心跳/ack）
+        ├── BandSync.kt        # XMS Wearable SDK 封装（分片发送/心跳/ack）
+        ├── FloatingBottomBar.kt  # 悬浮胶囊（可拖拽，液态/标准形态）
+        ├── LiquidNavBar.kt       # 液态玻璃导航栏（对齐 HyperFlow beta）
+        ├── liquid/               # 液态玻璃引擎（CombinedBackdrop / Lens / Vibrancy / InnerShadow）
+        └── animation/            # 悬浮胶囊拖拽/按压动效
 ```
 
 ## 功能

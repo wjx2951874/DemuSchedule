@@ -17,6 +17,8 @@
 
 **用户核心诉求**：全程不参与开发；功能对标 Var课程表（多格式导入、单双周）与 Nexio课程表（课前提醒、教师、配色）；
 界面 Miuix 风格；源码托管 GitHub 私有仓库并用 GitHub Actions 云端构建。
+**重要**：安卓端 UI（设置页/主题/液态玻璃/顶栏）要求**逐行复刻用户另一个项目 HyperFlow（beta 分支）**，
+不要自作主张改样式——用户多次因"太圆滑/自己改了"打回，详见第 12 节。
 
 ## 2. 关键事实（不可改，除非用户明确要求）
 
@@ -25,11 +27,12 @@
 | 应用名 | Demu课程表 |
 | 包名（双端一致，用户锁定） | `com.schedule.demu` |
 | 版本 | 1.0.0 |
-| GitHub 仓库 | `wjx2951874/DemuSchedule`（**private**，默认分支 `main`） |
-| Release | v1.0.0（CI 自动发布，页面 https://github.com/wjx2951874/DemuSchedule/releases/tag/v1.0.0 ） |
+| GitHub 仓库 | `wjx2951874/DemuSchedule`（**private**，注意大写 D；默认分支 `main`） |
+| Release | v1.0.0（CI 每次成功自动 gh release upload 覆盖同 tag assets，页面 https://github.com/wjx2951874/DemuSchedule/releases/tag/v1.0.0 ） |
 | 签名（双端必须一致） | `phone-app/keystore/keystore.jks`，alias `handemu`，store/key 密码 `handemu2026`；`phone-app/keystore.properties` 引用同一 jks；手环端 `band-app/sign/{debug,release}/{private,certificate}.pem` 由同一 jks 导出（互联前提：包名+签名一致） |
-| GitHub 访问 | 使用用户提供的 PAT（已存 `~/.git-credentials`；`gh` CLI 未登录；`GITHUB_TOKEN` 环境变量无效 401）。调用 GitHub REST 一律：`curl -H "Authorization: token $PAT" ...` |
+| GitHub 访问 | 用户提供 PAT（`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`，已存 `~/.git-credentials`；`gh` CLI 未登录；`GITHUB_TOKEN` 环境变量无效 401）。调用 GitHub REST 一律：`curl -H "Authorization: token $PAT" ...` |
 | 本机 JDK | Java 11（apt JDK17 会被还原，**不要在本机跑 APK 构建**） |
+| 参考项目 | `wjx2951874/HyperFlow`（**beta 分支**）——安卓端 UI 复刻的唯一蓝本 |
 
 ## 3. 目录结构
 
@@ -44,18 +47,25 @@ band9-schedule/
 │       ├── manifest.json      # designWidth 192；features 含 router/interconnect/storage/vibrator/audio；config.background.features=[system.audio]
 │       ├── common/
 │       │   ├── schedule.js    # 数据协议校验/周次过滤/当前节次计算（双端唯一事实来源之一）
-│       │   ├── logo.png       # 192×192 圆角整底课表网格图标
+│       │   ├── logo.png       # 192×192 快应用图标：圆形+透明背景（内容占画布 70%）
 │       │   └── silence.wav    # 0.1s 静音音频（后台保活用，audio.play 循环）
 │       ├── pages/index/index.ux   # 今日视图：当前节次卡 + 今日列表 + 教学周/提醒开关行
 │       ├── pages/week/week.ux     # 本周视图：星期选择 + 当日列表
+│       ├── pages/settings/         # 手环端设置页（时段名/时间/提醒分钟编辑 + 快速选择）
+│       ├── pages/edit/             # 打字编辑页
 │       └── style/comm.css     # 192 基准大字号样式
 ├── phone-app/                 # 安卓端
 │   └── app/src/main/java/com/schedule/demu/
-│       ├── MainActivity.kt    # Miuix UI：设备卡片/AB周/网格/导入导出/提醒/同步
-│       ├── Schedule.kt        # 数据模型 + AbWeek（教学周计算）+ CourseColors（课程配色）
+│       ├── MainActivity.kt    # 全部 UI：设备/课程表/设置 Tab + 大标题顶栏 + 弹窗（约 1100 行）
+│       ├── Schedule.kt        # 数据模型 + AbWeek（教学周计算）+ CourseColors + 高中作息模板
 │       ├── Importers.kt       # WakeUp / CSES(YAML) / ICS 三个导入器
-│       └── BandSync.kt        # XMS SDK 封装：连接/权限/ping/分片同步（节流+重试）
-├── release/                   # 本地交付副本（rpk + debug/release apk + 图标）
+│       ├── BandSync.kt        # XMS SDK 封装：连接/权限/ping/分片同步（节流+重试）
+│       ├── FloatingBottomBar.kt    # 悬浮胶囊（液态/标准两种形态切换）
+│       ├── LiquidNavBar.kt         # 液态玻璃导航栏（对齐 HyperFlow beta）
+│       ├── liquid/                 # 液态玻璃引擎：CombinedBackdrop / Lens / Vibrancy / InnerShadow
+│       ├── animation/              # DampedDragAnimation / InteractiveHighlight（悬浮胶囊拖拽/按压）
+│       └── util/DragGestureInspector.kt
+├── release/                   # 本地交付副本（rpk + debug/release apk）
 └── var-analysis/              # 反编译 Var课程表 1.6.0 APK 的分析产物（jadx 输出，参考用）
 ```
 
@@ -70,7 +80,7 @@ band9-schedule/
   "curWeek": 13,                 // 当前教学周（手机端按学期起始日算好下发，手环显示"第13周·单/双"）
   "semesterStart": "2026-02-23", // 学期起始日（建议周一）
   "remind": { "enabled": true, "minutes": 5 },  // 课前提醒：手环端离线震动
-  "periods": [ { "id": 1, "start": "08:00", "end": "08:45", "name": "早读" } ],  // name 可选：时段名称（早读/午自习/晚自习…），空则显示"第N节"
+  "periods": [ { "id": 1, "start": "08:00", "end": "08:45", "name": "早读" } ],
   "courses": [
     {
       "dow": 1, "period": 1, "name": "语文", "location": "A101",
@@ -81,19 +91,19 @@ band9-schedule/
   ]
 }
 ```
-
-互联消息协议（手机 ⇄ 手环）：
-- 手机→手环：`{"t":"ping"}` → 手环回 `{"t":"pong"}`
-- 手机→手环：`{"t":"c","i":总片数,"s":序号,"d":片段}`（分片，CHUNK_MAX_BYTES=380）
-- 手环重组完整后保存，回 `{"t":"ack","ok":true,"msg":"已保存"}`；失败 `{"t":"ack","ok":false,"msg":"原因"}`
-- 手环端重组超时 3s（缺片立即 ack 失败，避免手机端干等 20s）
+- `Period.name` 为可选时段名（早读/午自习/晚自习等），空则手环显示"第N节"。
+- 互联消息协议（手机 ⇄ 手环）：
+  - 手机→手环：`{"t":"ping"}` → 手环回 `{"t":"pong"}`
+  - 手机→手环：`{"t":"c","i":总片数,"s":序号,"d":片段}`（分片，CHUNK_MAX_BYTES=380）
+  - 手环重组完整后保存，回 `{"t":"ack","ok":true,"msg":"已保存"}`；失败 `{"t":"ack","ok":false,"msg":"原因"}`
+  - 手环端重组超时 3s（缺片立即 ack 失败，避免手机端干等 20s）
 
 ## 5. 构建与发布（一切走 CI，本机只验证手环端）
 
 ### 手环端本地构建（唯一可在本机跑的验证）
 ```bash
 cd band9-schedule/band-app
-npm run build          # 产物 .temp_band-app/dist/com.schedule.demu.debug.1.0.0.rpk 与 dist/ 同文件
+npm run build          # 产物 dist/com.schedule.demu.debug.1.0.0.rpk
 ```
 注意：构建器要求 manifest `config.background.features` 里的接口**同时**出现在顶层 `features` 列表（否则报 missing feature）。
 
@@ -103,75 +113,89 @@ cd band9-schedule
 git add -A && git commit -m "描述性提交信息" && git push origin main
 # CI 自动：sdkmanager platforms;android-37.2 + build-tools;36.0.0 → gradlew assembleDebug/Release → gh release upload
 ```
-查询 CI 结果（PAT 见 ~/.git-credentials）：
+查询 CI 结果（PAT 见第 2 节）：
 ```bash
-PAT=$(grep -oP 'password=\K.*' ~/.git-credentials)
+PAT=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
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs?per_page=1"
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs/{run_id}/jobs"
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/releases/tags/v1.0.0"
+# 拉失败日志：runs/{run_id}/jobs → job id → actions/jobs/{id}/logs
 ```
 
-### 构建栈关键值（安卓，勿乱动，2026-10-17 最终对齐 HyperFlow beta 官方栈）
-AGP **9.4.1** / **AGP 内置 Kotlin（不用 org.jetbrains.kotlin.android 插件）** / compose plugin **2.4.20** / Gradle **9.7.1** wrapper（文件名 `gradle-9.7.1-bin.zip`）/ JDK **21** /
-compileSdk 37 / minSdk **33**（miuix-blur 硬性要求 RuntimeShader）/ targetSdk 36 / miuix **0.9.4** 四件套（ui/preference/blur/icons）/
-androidx compose **BOM 2025.06.01（= compose 1.8.x，HyperFlow beta 真机验证组合）** / activity-compose **1.9.3** / `gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37` /
-官方 SDK 本地 aar `app/libs/xms-wearable-lib_1.4_release.aar` / snakeyaml 2.3（CSES 解析）。
-**教训**：曾误升 compose **1.12.0**（配 miuix-blur 0.9.4 运行时闪退，就是本次用户反馈的液态玻璃崩溃根因）→ 连带 AGP 9.1 → Gradle 9.3.1 连环。**正确组合是 compose 1.8.x + miuix 0.9.4（HyperFlow beta 原样）**，不要再升 compose 大版本。
+### 构建栈关键值（安卓，勿乱动）
+AGP **9.4.1**（必须 ≥9 才能装 miuix 0.9.4）/ Kotlin compose plugin **2.4.20** / Gradle **9.7.1** wrapper /
+compileSdk 37 / minSdk 33 / targetSdk 36 / **Compose BOM 2025.06.01**（= compose 1.8.x，HyperFlow beta 官方栈）/
+activity-compose 1.9.3 / **miuix 0.9.4** 四件：miuix-ui / miuix-preference / miuix-blur / miuix-icons /
+**navigationevent-compose 1.1.2 + navigationevent 1.1.2**（液态玻璃/弹窗兜底，防闪退关键）/
+snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib_1.4_release.aar`。
+`gradle.properties` 有 `android.suppressUnsupportedCompileSdk=37`。
 
 ## 6. 已实现的全部功能（每项都有对应文件）
 
-1. **双端互联同步**：手机编辑 → JSON → 380B 分片 → 60ms 节流发送 → 手环重组校验 → storage 持久化 → ack。
-   失败自动重试 1 次（400ms 后）；看门狗 20s 可打断。
-2. **自动同步**：手机端"自动同步"开关（默认开），编辑/导入/切 AB 周后自动推送。
-3. **多格式导入**（Importers.kt + MainActivity 导入菜单）：
-   - JSON（本应用备份）
-   - ICS（WakeUp/超级课程表导出；支持 VEVENT+RRULE，INTERVAL=2 自动判单双周，推断学期起始日）
-   - WakeUp（5 段 JSON：节次时间/科目/排课，type 1=单 2=双）
-   - CSES（YAML：subjects+schedules，weeks all/odd/even 或 "1-5,7-11周"；奶酪课程表/ClassIsland 同款）
-4. **AB 周（单双周）**：学期起始日设置（格式 yyyy-MM-dd，建议周一）+ 自动/强制单周/强制双周；
-   手机端算好 `curWeek` + `curWeekType` 下发；手环端显示"第13周·单/双"；具体周次课程按 `weeks` 过滤。
-5. **离线课前提醒**（手环端，息屏可用）：`app.ux` 30s tick 检查 → 命中上课时间-提前分钟 → `vibrator.vibrate({mode:'long'})`；
-   后台保活 = manifest `config.background.features:["system.audio"]` + `app.ux` 播放 `silence.wav` 循环；
-   手环首页铃铛快捷开关（storage `remind_on` '0'/'1'，优先于课表 remind 配置）；手机端设置提前分钟 0-60。
-   **省电设计：提醒关闭时（课表配置关 或 铃铛关）自动 stopKeepalive，零后台耗电；提醒开启才拉保活。**
-   ⚠️ 已知不确定点：手环 9 无扬声器，audio 保活是否真能让应用息屏常驻**需用户实测**；若失效，提醒仅在手环端打开 App 时生效。
-   ⚠️ 耗电预估（待实测）：30s 轮询≈可忽略；静音音频循环保活是主要开销（音频通路常驻），估计为关闭提醒时多耗 3-10% 电量/天；震动仅命中瞬间一次，可忽略。
-6. **教师字段 + 课程配色**：课程可填教师；手机网格按课程名稳定配色（CourseColors，10 色板）；
-   手环端课程行**只显示教师名**（用户 2026-10-17 要求：教室不显示，仅教师名；教室数据保留在协议与手机端，需要时加回）。
-7. **同步体验改进**：分片节流 60ms、失败自动重试、手环端重组超时 3s 快速报错、自动同步开关、进度显示。
-8. **按天列表式录入**（替代点格子，用户 2026-10-17 反馈点格子不好用）：星期 tab + 每时段一行，行内直接输课程名自动保存（`snapshotFlow` 监听 TextFieldState，逐键写盘但不逐键推送，失焦/切天触发自动同步）；点左侧时段打开教师/地点/单双周弹窗。
-9. **时段名称 + 高中作息模板**：`Period.name` 可选字段（协议第 4 节），节次时间弹窗可改名称（早读/午自习/晚自习…）与时间；内置「应用高中模板」一键填入 早读+上午4节+午自习+下午4节+晚读+晚自习3（14 节，`Schedule.highSchoolTemplate()`，时间为常见默认值）；换季作息只改时间，课程按 period.id 关联不丢。
-10. **手环端时段名显示**：`schedule.js` 新增 `periodName()`（name 优先，否则"第N节"），`dayCourses` 输出 `periodName`，index/week 页的节次列与当前节次卡显示时段名。
-11. **安卓三 Tab 重构**（v1.0.1）：设备 / 课程表 / 设置；`DemuApp`(主题持久化) → `DemuShell`(Tab 壳) → `DeviceTab`/`ScheduleTab`/`SettingsTab`；Tab 图标 MiuixIcons Regular：SearchDevice/Months/Settings。
-12. **设置页复刻 HyperFlow**（v1.0.1）：GroupTitle + Card + SwitchPreference/ArrowPreference 结构；主题组（跟随系统 + 深色开关）、界面组（悬浮导航栏开关 + 液态玻璃联动）、课前提醒组、关于组（版本/作者/查看源代码/开源许可）；**无调试组**（用户要求"调试就算了"）。
-13. **悬浮胶囊 + 液态玻璃**（v1.0.1）：从 HyperFlow/InstallerX Revived 移植 `liquid/{Lens,Vibrancy,CombinedBackdrop,InnerShadow}.kt`、`animation/{DampedDragAnimation,InteractiveHighlight}.kt`、`util/DragGestureInspector.kt`、`FloatingBottomBar.kt`、`LiquidNavBar.kt`（GPL-3.0）；MainActivity 用 `rememberLayerBackdrop{drawRect(surface);drawContent()}` 录整页 → 内容区 `graphicsLayer{DemuScroll.tick} + layerBackdrop`（滚动重录）→ 悬浮胶囊放录制容器外 overlay；普通模式走 LiquidNavBar(floatEnabled=false)=Miuix NavigationBar。
-14. **手环端设置页**（v1.0.1，简洁不用 Miuix）：tabbar 今日/本周/设置；课前提醒开关（`remind_on`）、提前 1-60 分钟步进（`remind_minutes` 本地覆盖手机）、周型循环（`week_override` ''/'1'/'2'，仅影响显示）、编辑课程入口；**全部存手环本地，不回推手机**（用户明确要求）。
-15. **手环端打字编辑课程**（v1.0.1）：`pages/edit` 星期选择 + 每时段一行；点行弹浮层（当前课程名/自习、快速选择 chips=已有课程名去重、打字输入/清除/完成）；打字输入用第三方 Vela 输入法（`components/InputMethod/`，fywmjj/better-Vela-IME 拷入，底层 NEORUAA/Vela_input_method）。踩坑：`<import name="input-method">` 必须写在 `<template>` 外且 template 只 1 根元素；组件标签 kebab-case `input-method`；事件不能内联表达式（写函数）；缺 `system.device` feature 报 missing feature；`screentype="pill-shaped"` 匹配 designWidth 192 仅全键盘。
+### 手环端（Vela）
+1. **今日视图**：当前节次卡 + 今日课程列表 + 教学周/单双周显示 + 提醒开关行。
+2. **本周视图**：星期选择 + 当日列表；课程行显示**教师名**（用户要求：教室不显示，数据保留在协议）。
+3. **时段名显示**：早读/午自习/晚自习（`Period.name`），空则显示"第N节"。
+4. **离线课前提醒**：`app.ux` 30s tick → 命中上课时间-提前分钟 → `vibrator.vibrate({mode:'long'})`；
+   后台保活 = `config.background.features:["system.audio"]` + 循环播放 `silence.wav`；
+   手环首页铃铛快捷开关（storage `remind_on`，优先于课表 remind 配置）；提醒关闭时自动 stopKeepalive 零后台耗电。
+5. **手环端设置页**：小设置按钮进入；可编辑时段名/开始结束时间/提醒分钟，打字编辑 + 快速选择（备选值点选），本地持久化。
+6. **快应用图标**：圆形 + 透明背景 + 内容占画布 70%（192×192），避免方形图标装上过大。
+
+### 安卓端（Miuix）
+7. **Tab 结构**：设备 / 课程表 / 设置（miuix `NavigationBar` + `MiuixIcons`（从 miuix 图标库挑：SearchDevice/Calendar/Setting））。
+8. **大标题顶栏（Miuix 原生折叠）**：`MiuixScrollBehavior()` + `TopAppBar(title + largeTitle = Tab名, scrollBehavior)` +
+   `Scaffold(modifier = Modifier.nestedScroll(...))`；页面滚动时大标题向中间缩小收起为居中标题（HyperFlow v0.6.8 同款）。
+9. **悬浮胶囊 + 液态玻璃**：`FloatingBottomBar`（悬浮形态，可拖拽 + InteractiveHighlight 按压动效）+ `liquid/` 引擎
+   （CombinedBackdrop 捕获页面内容折射）；`LiquidNavBar` 对齐 beta：badge、离底 28dp。
+10. **悬浮胶囊底部避让（v0.5.12 同款）**：开启悬浮/液态时三 Tab 页面底部 `Spacer(96dp)`，内容可滚到胶囊上沿不遮挡。
+11. **主题跟随系统（复刻 beta）**：设置页三态循环（亮 → 暗 → 跟随系统）；`ThemeController` 切换 + 系统栏联动 + SharedPreferences 持久化。
+12. **设置页完全复刻 HyperFlow beta SettingsScreen**：GroupTitle（body2+半透明+padding 16/16/8）、Card 默认圆角、
+    关于区自绘版本行（Medium 标题+副文本+右箭头）、页面 padding 12dp。**严禁自行改样式**（见第 12 节）。
+13. **「外观」设置**：悬浮/液态开关（`navFloat` 状态驱动 bottomBar 形态与 bottomPad/smartInset）；外观气泡 = miuix `OverlaySpinnerPreference`。
+14. **设备页**：连接状态卡片、刷新/测试连接/申请权限/打开手环应用、自动同步开关、同步按钮+进度文本。
+15. **课程表页（按天列表式录入，替代点格子）**：
+    - 单双周 TabRow（自动/强制单周/强制双周）+ 学期起始日设置（含"设为本周一/清除/应用"）；
+    - 周一~周日切换 TabRow，每时段一行：左侧时段名+时间，右侧课程名输入框（行内直接打字自动保存）；
+    - **点左侧时段行** → 编辑弹窗：课程名、**开始/结束时间（改完同步更新节次时间）**、教师、地点、单双周、删除；
+    - 「节次时间」批量弹窗（增删节次/改名/改时间/一键高中模板）；
+    - 「清空课程」确认。
+16. **节次管理**：增删节次、自定义名称与时间、**高中作息模板一键应用**（早读+上午4节+午自习+下午4节+晚读+晚自习3）。
+17. **多格式导入**（Importers.kt + 导入菜单）：JSON（本应用备份）/ ICS（WakeUp/超级课程表导出，INTERVAL=2 自动判单双周、推断学期起始日）/ WakeUp（5 段 JSON）/ CSES（YAML，奶酪课程表/ClassIsland 同款）。
+18. **AB 周（单双周）**：学期起始日 → 当前教学周计算；`curWeek` + `curWeekType` 下发手环；具体周次课程按 `weeks` 过滤。
+19. **教师 + 课程配色**：课程可填教师；手机端按课程名稳定配色（CourseColors，10 色板）。
+20. **双端互联同步**：380B 分片 + 60ms 节流 + 失败自动重试 1 次（400ms）+ 看门狗 20s 可打断；自动同步开关（默认开）。
 
 ## 7. 已知踩坑与死路（不要再试）
 
 - 本机构建安卓 APK：JDK 被还原 / /tmp 清空 / Gradle 守护进程锁 → 放弃，全走 CI
 - SDK platform 包名是 `platforms;android-37.2`（写 `android-37` 报 Failed to find package）
-- **compose 1.12.0 配 miuix-blur 0.9.4 → 开启液态玻璃运行时闪退**（用户 2026-10-17 反馈，HyperFlow 当年同坑）。正解：**compose 降到 BOM 2025.06.01（1.8.x），miuix 保持 0.9.4，AGP 9.4.1 + Gradle 9.7.1 + JDK 21**（HyperFlow beta 官方组合）。不要升 compose 大版本。
+- miuix 0.9.4 需要 **AGP ≥ 9.1**（当前 AGP 9.4.1 + Gradle 9.7.1 已验证可过）；旧 AGP 8.13.2 + miuix 0.9.3 组合已弃用
 - upload-artifact 配额满 → 改用 gh release create/upload；`create` 不能用 `--clobber`（那是 upload 的参数）
 - rpk glob 在 CI 中不匹配 → 用 `find . -type f -name '*.rpk' | head -1` 定位
-- 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏，连点版本号无效 → 用 AstroBox（astrobox.online）装 rpk
-- 手环空间不足装不上 → 清表盘/卸旧应用/重启手环
+- 小米运动健康新版（3.59.1）"关于→调试"入口已隐藏 → 用 AstroBox（astrobox.online）装 rpk
 - 手环 9 不支持 `vibrator.start/stop`（仅 Xiaomi Watch S5 支持），只能用 `vibrator.vibrate({mode:'long'/'short'})`
-- Compose 1.11.4 `TextFieldState.text` 是**只读**（val CharSequence），`edit{}` 的 receiver TextFieldBuffer 里也**没有 text 属性**；
-  修改文本用 `state.setTextAndPlaceCursorAtEnd("新文本")`（或 `edit { replace(0, length, 新文本) }`）。
-  ⚠️ `setTextAndPlaceCursorAtEnd` 是**顶层扩展函数，必须显式 import**：`import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd`，否则报 Unresolved reference。
-  写 `edit { text = ... }` 报 Unresolved 'text'、写 `edit { it.text = ... }` 报 Unresolved 'it'（block 是 receiver 形式且无参数）——都是错误写法。
+- **液态玻璃/弹窗点击闪退（重点！）**：miuix 提层组件（OverlaySpinnerPreference 等）需要
+  `LocalNavigationEventDispatcherOwner` 兜底，否则点击即崩（HyperFlow beta31 根治方案）。
+  做法：`CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides remember { ... 空 dispatcher ... })` 包住最外层 + 依赖 navigationevent 1.1.2。
+- **Compose TextFieldState 文本修改**：`state.text` 是只读；用 `setTextAndPlaceCursorAtEnd("...")`（**顶层扩展函数必须显式 import**：`androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd`）。
+- **Kotlin 顶层扩展 import 易漏**：`androidx.compose.ui.Alignment`、`androidx.compose.material.icons.Icons/Filled.KeyboardArrowRight`、
+  `androidx.compose.ui.unit.DpSize`、`top.yukonga.miuix.kmp.basic.Icon`——漏一个就 `Unresolved reference`，CI 失败（已踩 3 次）。
+- **miuix 控件紧凑化**（用户嫌"太大"）：
+  - `TextField` 无 height 参数 → 用 `insideMargin = DpSize(12.dp, 4.dp)` + `textStyle = MiuixTheme.textStyles.body2`；
+  - `TabRow` 有 `height: Dp` 参数（默认 42dp，可传 32.dp）；
+  - `TextButton` 有 `insideMargin: PaddingValues` + `textStyle` 参数；`Button` minHeight 默认 40dp。
+- **快应用图标**：192×192 即可；用户嫌方形整底图标装上"太大、不是圆形" → 做成透明背景 + 圆形内容占画布 70%。
+- 手环空间不足装不上 → 清表盘/卸旧应用/重启手环
 
 ## 8. 后续可做 / 未完成（按优先级）
 
-- [ ] 手环 audio 保活实测：若息屏提醒无效，探索替代保活方案或降级为前台提醒
-- [ ] 安卓端"次日课程预告"通知（手机端本地通知，可顺手实现）
-- [ ] 桌面小组件（今日课程 App Widget，Nexio 有）
-- [ ] WebDAV 云备份（需要用户配置服务器，先问用户再动）
-- [ ] 拍照/OCR 识别课表（AiTimetableImportActivity 同款，工作量大，需评估 OCR 能力）
-- [ ] 拾光课程表格式导入（小众，等用户提供样例）
-- [ ] 教务系统一键导入（依赖学校适配，用户是高中生无教务系统，优先级极低）
+- [ ] **真机验收本轮改动**（用户尚未反馈）：大标题折叠动画、悬浮胶囊底部避让、课程编辑弹窗时间、课程表页紧凑化、圆形图标、液态玻璃是否还闪退、外观气泡
+- [ ] 手环 audio 保活实测：若息屏提醒无效，探索替代保活方案或降级为前台提醒（老待办）
+- [ ] 耗电实测：保活开启时一天多耗多少（估算 3-10%）
+- [ ] 不同学校作息**自定义模板**：现有一键"高中模板"，可考虑多套模板（初中等）或模板管理
+- [ ] 手环端 UI 更简洁化（用户提过想要简洁 UI，欢迎给方向）
+- [ ] 安卓端"次日课程预告"通知、桌面小组件（Nexio 有）、WebDAV 云备份（需用户配置服务器）、OCR 识别课表
 
 ## 9. 接手后的标准工作流（供后续 AI 照做）
 
@@ -179,34 +203,52 @@ androidx compose **BOM 2025.06.01（= compose 1.8.x，HyperFlow beta 真机验�
 2. 改双端协议时：`Schedule.kt`(Kotlin) ⇄ `schedule.js`(手环) ⇄ 本文档第 4 节，三处同步
 3. 手环端改动 → `npm run build` 本地验证 → 更新 `release/` 副本
 4. 安卓端改动 → 无法本地编译，直接提交推送等 CI（查询方式见第 5 节）
-5. 每次功能完成 → 更新本文档 + README → 详细 commit message → push
-6. 交付：rpk + 双 APK 通过 `present_files` 交付，产物链接同步写在对话里
+5. **涉及 UI 时先读 HyperFlow beta 源码对照**（第 12 节），逐行复刻，不要自由发挥
+6. 每次功能完成 → 更新本文档 + README → 详细 commit message → push
+7. 交付：rpk + 双 APK 通过 `present_files` 交付，产物链接同步写在对话里
 
 ## 10. 版本历史（commit 追溯）
 
 - v1.0.0 初版：双端骨架 + 互联同步 + 蓝色图标 + CI 构建发布
-- v1.0.0-2：图标 192 圆角整底 + designWidth 192 界面放大
-- v1.0.0-3：同步体验改进（节流/重试/重组超时/自动同步）
-- v1.0.0-4：多格式导入（JSON/ICS/WakeUp/CSES）+ AB 周/学期起始日 + 教师字段 + 课程配色 + 离线课前提醒（后台保活）+ AI_ONBOARDING 文档
-- v1.0.0-5（2026-10-17 当晚）：手环端课程行只显示教师名（用户要求去掉教室显示）；修复安卓编译错误 4 类（Calendar import / buttonColors / bg 类型 / TextFieldState API），CI 待验证
-- v1.0.0-6（2026-10-17）：按天列表式录入替代点格子 + 时段名称（Period.name）+ 高中作息模板一键应用 + 手环端时段名显示；仓库改名 DemuSchedule
-- v1.0.1（2026-10-17）：安卓三 Tab（设备/课程表/设置）+ 设置页复刻 HyperFlow（主题跟随系统/悬浮/液态玻璃/关于，无调试）+ 悬浮胶囊液态玻璃引擎（HyperFlow/InstallerX 移植）+ 手环端设置页（提醒/提前分钟/周型，存本地）+ 打字编辑课程（Vela 输入法）+ 快速选择；构建链升级 AGP 9.1 / Gradle 9.3.1 / compose 1.12 / miuix 0.9.4 / minSdk 33
-- v1.0.1-fix（2026-10-17 当晚）：**液态玻璃闪退修复**（compose 1.12 → BOM 2025.06.01 1.8.x，对齐 HyperFlow beta 官方栈 AGP 9.4.1/Gradle 9.7.1/JDK 21）；**主题跟随系统复刻 beta**（深色模式 ArrowPreference 三态循环：跟随系统/浅色/深色 + enableEdgeToEdge 系统栏联动 + theme_mode 持久化修复）；LiquidNavBar 对齐 beta（badge/离底 28dp）
+- v1.0.0-2~4：图标/界面放大；同步体验（节流/重试/重组超时/自动同步）；多格式导入 + AB 周 + 教师 + 配色 + 离线提醒
+- v1.0.0-5（10-17 晚）：手环端课程行只显示教师名；修复安卓编译错误 4 类
+- 10-17~18 轮（commit 链 98a327c→dc252a6）：
+  1. 依赖升级：AGP 9.4.1 + Gradle 9.7.1 + miuix 0.9.4 四件套（对齐 HyperFlow beta 官方构建栈）
+  2. 安卓 Tab 重构：设备/课程表/设置 + MiuixIcons 图标
+  3. 设置页完全复刻 HyperFlow beta SettingsScreen（去掉全部自定义样式）
+  4. 悬浮胶囊 + 液态玻璃引擎（FloatingBottomBar + liquid/）
+  5. 手环端设置页 + 打字编辑 + 快速选择
+  6. 修复液态玻璃闪退：navigationevent 兜底（beta31 根治方案）
+  7. 主题跟随系统复刻 beta：三态循环 + 系统栏联动 + 持久化
+  8. LiquidNavBar 对齐 beta（badge/离底 28dp）
+  9. Miuix 大标题 TopAppBar（Tab 名作标题，滚动折叠）+ 悬浮胶囊底部避让 96dp + 课程编辑弹窗可设时间
+  10. 课程表页控件紧凑化（TabRow 32dp / TextField 内边距缩小 / 按钮小号）
+  11. 快应用图标改圆形缩小（透明背景+内容占 70%）
 
-## 11. 当前进度快照（2026-10-17 22:45 UTC+8，换工具交接点）
+## 11. 当前进度快照（2026-10-18 交接点）
 
-**已完成并推送到 GitHub main（commit 链见第 10 节）**：
-- **v1.0.1 全部功能已提交并通过 CI 双端 success**，最新 HEAD = `e5c3c2c`；GitHub Release v1.0.0 产物已由 CI 自动更新：
-  `app-debug.apk` 32221319B / `app-release.apk` 24794350B / `com.schedule.demu.debug.1.0.0.rpk` 182007B（2026-10-17T14:36~41Z）
-- 三件套已下载到本地 `release/` 并已 `present_files` 交付用户（交付链接见对话记录）
-- 手环端本地构建仍可用：`cd band-app && npm run build`（产物 `.temp_band-app/dist/com.schedule.demu.debug.1.0.0.rpk`）
+**已完成并推送到 GitHub main，最新 HEAD = `dc252a6`，工作区干净，CI 双端最后一次 success**：
+- Release v1.0.0 assets 均最新：`app-release.apk`（25220538B）/ `app-debug.apk`（32876883B）/ `com.schedule.demu.debug.1.0.0.rpk`（185200B，圆形图标）
+- 本地 `release/` 已同步最新三件套
 
-**下一个 AI 接手第一步（按顺序）**：
-1. 若用户报告 v1.0.1 真机问题：按功能定位（安卓 Tab/设置/液态玻璃 → MainActivity.kt；手环设置/编辑 → band-app/src/pages/settings、edit）
-2. 离线提醒真机验证：audio 保活息屏是否常驻震动、耗电实测（一直待用户反馈）
-3. 文档已更新到 v1.0.1；后续每轮功能完成仍按第 9 节流程更新文档 + README + 推送
+**下一个 AI 接手第一步**：
+1. 读本文档第 12 节（HyperFlow 复刻参照）→ 按需读 HyperFlow beta 对应源码
+2. 用户反馈待处理项见第 8 节第一行（真机验收），按用户反馈逐个修
+3. 交付流程照第 9 节第 7 条
 
-**已知待验证/未决（用户需要实测反馈，或新 AI 继续做）**：
-- 离线提醒：audio 保活能否让手环息屏常驻并震动（真机验证）
-- 耗电：保活开启时一天多耗多少（估算 3-10%，待实测）
-- 可选后续功能：手机端次日课程预告通知、桌面小组件、WebDAV 云备份（需用户配置服务器后再做）
+**已知待验证/未决（用户需实测反馈，或新 AI 继续做）**：
+- 液态玻璃/外观气泡是否还有闪退（已按 beta 根治方案修，待真机确认）
+- 大标题折叠、悬浮避让、弹窗时间、紧凑化、圆形图标效果（待真机确认）
+- 离线提醒 audio 保活是否生效（老待办，未实测）
+
+## 12. HyperFlow 复刻参照（安卓端 UI 的唯一蓝本）
+
+> 用户反复强调："复刻得不像/太圆滑/你自己肯定改了"。**凡是 HyperFlow beta 里有的样式，一律照抄，不要自由发挥。**
+
+- 参考仓库：`wjx2951874/HyperFlow`，分支 **beta**（本地旧路径 `/home/user/.doubao/agent_mode/workspace/.sessions/*/agents/*/hyperflow`，新环境直接 GitHub 拉 beta 分支）
+- **大标题顶栏**（v0.6.8）：`MiuixScrollBehavior()` + `Scaffold(modifier = Modifier.nestedScroll(behavior.nestedScrollConnection))` + `TopAppBar(title=页面名, largeTitle=页面名, color=surface, titleColor/largeTitleColor=onSurface, scrollBehavior=behavior)`；标题 = Tab 名，软件名放设置页关于区。
+- **悬浮胶囊避让**（v0.5.12）：`bottomPad = if (悬浮/液态) 96.dp else 0.dp`；页面滚动容器尾部 `Spacer(bottomPad)`；弹窗智能移位 `smartInset = if (悬浮) 88.dp else 20.dp`。
+- **液态玻璃闪退根治**（beta31）：`LocalNavigationEventDispatcherOwner` 兜底空 dispatcher 包最外层 + navigationevent 1.1.2。
+- **主题三态**：设置页点按循环 亮→暗→跟随系统；`ThemeController` + 系统栏联动 + 持久化。
+- **LiquidNavBar**：离底 28dp、badge 徽标。
+- **设置页**（SettingsScreen）：GroupTitle = `textStyles.body2` + onBackground 半透明 + padding 16/16/8；Card 用默认（不加大圆角）；页面 padding 12dp；关于区版本行 = 自绘 Row（Medium 标题 + 副文本 + 右箭头），不用 ArrowPreference 简化。
