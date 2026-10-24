@@ -325,7 +325,7 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 > **新 AI 工具接手时从这里开始。** 阅读顺序：本节 → 第 1~13 节按需。本节是"此刻仓库状态 + 下一步做什么"。
 
 ### 仓库状态（全部已同步，工作区干净）
-- 最新 HEAD：**`7e49ab4`**（main），远程一致；CI 最新 run `40086725556/40086703437` 构建中（手环端改动不涉及安卓代码，预计均通过）
+- 最新 HEAD：**`32831d3`**（main，v4.1 底部小文字入口），远程一致；CI 最新 run 构建中（手环端改动不涉及安卓代码，预计均通过）
 - Release v1.0.0 assets：`app-release.apk` / `app-debug.apk` / `com.schedule.demu.debug.1.0.0.rpk`（RPK 为 v4 最新构建，~200KB）
 - 本地 `release/` 同步：rpk + 双 APK + band-preview（v2/v3/v4 预览图）+ icon-v3（图标 D 资产）
 
