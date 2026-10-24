@@ -19,6 +19,19 @@
 | 部署方式 | `npx wrangler deploy`（需 CLOUDFLARE_API_TOKEN） |
 | 激活码 | 10 个，见本地 `demu-cloud/activation_codes.txt`（已 gitignore，不在仓库；重新生成见第 5 节） |
 
+### 账户与 VIP 设计（2026-10-24 用户拍板）
+
+- **账号统一**：`users` 表是所有项目共用的登录体系（一个账号登 Demu / 刷步 / 未来任何 App）。
+- **激活/VIP 按项目隔离**：Demu 的 VIP 不影响刷步，刷步的激活码只开通刷步——各项目独立定价（Demu 已定 2.5 元买断 VIP：免费全功能 + VIP=云端同步）。
+- **实现方案（待实施）**：
+  1. 新增 `vip_status` 表：`(user_id, project, plan, plan_expire)` 复合主键；
+  2. `codes` 表加 `project` 列（激活码归属项目）；
+  3. `/api/activate` 收 `project` 参数（默认 `demu`），校验激活码 project 匹配后写入 `vip_status`；
+  4. `/api/me?project=xxx` 返回对应项目 VIP 状态（不带 project 默认 `demu`，保持向后兼容）；
+  5. `/api/schedule`（Demu 业务）检查 `vip_status` 中 `project='demu'` 的 VIP。
+  6. `users.plan` 全局字段废弃（尚无真实用户，直接迁移无需兼容）。
+- 项目标识约定：Demu课程表 = `demu`；刷步 = 待定（接入时用户给名字，建议英文小写）。
+
 ## 2. 凭据（⚠️ 敏感，勿写进仓库）
 
 | 用途 | 位置/说明 |
