@@ -17,7 +17,7 @@
 | 域名 | `handemu.com`（Spaceship 注册，NS 已切到 Cloudflare：dahlia/lloyd.ns.cloudflare.com，zone active） |
 | 代码位置 | 仓库 `wjx2951874/DemuSchedule` → `demu-cloud/` |
 | 部署方式 | `npx wrangler deploy`（需 CLOUDFLARE_API_TOKEN） |
-| 激活码 | 10 个，见本地 `demu-cloud/activation_codes.txt`（已 gitignore，不在仓库；重新生成见第 5 节） |
+| 激活码 | 10 个，**已写入线上 D1 `codes` 表**（本地 activation_codes.txt 不在工作区，以线上库为准）；查询：`npx wrangler d1 execute demu-db --remote --command "SELECT code FROM codes WHERE used_by IS NULL;"` |
 
 ### 账户与 VIP 设计（2026-10-24 用户拍板）
 
@@ -30,7 +30,10 @@
   4. ✅ `/api/me?project=xxx` 返回对应项目 VIP（不带 project 默认 `demu`）；
   5. ✅ `/api/schedule`（Demu 业务）检查 `vip_status` 中 `project='demu'` 的 VIP；
   6. ✅ `users.plan` 全局字段废弃（保留列兼容，实际状态以 vip_status 为准）。版本升至 1.1.0。
-  ⚠️ **代码已推送 GitHub（commit `0acbcc4` 之后的改动），但尚未部署**——需要 Cloudflare API Token 部署（见第 2 节 + 第 4 节命令）。
+  ✅ **已部署（2026-10-24，Version 915ff65b）+ 端到端验证通过**：
+     注册→登录→me?project=demu(vip:false)→me?project=steps(vip:false)→存课表 403→激活真实码→
+     me?project=demu(vip:true)→存课表成功→取课表成功→项目隔离正确（steps 不受影响）。
+     测试用户与激活码已清理释放（10 码全可用）。⚠️ 注意：api.handemu.com 有间歇性超时/503（CF 边缘波动，见第 5 节）。
 - 项目标识约定：Demu课程表 = `demu`；刷步 = 待定（接入时用户给名字，建议英文小写）。
 
 ## 2. 凭据（⚠️ 敏感，勿写进仓库）
