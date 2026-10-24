@@ -192,3 +192,58 @@ export function courseColor(name) {
   const idx = ((h % palette.length) + palette.length) % palette.length;
   return palette[idx];
 }
+
+// ---- 双向同步（2026-10-24） ----
+
+// 手环 → 手机：把本地课表分片发送给手机端 Demu。
+// 协议与手机 → 手环一致（{t:'c', i:总片数, s:序号, d:片段}，380B/片、60ms 节流），
+// 方向相反；手机端常驻监听重组后应用。返回是否成功发起。
+export function uploadScheduleToPhone(conn, scheduleData, onStatus) {
+  if (!conn || !scheduleData) {
+    if (onStatus) onStatus('fail');
+    return false;
+  }
+  let payload = '';
+  try {
+    payload = JSON.stringify({ t: 'schedule', data: scheduleData });
+  } catch (e) {
+    if (onStatus) onStatus('fail');
+    return false;
+  }
+  // 按 380B 字节切分，不切断多字节 UTF-8 字符
+  const chunks = [];
+  let sb = '';
+  for (const ch of payload) {
+    const b = ch.codePointAt(0) > 0x7f ? 2 : 1;
+    if (sb.length + b > 380 && sb.length > 0) {
+      chunks.push(sb);
+      sb = '';
+    }
+    sb += ch;
+  }
+  if (sb.length > 0) chunks.push(sb);
+  if (onStatus) onStatus('send:' + chunks.length);
+  let seq = 0;
+  const sendNext = () => {
+    if (seq >= chunks.length) {
+      if (onStatus) onStatus('done');
+      return;
+    }
+    try {
+      conn.send({
+        data: { t: 'c', i: chunks.length, s: seq, d: chunks[seq] },
+        success: () => {
+          seq++;
+          setTimeout(sendNext, 60);
+        },
+        fail: () => {
+          if (onStatus) onStatus('fail');
+        }
+      });
+    } catch (e) {
+      if (onStatus) onStatus('fail');
+    }
+  };
+  sendNext();
+  return true;
+}

@@ -37,6 +37,12 @@
 				<text class="cell-value">{{ weekTypeLabel }}</text>
 			</div>
 
+			<!-- 同步到手机（手环→手机单向推送本地课表） -->
+			<div class="set-row" @click="uploadToPhone">
+				<text class="cell-label">同步到手机</text>
+				<text class="cell-value">{{ uploadLabel }}</text>
+			</div>
+
 			<!-- 编辑课程 -->
 			<div class="set-row last" @click="goEdit">
 				<text class="cell-label">编辑课程</text>
@@ -64,6 +70,7 @@
 <script>
 import router from '@system.router';
 import storage from '@system.storage';
+import { uploadScheduleToPhone } from '../../common/schedule';
 
 export default {
 	private: {
@@ -71,6 +78,7 @@ export default {
 		remindClass: 'off',
 		remindMinutes: 5,
 		weekTypeLabel: '自动',
+		uploadLabel: '上传',
 		_baseMinutes: 5,
 		_scheduleEnabled: false
 	},
@@ -186,6 +194,53 @@ export default {
 			value: next,
 			fail: (d, code) => {
 				console.log('week_override set fail', code);
+			}
+		});
+	},
+	// 手环 → 手机：把本地课表分片推送给手机端 Demu（复用公共上传函数）
+	uploadToPhone() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (!data || data === '') {
+					this.uploadLabel = '无课表';
+					setTimeout(() => { this.uploadLabel = '上传'; }, 1500);
+					return;
+				}
+				let conn = null;
+				try {
+					conn = require('@system.interconnect').instance();
+				} catch (e) {
+					this.uploadLabel = '互联不可用';
+					setTimeout(() => { this.uploadLabel = '上传'; }, 1500);
+					return;
+				}
+				let ok = false;
+				try {
+					ok = uploadScheduleToPhone(conn, JSON.parse(data), (st) => {
+						if (st === 'send:' + 0) return;
+						if (String(st).indexOf('send:') === 0) {
+							this.uploadLabel = '发送中 ' + String(st).split(':')[1] + '片';
+						} else if (st === 'done') {
+							this.uploadLabel = '已发送';
+							setTimeout(() => { this.uploadLabel = '上传'; }, 2000);
+						} else {
+							this.uploadLabel = '发送失败';
+							setTimeout(() => { this.uploadLabel = '上传'; }, 2000);
+						}
+					});
+				} catch (e) {
+					ok = false;
+				}
+				if (!ok) {
+					this.uploadLabel = '发送失败';
+					setTimeout(() => { this.uploadLabel = '上传'; }, 2000);
+				}
+			},
+			fail: () => {
+				this.uploadLabel = '无课表';
+				setTimeout(() => { this.uploadLabel = '上传'; }, 1500);
 			}
 		});
 	},

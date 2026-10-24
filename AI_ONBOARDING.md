@@ -278,3 +278,17 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - v2 内容：今日页=当前课大卡片(课程名44px+色点+状态"还剩N分钟"+绿色进度条) + 列表行带色点+当前课"上课中"绿胶囊高亮；本周页=星期胶囊(选中蓝底白字)+同款列表；设置页=Var式分组卡片(提醒/课表)
 - 代码改动：common/schedule.js +courseProgress/remainMinutes/courseColor(hm2m) ；comm.css 全量重写；index.ux/week.ux/settings.ux 模板与逻辑更新
 - 产物：release/band-preview/band-preview-v2.png（模拟预览）；RPK 已重建 build success
+
+
+### 2026-10-24 双向同步 + 小米穿戴同步开关（最新）
+
+> 用户需求：①手环端不再显示"已连接"提示（连接状态只在手机端设备页显示）；②手机端设置页加"小米穿戴同步"开关，关闭时导航只有「课程表/设置」，开启后导航中间出现「设备」Tab（课程表/设备/设置）；③双向同步：手机→手环（设备页"同步到手环"）+ 手环→手机（手环设置页"同步到手机"或手机设备页"请求手环上传课表"）；④云端同步排期在后（等 DemuCloud）。
+
+- **手环端改动**：index.ux/week.ux 删除顶部连接状态行（connLabel/connClass 逻辑保留无害，互联收发仍工作）；settings.ux 课表组新增"同步到手机"行（点击分片上传本地课表）；index.ux/week.ux onMessage 新增 `req_up` 分支（手机端请求上传时自动上传）；common/schedule.js 新增公共函数 `uploadScheduleToPhone(conn, scheduleData, onStatus)`（协议 {t:'c',i,s,d}，380B/片、60ms 节流，方向为手环→手机）
+- **手机端改动**：
+  - `MainActivity.kt`：页面标识常量 `PAGE_COURSE=0 / PAGE_DEVICE=1 / PAGE_SETTINGS=2`；`selectedTab` 存页面 id；`pageOrder` 按 `wear_sync` 开关动态 = 开`[课程表,设备,设置]` / 关`[课程表,设置]`；TopAppBar 标题与两个 LiquidNavBar 的 selectedTabIndex 全部改走 pageOrder 显示索引；默认启动页从"设备"改为"课程表"；设置页新增「手环同步」组 = "小米穿戴同步" SwitchPreference（持久化 prefs `wear_sync`），关闭时若在设备页自动跳回课程表，开启时自动刷新设备；设备页新增"请求手环上传课表"按钮（pull() → sync.sendRequestUpload 发 {t:'req_up'}）
+  - `BandSync.kt`：重构为**单一常驻监听 centralListener**（解决多 listener 互相覆盖问题）；统一分发 pong→sendPing 回调、ack→sendSchedule 回调、`c`→分片重组（chunkBuf 64 片上限）；新增 `setUploadCallback`（手机端接收手环上传的课表，重组出 {t:'schedule',data} 后回调）、`ensureListener()`（refreshNode 成功后自动注册）、`sendRequestUpload()`（发 {t:'req_up'}）；sendPing/sendSchedule 不再各自 addListener
+  - 接收应用：`LaunchedEffect(Unit)` 注册 uploadCb → `Schedule.fromJson` → `save(autoPush=false)` → toast"已从手环同步课表"
+- **新协议**：手机→手环 新增 {t:'req_up'}；手环→手机 新增 {t:'c',i,s,d} 分片上传（重组后等价 {t:'schedule',data}）
+- **构建状态**：手环 RPK build success（本机）；安卓 APK 由 GitHub Actions CI 构建（push 后验证）
+- **验证方式**：真机需 ①手环端装新 RPK；②手机设置开"小米穿戴同步"→ 中间出现"设备"；③设备页"同步到手环"→ 手环课表更新；④手环设置"同步到手机"或手机设备页"请求手环上传课表"→ 手机课表更新。云端同步待 DemuCloud 登录/激活界面就绪后接入

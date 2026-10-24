@@ -1,11 +1,10 @@
 <template>
 	<div class="page">
-		<!-- 顶部 -->
+		<!-- 顶部：标题 + 周标签（连接状态只在手机端显示） -->
 		<div class="top">
 			<text class="title">本周课程</text>
 			<div class="top-right">
 				<text class="date">{{ weekLabel }}</text>
-				<text class="conn {{ connClass }}">{{ connLabel }}</text>
 			</div>
 		</div>
 
@@ -60,6 +59,7 @@ import {
 	dayCourses,
 	weekLabel,
 	courseColor,
+	uploadScheduleToPhone,
 	WEEK_NAMES
 } from '../../common/schedule';
 
@@ -195,6 +195,11 @@ export default {
 			this._conn && this._conn.send({ data: { t: 'pong' } });
 			return;
 		}
+		if (msg.t === 'req_up') {
+			// 手机端"请求手环上传课表"：任何页面收到都触发上传（公共分片逻辑）
+			this.uploadToPhone();
+			return;
+		}
 		if (msg.t === 'schedule') {
 			this.applySchedule(msg.data);
 			this.ack(true, '已保存');
@@ -271,6 +276,19 @@ export default {
 			this._conn.send({
 				data: { t: 'ack', ok: ok, msg: msg || '' }
 			});
+	},
+	// 手环 → 手机：本地课表分片上传（复用公共函数）
+	uploadToPhone() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (!data || data === '') return;
+				try {
+					uploadScheduleToPhone(this._conn, JSON.parse(data));
+				} catch (e) {}
+			}
+		});
 	},
 	goToday() {
 		router.replace({ uri: 'pages/index' });

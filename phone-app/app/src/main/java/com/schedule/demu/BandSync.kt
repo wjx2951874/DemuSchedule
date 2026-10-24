@@ -20,11 +20,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 关键前提：手机 App 与手环快应用的包名（com.schedule.demu）与签名必须完全一致，
  * 官方 transport 才会把两者识别为同一开发者应用并建立互联通道。
  *
- * 消息协议（与手环端 index.ux / week.ux 对齐）：
+ * 消息协议（与手环端 index.ux / settings.ux 对齐）：
  *   手机 -> 手环  {t:'c', i:总片数, s:序号, d:片段}   课程表大包分片
  *   手机 -> 手环  {t:'ping'}                           连通性测试
+ *   手机 -> 手环  {t:'req_up'}                         请求手环上传本地课表
  *   手环 -> 手机  {t:'ack', ok, msg}                   保存结果
  *   手环 -> 手机  {t:'pong'}                           ping 应答
+ *   手环 -> 手机  {t:'c', i,s,d}                       手环端课表分片上传（重组后 {t:'schedule',data}）
  */
 class BandSync(context: Context) {
 
@@ -38,18 +40,77 @@ class BandSync(context: Context) {
     var currentNode: Node? = null
         private set
 
-    /** 拉取已连接设备列表，取第一个手环作为同步目标 */
+    /** 常驻监听：统一分发 pong / ack / 分片重组，避免多 listener 互相覆盖 */
+    private var listenerRegistered = false
+    private var pongCb: ((Boolean, String) -> Unit)? = null
+    private var ackCb: ((Boolean, String) -> Unit)? = null
+
+    /** 手环端上传的完整课表回调（重组后 JSONObject，形如 {t:'schedule',data:{...}}） */
+    private var uploadCb: ((JSONObject) -> Unit)? = null
+    private val chunkBuf = Array(64) { "" }
+    private var chunkTotal = 0
+
+    private val centralListener = OnMessageReceivedListener { _, message ->
+        try {
+            val o = JSONObject(String(message, Charsets.UTF_8))
+            when (o.optString("t")) {
+                "pong" -> pongCb?.let { cb -> main.post { cb(true, "手环响应正常") } }
+                "ack" -> ackCb?.let { cb ->
+                    main.post { cb(o.optBoolean("ok"), o.optString("msg", "")) }
+                    ackCb = null
+                }
+                "c" -> onChunk(o)
+            }
+        } catch (e: Exception) { /* 忽略非协议消息 */ }
+    }
+
+    private fun onChunk(o: JSONObject) {
+        val i = o.optInt("i", 0)
+        val s = o.optInt("s", -1)
+        val d = o.optString("d", "")
+        if (i <= 0 || s < 0 || s >= chunkBuf.size) return
+        chunkBuf[s] = d
+        chunkTotal = i
+        var complete = true
+        for (k in 0 until i) if (chunkBuf[k].isEmpty()) { complete = false; break }
+        if (complete) {
+            val full = StringBuilder()
+            for (k in 0 until i) full.append(chunkBuf[k])
+            for (k in 0 until chunkBuf.size) chunkBuf[k] = ""
+            chunkTotal = 0
+            try {
+                val obj = JSONObject(full.toString())
+                uploadCb?.let { cb -> main.post { cb(obj) } }
+            } catch (e: Exception) { /* 解析失败忽略 */ }
+        }
+    }
+
+    /** 拉取已连接设备列表，取第一个手环作为同步目标；随后注册常驻监听 */
     fun refreshNode(onDone: (Node?) -> Unit) {
         nodeApi.connectedNodes
             .addOnSuccessListener { nodes ->
                 val n = nodes.firstOrNull()
                 currentNode = n
+                if (n != null) ensureListener()
                 main.post { onDone(n) }
             }
             .addOnFailureListener {
                 currentNode = null
                 main.post { onDone(null) }
             }
+    }
+
+    /** 注册常驻监听（refreshNode 成功后自动调用；同一节点只注册一次） */
+    fun ensureListener() {
+        val n = currentNode ?: return
+        if (listenerRegistered) return
+        messageApi.addListener(n.id, centralListener)
+            .addOnSuccessListener { listenerRegistered = true }
+    }
+
+    /** 设置手环端课表上传回调 */
+    fun setUploadCallback(cb: (JSONObject) -> Unit) {
+        uploadCb = cb
     }
 
     /** 手环上是否已安装 Demu课程表 rpk */
@@ -90,30 +151,33 @@ class BandSync(context: Context) {
 
     /** 测试连通性：发 ping，等待 pong（8 秒超时） */
     fun sendPing(node: Node, onResult: (Boolean, String) -> Unit) {
-        val listener = OnMessageReceivedListener { _, message ->
-            try {
-                val o = JSONObject(String(message, Charsets.UTF_8))
-                if (o.optString("t") == "pong") {
-                    messageApi.removeListener(node.id)
-                    main.post { onResult(true, "手环响应正常") }
-                }
-            } catch (e: Exception) { /* 忽略非协议消息 */ }
-        }
-        messageApi.addListener(node.id, listener)
-            .addOnSuccessListener {
-                messageApi.sendMessage(node.id, "{\"t\":\"ping\"}".toByteArray(Charsets.UTF_8))
-                    .addOnFailureListener { e ->
-                        messageApi.removeListener(node.id)
-                        main.post { onResult(false, "发送失败：${e.message}") }
-                    }
-            }
+        ensureListener()
+        pongCb = onResult
+        messageApi.sendMessage(node.id, "{\"t\":\"ping\"}".toByteArray(Charsets.UTF_8))
             .addOnFailureListener { e ->
-                main.post { onResult(false, "注册监听失败：${e.message}") }
+                pongCb = null
+                main.post { onResult(false, "发送失败：${e.message}") }
             }
         Thread {
             Thread.sleep(PING_TIMEOUT_MS)
-            main.post { onResult(false, "手环无响应（超时），请确认手环端已打开课程表") }
+            main.post {
+                pongCb = null
+                onResult(false, "手环无响应（超时），请确认手环端已打开课程表")
+            }
         }.start()
+    }
+
+    /** 请求手环端把本地课表上传回手机（手环 index 页收到 req_up 后分片发送） */
+    fun sendRequestUpload(node: Node, onResult: (Boolean, String) -> Unit) {
+        ensureListener()
+        messageApi.sendMessage(node.id, "{\"t\":\"req_up\"}".toByteArray(Charsets.UTF_8))
+            .addOnSuccessListener {
+                // 不阻塞等待：课表会通过 uploadCb 异步到达
+                main.post { onResult(true, "已请求手环上传课表") }
+            }
+            .addOnFailureListener { e ->
+                main.post { onResult(false, "发送失败：${e.message}") }
+            }
     }
 
     /**
@@ -142,6 +206,7 @@ class BandSync(context: Context) {
     ) {
         watchdog?.interrupt()
 
+        ensureListener()
         val payload = JSONObject()
             .put("t", "schedule")
             .put("data", JSONObject(scheduleJson))
@@ -161,34 +226,20 @@ class BandSync(context: Context) {
             }
         }
 
-        val listener = OnMessageReceivedListener { _, message ->
-            try {
-                val o = JSONObject(String(message, Charsets.UTF_8))
-                if (o.optString("t") == "ack") {
-                    acked.set(true)
-                    val ok = o.optBoolean("ok")
-                    val msg = if (ok) o.optString("msg", "手环已保存")
-                    else o.optString("msg", "手环保存失败")
-                    messageApi.removeListener(node.id)
-                    finish(ok, msg)
-                }
-            } catch (e: Exception) { /* 忽略非协议消息 */ }
+        ackCb = { ok, msg ->
+            acked.set(true)
+            val m = if (ok) msg.ifBlank { "手环已保存" } else msg.ifBlank { "手环保存失败" }
+            finish(ok, m)
         }
 
-        messageApi.addListener(node.id, listener)
-            .addOnSuccessListener {
-                sendChunk(node, chunks, 0, listener, acked, onProgress, finish)
-            }
-            .addOnFailureListener { e ->
-                finish(false, "注册监听失败：${e.message}")
-            }
+        sendChunk(node, chunks, 0, acked, onProgress, finish)
 
         // 看门狗：全部发完仍无 ack 则判定超时
         val wd = Thread {
             try {
                 Thread.sleep(SYNC_TIMEOUT_MS)
                 if (!acked.get()) {
-                    messageApi.removeListener(node.id)
+                    ackCb = null
                     finish(false, "手环无响应（超时），请重试")
                 }
             } catch (e: InterruptedException) {
@@ -203,7 +254,6 @@ class BandSync(context: Context) {
         node: Node,
         chunks: List<String>,
         seq: Int,
-        listener: OnMessageReceivedListener,
         acked: AtomicBoolean,
         onProgress: (sent: Int, total: Int) -> Unit,
         onResult: (ok: Boolean, msg: String) -> Unit
@@ -221,13 +271,13 @@ class BandSync(context: Context) {
                 // 片间节流：避免手环接收端来不及处理导致丢片
                 if (!acked.get()) {
                     main.postDelayed(
-                        { sendChunk(node, chunks, seq + 1, listener, acked, onProgress, onResult) },
+                        { sendChunk(node, chunks, seq + 1, acked, onProgress, onResult) },
                         CHUNK_INTERVAL_MS
                     )
                 }
             }
             .addOnFailureListener { e ->
-                messageApi.removeListener(node.id)
+                ackCb = null
                 onResult(false, "发送第 ${seq + 1}/${chunks.size} 片失败：${e.message}")
             }
     }

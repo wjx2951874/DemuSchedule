@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -138,6 +139,11 @@ object DemuScroll {
     var tick by mutableIntStateOf(0)
 }
 
+/** 页面标识常量：selectedTab 存页面 id，导航显示顺序按「小米穿戴同步」开关动态调整 */
+private const val PAGE_COURSE = 0
+private const val PAGE_DEVICE = 1
+private const val PAGE_SETTINGS = 2
+
 @Composable
 fun DemuApp(sync: BandSync, store: ScheduleStore) {
     val context = LocalContext.current
@@ -220,10 +226,32 @@ private fun DemuShell(
     var importFormat by remember { mutableStateOf("json") }
     // AB 周：weekMode 持久化到本地设置；semesterStart 跟随课表数据
     var weekMode by remember { mutableStateOf(prefs.getString("week_mode", "auto") ?: "auto") }
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf(PAGE_COURSE) }
     var navFloat by remember { mutableStateOf(prefs.getBoolean("nav_float", false)) }
     var glassEffect by remember { mutableStateOf(prefs.getBoolean("glass_effect", false)) }
+    // 小米穿戴同步开关：关闭时导航只有「课程表/设置」；开启后在中间出现「设备」Tab
+    var wearSync by remember { mutableStateOf(prefs.getBoolean("wear_sync", false)) }
     val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
+
+    // 手环 → 手机：常驻接收手环端上传的课表，重组后应用（保存 + 刷新 UI）
+    LaunchedEffect(Unit) {
+        sync.setUploadCallback { obj ->
+            runCatching {
+                if (obj.optString("t") != "schedule") return@setUploadCallback
+                val data = obj.optJSONObject("data") ?: return@setUploadCallback
+                val s = Schedule.fromJson(data.toString())
+                if (s == null) {
+                    statusText = "手环课表数据无法解析"
+                    return@setUploadCallback
+                }
+                save(s, autoPush = false)
+                statusText = "已接收手环端课表（${s.courses.size} 门课）"
+                toast("已从手环同步课表")
+            }.onFailure { e ->
+                Log.w("DemuBandSync", "apply band upload fail", e)
+            }
+        }
+    }
 
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
     fun startSync(node: com.xiaomi.xms.wearable.node.Node, s: Schedule) {
@@ -338,6 +366,16 @@ private fun DemuShell(
         if (appInstalled == false) { statusText = "手环端未安装 Demu课程表（rpk）"; return }
         if (permOk == false) { statusText = "请先申请权限"; return }
         startSync(node, schedule)
+    }
+
+    /** 请求手环端把本地课表上传回手机（手环 index 页收到 req_up 后分片发送） */
+    fun pull() {
+        val node = sync.currentNode ?: run { refreshDevice(); return }
+        statusText = "正在请求手环上传课表…"
+        sync.sendRequestUpload(node) { ok, msg ->
+            statusText = msg
+            toast(msg)
+        }
     }
 
     fun exportJson(s: Schedule) {
@@ -481,6 +519,30 @@ private fun DemuShell(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            Spacer(Modifier.height(12.dp))
+            // ---------- 手环 → 手机 ----------
+            Button(
+                onClick = { pull() },
+                enabled = !syncing,
+                colors = ButtonDefaults.buttonColors(),
+                cornerRadius = 18.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(
+                    "请求手环上传课表（手环 → 手机）",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "手环端编辑课程后，可点击手环设置里的「同步到手机」推送给本机。",
+                fontSize = 11.sp,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
         }
     }
@@ -706,6 +768,38 @@ private fun DemuShell(
                 }
             }
 
+            // ---------- 手环同步（设备 Tab 开关：开启后导航中间出现「设备」） ----------
+            GroupTitle("手环同步")
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    SwitchPreference(
+                        title = "小米穿戴同步",
+                        summary = if (wearSync) "已开启：导航栏显示「设备」，可双向同步课表"
+                        else "已关闭：导航栏隐藏「设备」",
+                        checked = wearSync,
+                        onCheckedChange = { on ->
+                            wearSync = on
+                            prefs.edit().putBoolean("wear_sync", on).apply()
+                            // 关闭开关且当前在设备页时，回到课程表页避免空白
+                            if (!on && selectedTab == PAGE_DEVICE) selectedTab = PAGE_COURSE
+                            if (on) {
+                                refreshDevice()
+                            }
+                        }
+                    )
+                    if (wearSync) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "手机 → 手环：设备页同步按钮推送；手环 → 手机：手环端「同步到手机」或设备页请求上传。云端同步排期在后。",
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // ---------- 课前提醒 ----------
             GroupTitle("课前提醒")
             Card(Modifier.fillMaxWidth()) {
@@ -813,13 +907,18 @@ private fun DemuShell(
         }
     }
 
-    val tabTitles = listOf("设备", "课程表", "设置")
-    val tabIcons = listOf(
-        MiuixIcons.Regular.SearchDevice,
-        MiuixIcons.Regular.Months,
-        MiuixIcons.Regular.Settings
-    )
+    // 页面标识（selectedTab 存页面 id，导航显示顺序按 wearSync 动态调整）
+    val pageOrder = if (wearSync) listOf(PAGE_COURSE, PAGE_DEVICE, PAGE_SETTINGS)
+    else listOf(PAGE_COURSE, PAGE_SETTINGS)
+    val tabTitles = pageOrder.map { if (it == PAGE_COURSE) "课程表" else if (it == PAGE_DEVICE) "设备" else "设置" }
+    val tabIcons = pageOrder.map { if (it == PAGE_COURSE) MiuixIcons.Regular.Months
+        else if (it == PAGE_DEVICE) MiuixIcons.Regular.SearchDevice else MiuixIcons.Regular.Settings }
     val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
+    fun pageTitle(p: Int) = when (p) {
+        PAGE_COURSE -> "课程表"
+        PAGE_DEVICE -> "设备"
+        else -> "设置"
+    }
     // v0.6.8 同款：Miuix 大标题 TopAppBar（largeTitle 随内容滚动收起，Tab 名作标题）
     val topBarScroll = MiuixScrollBehavior()
     // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
@@ -832,8 +931,8 @@ private fun DemuShell(
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = tabTitles[selectedTab],
-                largeTitle = tabTitles[selectedTab],
+                title = pageTitle(selectedTab),
+                largeTitle = pageTitle(selectedTab),
                 color = MiuixTheme.colorScheme.surface,
                 titleColor = MiuixTheme.colorScheme.onSurface,
                 largeTitleColor = MiuixTheme.colorScheme.onSurface,
@@ -843,8 +942,8 @@ private fun DemuShell(
         bottomBar = {
             if (!navFloat) {
                 LiquidNavBar(
-                    selectedTabIndex = selectedTab,
-                    onTabSelected = { selectedTab = it },
+                    selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
+                    onTabSelected = { di -> selectedTab = pageOrder[di] },
                     items = tabItems,
                     floatEnabled = false,
                     glassEnabled = false,
@@ -873,17 +972,17 @@ private fun DemuShell(
                     .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
             ) {
                 when (selectedTab) {
-                    0 -> DeviceTab(innerPadding)
-                    1 -> ScheduleTab(innerPadding)
-                    2 -> SettingsTab(innerPadding)
+                    PAGE_COURSE -> ScheduleTab(innerPadding)
+                    PAGE_DEVICE -> DeviceTab(innerPadding)
+                    PAGE_SETTINGS -> SettingsTab(innerPadding)
                 }
             }
             // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
             if (navFloat) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     LiquidNavBar(
-                        selectedTabIndex = selectedTab,
-                        onTabSelected = { selectedTab = it },
+                        selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
+                        onTabSelected = { di -> selectedTab = pageOrder[di] },
                         items = tabItems,
                         floatEnabled = true,
                         glassEnabled = glassEffect,

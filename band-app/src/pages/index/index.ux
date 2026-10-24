@@ -1,11 +1,10 @@
 <template>
 	<div class="page">
-		<!-- 顶部：标题 + 日期 + 连接状态 -->
+		<!-- 顶部：标题 + 日期（连接状态只在手机端显示，手环端不展示） -->
 		<div class="top">
 			<text class="title">课程表</text>
 			<div class="top-right">
 				<text class="date">{{ dateLabel }} {{ weekdayLabel }}</text>
-				<text class="conn {{ connClass }}">{{ connLabel }}</text>
 			</div>
 		</div>
 
@@ -91,6 +90,7 @@ import {
 	courseProgress,
 	remainMinutes,
 	courseColor,
+	uploadScheduleToPhone,
 	WEEK_NAMES
 } from '../../common/schedule';
 
@@ -299,7 +299,11 @@ export default {
 			this._conn && this._conn.send({ data: { t: 'pong' } });
 			return;
 		}
-		if (msg.t === 'schedule') {
+		if (msg.t === 'req_up') {
+			// 手机端"请求手环上传课表"：把本地课表分片发回手机
+			this.uploadToPhone();
+			return;
+		}		if (msg.t === 'schedule') {
 			this.applySchedule(msg.data);
 			this.ack(true, '已保存');
 			return;
@@ -376,6 +380,19 @@ export default {
 			this._conn.send({
 				data: { t: 'ack', ok: ok, msg: msg || '' }
 			});
+	},
+	// 手环 → 手机：本地课表分片上传（复用公共函数，手机端 Demu 重组后应用）
+	uploadToPhone() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (!data || data === '') return;
+				try {
+					uploadScheduleToPhone(this._conn, JSON.parse(data));
+				} catch (e) {}
+			}
+		});
 	},
 	goToday() {
 		router.replace({ uri: 'pages/index' });
