@@ -8,15 +8,17 @@
 			</div>
 		</div>
 
-		<div class="list">
+		<!-- 提醒组 -->
+		<text class="group-title">提醒</text>
+		<div class="group-card">
 			<!-- 课前提醒 -->
-			<div class="row" @click="toggleRemind">
+			<div class="set-row" @click="toggleRemind">
 				<text class="cell-label">课前提醒</text>
 				<text class="cell-value {{ remindClass }}">{{ remindLabel }}</text>
 			</div>
 
 			<!-- 提前提醒 -->
-			<div class="row">
+			<div class="set-row last">
 				<text class="cell-label">提前提醒</text>
 				<div class="stepper">
 					<text class="step-btn" @click.stop="decMinutes">－</text>
@@ -24,15 +26,19 @@
 					<text class="step-btn" @click.stop="incMinutes">＋</text>
 				</div>
 			</div>
+		</div>
 
+		<!-- 课表组 -->
+		<text class="group-title">课表</text>
+		<div class="group-card">
 			<!-- 周型 -->
-			<div class="row" @click="cycleWeekType">
+			<div class="set-row" @click="cycleWeekType">
 				<text class="cell-label">周型</text>
 				<text class="cell-value">{{ weekTypeLabel }}</text>
 			</div>
 
 			<!-- 编辑课程 -->
-			<div class="row" @click="goEdit">
+			<div class="set-row last" @click="goEdit">
 				<text class="cell-label">编辑课程</text>
 				<text class="cell-value dim">进入</text>
 			</div>

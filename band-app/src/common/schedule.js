@@ -153,3 +153,42 @@ export function weekLabel(schedule) {
   const w = schedule.curWeek;
   return '第' + w + '周·' + (w % 2 === 1 ? '单' : '双');
 }
+
+// ---- UI v2（2026-10-24，参考 Var 简洁风 + 奶酪手环版绿进度条） ----
+
+// 时间 "HH:MM" → 分钟数
+export function hm2m(s) {
+  if (!s) return 0;
+  const a = String(s).split(':');
+  return Number(a[0]) * 60 + Number(a[1]);
+}
+
+// 当前节次已进行进度 0~1（用于进度条）
+export function courseProgress(p, now) {
+  if (!p) return 0;
+  const sm = hm2m(p.start), em = hm2m(p.end), nm = now.getHours() * 60 + now.getMinutes();
+  if (em <= sm) return 0;
+  const v = (nm - sm) / (em - sm);
+  return v <= 0 ? 0 : v >= 1 ? 1 : v;
+}
+
+// 距课程结束剩余分钟（下课倒计时）
+export function remainMinutes(p, now) {
+  if (!p) return 0;
+  const em = hm2m(p.end);
+  const nm = now.getHours() * 60 + now.getMinutes();
+  return Math.max(0, em - nm);
+}
+
+// 课程配色：与手机端 CourseColors 同一算法（10 色板），保证双端课程颜色一致
+export function courseColor(name) {
+  const palette = [
+    '#5B8DEF', '#F2994A', '#27AE60', '#9B51E0', '#EB5757',
+    '#2D9CDB', '#F2C94C', '#00B8D9', '#FF8FB1', '#6FCF97'
+  ];
+  if (!name) return '#5B8DEF';
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = h * 31 + name.charCodeAt(i);
+  const idx = ((h % palette.length) + palette.length) % palette.length;
+  return palette[idx];
+}

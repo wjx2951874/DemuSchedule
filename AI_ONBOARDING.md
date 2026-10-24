@@ -270,3 +270,11 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - 双端资源已替换：安卓 mipmap 10 个文件 + 手环 logo.png；RPK 已重建（band-app npm run build）
 - 屏幕规格：手环9=192×490(DPR2.0)、手环10=212×520、手环11=212×520（官方 multi-screens 文档）；图标同一套自适应，UI 按 media-query 适配
 - 待办：手环9Pro/10Pro 规格补查；安卓 adaptive icon（anydpi-v26）后续可选优化
+
+
+### 2026-10-24 手环端 UI v2（参考 Var 简洁风 + 奶酪手环版，全部原创代码）
+- 触发：用户嫌 v1 深橙原始风"太难看"，点名参考 Var课程表；调研得 Var(iOS)"优雅简洁+当前/下一节+进度条"、奶酪课程表手环版(vela快应用)"黑底白字+绿进度条大卡片"
+- 设计差异化（避免"像谁"）：品牌蓝 #4C8DFF 主强调（与图标/安卓端一致，非奶酪橙绿）；课程色点 10 色板与手机端 CourseColors 同算法；纯深底 #0b0d12 + 20px 大圆角
+- v2 内容：今日页=当前课大卡片(课程名44px+色点+状态"还剩N分钟"+绿色进度条) + 列表行带色点+当前课"上课中"绿胶囊高亮；本周页=星期胶囊(选中蓝底白字)+同款列表；设置页=Var式分组卡片(提醒/课表)
+- 代码改动：common/schedule.js +courseProgress/remainMinutes/courseColor(hm2m) ；comm.css 全量重写；index.ux/week.ux/settings.ux 模板与逻辑更新
+- 产物：release/band-preview/band-preview-v2.png（模拟预览）；RPK 已重建 build success
