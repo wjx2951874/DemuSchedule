@@ -255,6 +255,11 @@ fun <T> FloatingBottomBar(
     val selectedIndexUpdated by rememberUpdatedState(selectedIndex)
     val onSelectedUpdated by rememberUpdatedState(onSelected)
 
+    // 最近一次手势的意图索引：按下/拖动时【同步】记录（不依赖异步动画的 targetValue）。
+    // 修复：快速点击/动画并发时 onDragStopped 读 targetValue 会拿到旧值/被污染值，
+    // 导致「打开手环应用等重组后，点击悬浮胶囊 Tab 切换错乱/不切换」。
+    var intentIndex by remember { mutableIntStateOf(-1) }
+
     fun indexAt(positionX: Float): Int {
         if (tabWidthPx == 0f) return currentIndex
         val horizontalPaddingPx = with(density) { 4.dp.toPx() }
@@ -276,31 +281,37 @@ fun <T> FloatingBottomBar(
                 position.x in 0f..totalWidthPx
             },
             onDragStarted = { position ->
-                updateValue(indexAt(position.x).toFloat())
+                intentIndex = indexAt(position.x)
+                updateValue(intentIndex.toFloat())
             },
             onDragStopped = {
-                val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                val targetIndex = if (intentIndex >= 0)
+                    intentIndex.fastCoerceIn(0, tabsCount - 1)
+                else
+                    value.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                 if (currentIndex != targetIndex) {
                     currentIndex = targetIndex
                     onSelectedUpdated(targetIndex)
                 }
                 updateValue(targetIndex.toFloat())
+                intentIndex = -1
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
             onDragCancelled = {
                 updateValue(currentIndex.toFloat())
+                intentIndex = -1
                 animationScope.launch {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
             onDrag = { _, dragAmount ->
                 if (tabWidthPx > 0f && dragAmount.x != 0f) {
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat()),
-                    )
+                    val newValue = (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
+                        .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                    intentIndex = newValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    updateValue(newValue)
                     animationScope.launch {
                         offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
                     }
