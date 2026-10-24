@@ -1,8 +1,18 @@
 /**
- * DemuCloud —— 统一账号云端后端（Cloudflare Workers + D1）
- * 账号统一：users 表全项目共用登录；激活/VIP 按项目隔离（vip_status 表）
- * 项目标识：Demu课程表 = 'demu'（默认）；其他项目接入时各建业务表 + 用 project 参数
- * 所有接口返回 JSON；CORS 全开（安卓 App 与网页都可调）
+ * DemuCloud —— 统一账号云端后端 v1.2.0（JWT 认证版）
+ *
+ * 2026-10-24 改造：认证体系切换到 DemuAccount（account.handemu.com）
+ *  - 账号/注册/登录/找回全部由 DemuAccount 认证服务承担（邮箱验证码 + 用户名 + JWT）
+ *  - 本业务端不再管账号密码，只认 Authorization: Bearer <JWT>
+ *  - JWT 验证方式：远程调用 account.handemu.com/api/auth/me（不持有密钥，安全红线）
+ *  - 用户身份 = JWT sub 里的 user_id（整数），VIP/激活码/课表按 user_id 走 demu-db
+ *  - 兼容：/api/register、/api/login 保留为透传代理（转发到 DemuAccount），老调用路径不变
+ *
+ * 表结构（demu-db）：
+ *  - schedules(user_id INTEGER PRIMARY KEY, data TEXT, updated_at INTEGER)
+ *  - codes(code TEXT PRIMARY KEY, project TEXT, days INTEGER, used_by INTEGER, used_at INTEGER)
+ *  - vip_status(user_id INTEGER, project TEXT, plan TEXT, plan_expire INTEGER, PRIMARY KEY(user_id, project))
+ *  - users 表不再读写（账号已在 demu-auth-db）
  */
 
 const CORS = {
@@ -12,33 +22,11 @@ const CORS = {
   'Cache-Control': 'no-store',
 };
 
-const TOKEN_TTL = 30 * 24 * 3600; // token 30 天有效
-const PROJECTS = ['demu']; // 已注册的项目标识（接入新项目时在这里加，或直接传任意小写标识）
+const AUTH_BASE = 'https://account.handemu.com'; // DemuAccount 认证服务
+const PROJECTS = ['demu']; // 已注册的项目标识
 
-// ---------- 工具 ----------
 const enc = new TextEncoder();
 
-function hex(bytes) {
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-function fromHex(s) {
-  const a = new Uint8Array(s.length / 2);
-  for (let i = 0; i < a.length; i++) a[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
-  return a;
-}
-function randHex(n) {
-  const a = new Uint8Array(n);
-  crypto.getRandomValues(a);
-  return hex(a);
-}
-async function hashPassword(password, salt) {
-  const key = await crypto.subtle.importKey('raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: fromHex(salt), iterations: 100000, hash: 'SHA-256' },
-    key, 256
-  );
-  return hex(new Uint8Array(bits));
-}
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
@@ -49,18 +37,32 @@ async function readBody(request) {
   try { return await request.json(); } catch { return {}; }
 }
 
-// 从 Authorization: Bearer <token> 取用户
-async function authUser(request, env) {
-  const h = request.headers.get('Authorization') || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-  if (!token) return null;
-  return await env.demu_db.prepare('SELECT * FROM users WHERE token = ?').bind(token).first();
-}
-
 // 校验项目标识：缺省 demu；只允许小写字母/数字/下划线
 function projectOf(v) {
   const p = String(v || 'demu').trim().toLowerCase();
   return /^[a-z0-9_]{1,20}$/.test(p) ? p : 'demu';
+}
+
+// ---------- JWT 认证（远程验证，不持密钥） ----------
+// 从 Authorization: Bearer <JWT> 解析 token，转发 DemuAccount /api/auth/me 验证
+// 通过返回 { id, email, username, nickname }；失败返回 null
+async function authUser(request, env) {
+  const h = request.headers.get('Authorization') || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  if (!token) return null;
+  try {
+    const r = await fetch(AUTH_BASE + '/api/auth/me', {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + token },
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    if (!u || typeof u.id !== 'number') return null;
+    return { id: u.id, email: u.email || '', username: u.username || '', nickname: u.nickname || '' };
+  } catch (e) {
+    console.log('authUser remote verify failed:', e.message);
+    return null;
+  }
 }
 
 // 某项目是否 VIP（按项目隔离，查 vip_status 表）
@@ -73,7 +75,7 @@ async function vipOf(env, userId, project) {
 }
 
 function publicUser(u) {
-  return { username: u.username, createdAt: u.created_at };
+  return { id: u.id, username: u.username, nickname: u.nickname, email: u.email };
 }
 
 // ---------- 路由 ----------
@@ -87,36 +89,28 @@ export default {
     const method = request.method;
 
     try {
-      // ---- 注册（users 表统一账号，全项目共用） ----
+      // ---- 注册（透传 DemuAccount，兼容老路径） ----
       if (path === '/api/register' && method === 'POST') {
-        const b = await readBody(request);
-        const username = String(b.username || '').trim();
-        const password = String(b.password || '');
-        if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]{2,20}$/.test(username)) return fail('用户名需 2-20 位字母/数字/下划线/中文');
-        if (password.length < 6) return fail('密码至少 6 位');
-        const exist = await env.demu_db.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
-        if (exist) return fail('用户名已存在', 409);
-        const salt = randHex(16);
-        const passHash = await hashPassword(password, salt);
-        const id = randHex(16);
-        // plan/plan_expire 为兼容遗留字段，实际 VIP 状态以 vip_status 表为准
-        await env.demu_db.prepare(
-          'INSERT INTO users (id, username, pass_hash, salt, plan, plan_expire, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)'
-        ).bind(id, username, passHash, salt, 'free', Math.floor(Date.now() / 1000)).run();
-        return ok({ user: { username, createdAt: Math.floor(Date.now() / 1000) } });
+        const body = await request.text();
+        const r = await fetch(AUTH_BASE + '/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        });
+        const data = await r.json().catch(() => ({}));
+        return json(data, r.status);
       }
 
-      // ---- 登录 ----
+      // ---- 登录（透传 DemuAccount） ----
       if (path === '/api/login' && method === 'POST') {
-        const b = await readBody(request);
-        const user = await env.demu_db.prepare('SELECT * FROM users WHERE username = ?').bind(String(b.username || '').trim()).first();
-        if (!user) return fail('用户名或密码错误', 401);
-        const h = await hashPassword(String(b.password || ''), user.salt);
-        if (h !== user.pass_hash) return fail('用户名或密码错误', 401);
-        const token = randHex(32);
-        const expire = Math.floor(Date.now() / 1000) + TOKEN_TTL;
-        await env.demu_db.prepare('UPDATE users SET token = ?, token_expire = ? WHERE id = ?').bind(token, expire, user.id).run();
-        return ok({ token, user: publicUser(user) });
+        const body = await request.text();
+        const r = await fetch(AUTH_BASE + '/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        });
+        const data = await r.json().catch(() => ({}));
+        return json(data, r.status);
       }
 
       // ---- 当前用户/会员状态（按项目） ----
@@ -175,15 +169,16 @@ export default {
         await env.demu_db.prepare(
           'INSERT INTO vip_status (user_id, project, plan, plan_expire) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, project) DO UPDATE SET plan = excluded.plan, plan_expire = excluded.plan_expire'
         ).bind(user.id, project, 'vip', expire).run();
-        return ok({ project, user: { username: user.username }, vipExpire: expire });
+        return ok({ project, user: publicUser(user), vipExpire: expire });
       }
 
       // ---- 根路径 ----
       if (path === '/' || path === '/api') {
         return ok({
-          service: 'DemuCloud', version: '1.1.0',
-          note: '账号统一，激活/VIP 按项目隔离（project 参数，默认 demu）',
-          endpoints: ['/api/register', '/api/login', '/api/me?project=', '/api/schedule', '/api/activate'],
+          service: 'DemuCloud', version: '1.2.0',
+          note: '认证走 DemuAccount（account.handemu.com，JWT）；激活/VIP 按项目隔离（project 参数，默认 demu）',
+          auth: AUTH_BASE,
+          endpoints: ['/api/register(透传)', '/api/login(透传)', '/api/me?project=', '/api/schedule', '/api/activate'],
         });
       }
 

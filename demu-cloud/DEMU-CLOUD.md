@@ -81,6 +81,18 @@ npx wrangler d1 execute demu-db --remote --command "SELECT * FROM users;"
 ⚠️ 注意：`wrangler d1 execute` 默认操作**本地**库，**必须加 `--remote`** 才操作线上。
 ⚠️ workers.dev 备用地址在**大陆直连不通**（被墙），一切以 `api.handemu.com` 为准。
 
+## 4.5 认证体系切换（2026-10-24 v1.2.0，重要变更）
+
+业务端 `api.handemu.com` 的**账号体系已切换到 DemuAccount**（`account.handemu.com`）：
+- 注册/登录/找回密码/邮箱验证码 → 全部由 DemuAccount 承担；JWT 统一
+- 业务端**不再持有密钥**，采用**远程验证**：请求带 `Authorization: Bearer <JWT>`，
+  业务端转发 `account.handemu.com/api/auth/me` 验签，通过后取 `sub` 的 user_id 做业务
+- `/api/register`、`/api/login` 保留为**透传代理**（转发 DemuAccount），老调用路径不变
+- `users` 表（demu-db）不再读写；账号实体在 demu-auth-db；demu-db 只留 schedules/codes/vip_status
+- 验收（2026-10-24）：me(Bearer JWT) 200 / 无 token 401 / 伪造 token 401 / activate 200(重复 400) /
+  schedule PUT 200(GET 200)、vip 状态正确；测试账号已清理、激活码已还原
+- 旧 hex-token 账号失效：切换前注册的测试账号无法再登录（安卓端尚未接云端，实际无存量用户，影响为零）
+
 ## 5. 待办（按优先级）
 
 - [ ] **爱发电自动验证接入**：用户提供爱发电 `user_id` 后，在 `src/index.js` 加 `/api/afdian` 接口：
