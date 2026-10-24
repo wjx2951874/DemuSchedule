@@ -1,0 +1,13 @@
+name = "demu-cloud"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+routes = [
+  { pattern = "api.handemu.com", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "demu_db"
+database_name = "demu-db"
+database_id = "60a9902b-e489-4524-a233-3fd6837c2944"
+migrations_dir = "migrations"

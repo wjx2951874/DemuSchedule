@@ -1,0 +1,86 @@
+# DemuCloud —— 云端后端交接文档（DEMU-CLOUD）
+
+> Demu课程表（及未来其他项目）的云端后端，基于 **Cloudflare Workers + D1** 部署，免费、免备案。
+> 本文件是云端后端的唯一事实来源。接手先读本文件 + `AI_ONBOARDING.md`。
+
+---
+
+## 1. 现状（2026-10-24 交接点）
+
+| 项 | 值 |
+| --- | --- |
+| 服务名 | `demu-cloud`（Cloudflare Worker） |
+| API 地址 | **https://api.handemu.com**（自定义域名，国内可访问） |
+| 备用地址 | https://demu-cloud.hdm2951874.workers.dev（workers.dev 域名大陆被墙，仅作备用） |
+| 数据库 | Cloudflare D1 `demu-db`（id: `60a9902b-e489-4524-a233-3fd6837c2944`） |
+| Cloudflare 账号 | Hdm2951874@gmail.com's Account（id: `f7ef343bb134c6856c799e81d43ca14d`） |
+| 域名 | `handemu.com`（Spaceship 注册，NS 已切到 Cloudflare：dahlia/lloyd.ns.cloudflare.com，zone active） |
+| 代码位置 | 仓库 `wjx2951874/DemuSchedule` → `demu-cloud/` |
+| 部署方式 | `npx wrangler deploy`（需 CLOUDFLARE_API_TOKEN） |
+| 激活码 | 10 个，见本地 `demu-cloud/activation_codes.txt`（已 gitignore，不在仓库；重新生成见第 5 节） |
+
+## 2. 凭据（⚠️ 敏感，勿写进仓库）
+
+| 用途 | 位置/说明 |
+| --- | --- |
+| Cloudflare API Token | 用户提供（`cfat_` 开头，权限：Workers/D1/Pages/DNS 等）。部署用 `export CLOUDFLARE_API_TOKEN=...` |
+| Spaceship API | Key=`jlXVlDzehdsIQlLvEbpk` + Secret=`VRRbcp0GrvnOZ8I0gw8WyAtpauX4Rok96yu4PgOYbwPFNm92DMUX6Ny4ebgTCrg4`（domains:write）。已用于把 handemu.com NS 切到 Cloudflare |
+| 爱发电 API | token 用户已提供（未接入），**缺 user_id**：用户需在爱发电「开发者中心」提供 user_id 后接入 `/api/afdian` 自动验证 |
+| GitHub PAT | 见 `AI_ONBOARDING.md` 第 2 节 |
+
+## 3. API 文档（已部署，全部 JSON，CORS 全开）
+
+| 接口 | 方法 | 说明 |
+| --- | --- | --- |
+| `/api` | GET | 服务信息 |
+| `/api/register` | POST | 注册 `{username, password}`（用户名 2-20 位字母/数字/下划线/中文；密码 ≥6 位） |
+| `/api/login` | POST | 登录 `{username, password}` → `{token, user}`（token 30 天有效） |
+| `/api/me` | GET | `Authorization: Bearer <token>` → 用户信息 + `vip` 状态 |
+| `/api/schedule` | GET | 取课表 `{data, updatedAt}` |
+| `/api/schedule` | PUT | 存课表 `{data}` —— **VIP 专属**，未激活返回 403「云端同步是会员功能」 |
+| `/api/activate` | POST | 激活码激活 `{code}` → 开通 VIP（365 天/码） |
+
+- 认证：`Authorization: Bearer <token>`（登录返回）
+- 密码：PBKDF2-SHA256（100k 迭代 + 16B salt），Workers 内置 Web Crypto 实现
+- Token：随机 32B hex，存 `users.token`，30 天过期
+- D1 表：`users`（统一账号，未来所有项目共用）/ `schedules`（课表业务表）/ `codes`（激活码）
+
+## 4. 部署与运维
+
+```bash
+cd demu-cloud
+export CLOUDFLARE_API_TOKEN="<cfat token>"
+
+# 建表/迁移（已应用过，幂等）
+npx wrangler d1 migrations apply demu-db --remote
+
+# 部署（含自定义域名 api.handemu.com，wrangler.toml routes 配置）
+npx wrangler deploy
+
+# 操作数据库
+npx wrangler d1 execute demu-db --remote --command "SELECT * FROM users;"
+```
+
+⚠️ 注意：`wrangler d1 execute` 默认操作**本地**库，**必须加 `--remote`** 才操作线上。
+⚠️ workers.dev 备用地址在**大陆直连不通**（被墙），一切以 `api.handemu.com` 为准。
+
+## 5. 待办（按优先级）
+
+- [ ] **爱发电自动验证接入**：用户提供爱发电 `user_id` 后，在 `src/index.js` 加 `/api/afdian` 接口：
+     调爱发电开放 API（query-sponsor/query-order，MD5 签名：`md5(user_id + params + ts + token)`，
+     需 `nodejs_compat` flag 或自实现 MD5）验证用户赞助状态 → 自动开通 VIP。激活码保留为兜底。
+- [ ] **激活码补充**：用完可在对话里让 AI 重新生成（SQL 插入 `codes` 表，365 天/码）。
+- [ ] **域名稳定性观察**：刚才测试 `api.handemu.com` 有间歇性 503/超时（CF 边缘预热/国内链路波动），
+     如持续不稳定：考虑给 Worker 套优选 IP / 增加重试；如用户换国内服务器则整体迁移（D1 导出 → Postgres）。
+- [ ] **安卓端接入**：Demu课程表 App 加「登录 + 云端同步 + 激活」界面，调本 API。
+- [ ] **网页端**：如需网页版后台/官网，用 Cloudflare Pages + 本 API（CORS 已全开）。
+
+## 6. 已踩的坑
+
+- workers.dev 域名大陆被墙 → 必须自定义域名（已解决：api.handemu.com）
+- Spaceship API 需 **Key + Secret 两个值**（X-API-Key / X-API-Secret），单 key 401；正确配对
+  Key=`jlXVlDzehdsIQlLvEbpk` + Secret=`VRRbcp0...`（用户最早给的 `zdGj7INmNep53WSWMycn` 是旧 key，无效）
+- Spaceship 改 NS：`PUT /v1/domains/{domain}/nameservers`，body `{"provider":"custom","hosts":[...]}`，权限 domains:write，限流 5 次/域名/300s
+- Cloudflare API 添加 zone 需带 `account.id`，否则报 1067
+- wrangler d1 execute 默认 local，线上必须 `--remote`
+- 用户嫌激活码麻烦、想要爱发电订单/赞助自动验证——接口设计时两种并存（第 5 节）

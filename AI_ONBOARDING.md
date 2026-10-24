@@ -252,3 +252,14 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - **主题三态**：设置页点按循环 亮→暗→跟随系统；`ThemeController` + 系统栏联动 + 持久化。
 - **LiquidNavBar**：离底 28dp、badge 徽标。
 - **设置页**（SettingsScreen）：GroupTitle = `textStyles.body2` + onBackground 半透明 + padding 16/16/8；Card 用默认（不加大圆角）；页面 padding 12dp；关于区版本行 = 自绘 Row（Medium 标题 + 副文本 + 右箭头），不用 ArrowPreference 简化。
+## 13. 云端后端 DemuCloud（2026-10-24 新增）
+
+> 用户商业化规划：云端账号 + 付费解锁。已完成第一版部署，详见 `demu-cloud/DEMU-CLOUD.md`。
+
+- **架构**：Cloudflare Workers + D1（免费、免备案）；API 地址 **https://api.handemu.com**（自定义域名，国内可访问；workers.dev 备用地址大陆被墙）
+- **功能**：统一账号注册/登录（users 表，未来所有项目共用）、课表云端同步（VIP 专属）、激活码激活（10 个已生成，本地 `demu-cloud/activation_codes.txt`，已 gitignore）
+- **已接入域名**：handemu.com（Spaceship 注册）NS 已切到 Cloudflare（dahlia/lloyd），zone active
+- **待办**：① 爱发电自动验证（用户提供 user_id 后接入，激活码共存）；② 安卓端登录/同步/激活界面；③ 网页端（Cloudflare Pages + 本 API）
+- **凭据**：Cloudflare API Token / Spaceship Key+Secret / 爱发电 token 均**不写入仓库**，见 DEMU-CLOUD.md 第 2 节（用户个人保管）
+- **接入新项目**：其他项目复用 users 表（统一账号），各建业务表即可
+
