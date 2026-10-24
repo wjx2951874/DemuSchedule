@@ -1213,18 +1213,13 @@ private fun DemuShell(
                 Row(Modifier.fillMaxWidth()) {
                     listOf("登录" to 0, "注册" to 1).forEach { (label, m) ->
                         TextButton(
+                            label,
                             onClick = { mode = m; busy = false },
                             insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            textStyle = MiuixTheme.textStyles.body1
-                        ) {
-                            Text(
-                                label,
-                                fontSize = 15.sp,
-                                fontWeight = if (mode == m) FontWeight.Medium else FontWeight.Normal,
-                                color = if (mode == m) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                            )
-                        }
+                            textStyle = MiuixTheme.textStyles.body1,
+                            color = if (mode == m) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                        )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -1268,6 +1263,7 @@ private fun DemuShell(
                         )
                         Spacer(Modifier.width(8.dp))
                         TextButton(
+                            if (codeSent) "重新发送" else "获取验证码",
                             onClick = {
                                 if (busy) return@TextButton
                                 busy = true
@@ -1282,7 +1278,7 @@ private fun DemuShell(
                                 }
                             },
                             insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                        ) { Text(if (codeSent) "重新发送" else "获取验证码", fontSize = 13.sp) }
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     TextField(state = codeState, label = "验证码", modifier = Modifier.fillMaxWidth())
