@@ -83,14 +83,10 @@
 		<!-- 输入法（打字编辑） -->
 		<input-method screentype="pill-shaped" keyboardtype="QWERTY" maxlength="8" hide="{{ !showIme }}" @complete="onImeComplete"></input-method>
 
-		<!-- 底部：返回 + 极小设置与关于按钮 -->
-		<div class="mini-dock">
-			<text class="mini-text-btn" @click="goBack">返回</text>
-			<div class="mini-btn" @click="goSettings">
-				<div class="mdot"></div>
-				<div class="mdot"></div>
-				<div class="mdot"></div>
-			</div>
+		<!-- 底部小文字：返回 · 设置与关于（微风天气 footer 风格） -->
+		<div class="footer">
+			<text class="footer-text" @click="goBack">‹ 返 回</text>
+			<text class="footer-text" @click="goSettings">设 置</text>
 		</div>
 	</div>
 </template>

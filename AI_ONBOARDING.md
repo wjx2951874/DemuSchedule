@@ -318,3 +318,60 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
   - settings.ux：标题改"设置与关于"，顶部"‹ 返回"（goToday）；关于组改 about-card 小标签风格；底部 mini-btn active 点亮
 - 周次模型结论（对应②）：中小学=无教学周概念，全学期循环 + 每周/单周/双周（AB周）已实现（course.week 0每周/1单/2双 + week_override）；大学才需要 startWeek/endWeek 周次范围（暂未加 UI，后续加高级项）
 - 产物：RPK 重建 build success；release/band-preview/render_v4.py + band-preview-v4.png（四页：今日/本周/设置与关于/编辑浮层）；预览 https://aka.doubaocdn.com/s/VXzDoqKz0N
+
+
+## 14. 交接快照（2026-10-24 18:40 交接点 · 最新）
+
+> **新 AI 工具接手时从这里开始。** 阅读顺序：本节 → 第 1~13 节按需。本节是"此刻仓库状态 + 下一步做什么"。
+
+### 仓库状态（全部已同步，工作区干净）
+- 最新 HEAD：**`7e49ab4`**（main），远程一致；CI 最新 run `40086725556/40086703437` 构建中（手环端改动不涉及安卓代码，预计均通过）
+- Release v1.0.0 assets：`app-release.apk` / `app-debug.apk` / `com.schedule.demu.debug.1.0.0.rpk`（RPK 为 v4 最新构建，~200KB）
+- 本地 `release/` 同步：rpk + 双 APK + band-preview（v2/v3/v4 预览图）+ icon-v3（图标 D 资产）
+
+### 本轮已完成（手环端 v4，全部 build success）
+1. **时间流今日页**：删掉"当前课钉顶大卡片"，正文改为可滑动 list（`flow-list`），进入自动 `$element('flowList').scrollTo({index})` 滚到当前课位置，当前课行高亮 + 绿"上课中"
+2. **导航重构（微风天气形态）**：底部大导航整条删除 → header「今日|本周」小文字胶囊（26px，选中蓝字+浅蓝底）+ 底部中央 24px 极小圆钮（三点图标）进"设置与关于"
+3. **长按编辑**：今日/本周课程行 `@longpress` → `router.push pages/edit params{dow,period}`，edit 页自动定位并打开该节浮层
+4. **系统时间选择**：edit 浮层双视图（课程名 / 时间），时间视图用官方 `<picker type="time">` 系统滚轮（小时+分钟双列，闹钟式），`saveTime` 写回 `schedule.periods` 全局生效
+5. **设置与关于页**：标题"设置与关于"+「‹ 返回」；关于区改微风风格 about-card（应用名 + 小标签 `v1.0.0 · com.schedule.demu` + 描述 + 开发者行）；底部圆钮在设置页点亮（active）
+6. **周次模型结论**：中小学无教学周，=全学期循环+每周/单/双周（AB 周，已实现 `course.week` + `week_override`）；大学需 `startWeek/endWeek` 周次范围（**未实现，见待办**）
+
+### 真机验证步骤（装新 RPK 后逐项确认，手环 9 = AstroBox 安装）
+1. 今日页：进入自动滚到当前课；列表可滑动；长按课程弹编辑浮层
+2. 编辑浮层：点"时间 08:50-09:35 ›"→ 系统滚轮选择 → 确定后时段时间全局更新
+3. 本周页：header 胶囊切换；长按课程编辑（预选正确星期）
+4. 设置与关于：底部小圆钮进入；「‹ 返回」回今日页；关于卡片显示正常
+5. 双向同步回归：手机"同步到手环" / 手环"同步到手机" 仍正常
+6. 离线提醒回归：到点震动
+
+### 下一步（按优先级）
+- [ ] **真机验证 v4 并收集用户反馈**（用户基本不参与开发，反馈后逐条修）
+- [ ] 大学课表模型：`startWeek/endWeek` 周次范围（每课可选"第N-N周 + 每周/单/双"），手机端编辑 UI + 手环过滤逻辑（中小学默认不显示该选项）
+- [ ] 全学段向导：首次启动选学段（小学/初中/高中/大学）→ 对应作息模板与默认配置（用户已采纳，未实现）
+- [ ] 安卓端"小米穿戴同步"开关真机联调（上一轮已实现，等真机）
+- [ ] 手环 9Pro/10Pro 官方规格表补查（上架前）
+- [ ] 云端：DemuAccount（auth.handemu.com）部署就绪后，安卓端登录/激活/云端同步接入（DEMU-CLOUD.md + AUTH_SERVICE_TASK.md）
+
+### 用户硬约束（新 AI 必须遵守，违反会被打回）
+- 安卓端 UI **逐行复刻 HyperFlow beta**（第 12 节），严禁自由发挥样式；用户偏好"原封不动抄"参考 UI
+- 手环端 UI 参考微风天气 / 奶酪课程表手环版形态（小按钮、小标签、无大导航），**先分析再抄，别自创**
+- 全程留痕：每次改动更新本文档 + README + 详细 commit message；用户可能随时换 AI 工具
+- 交付：rpk/APK 用 present_files；图片（预览/图标）用 RichMediaCard
+- GitHub 同一把 PAT 不轮换（第 2 节）；不写入仓库的凭据（Cloudflare/Spaceship/爱发电）问用户要，见 DEMU-CLOUD.md
+- 用户是高中生（山东莒县一中高二），说话用简体中文、务实直接，不用客套
+
+
+### 2026-10-24 手环端 v4.1：底部圆钮改小文字入口（用户反馈"按钮太大"）
+- 触发：用户看 v4 预览后反馈"他们的按钮都是微微小的，你这个太大了，用的应该不是同一个东西（可能是系统源码）"
+- **深度复查微风天气解包源码**（settings.jsc / index.jsc 字节码字符串提取）得出真实形态：
+  - 微风**没有底部导航、没有三点圆钮**；首页底部是 **footer / footer-text 一行小文字**（约 14px、rgba(255,255,255,0.4)、居中）——这就是进设置/关于的入口
+  - 首页头部是 `clickable-header`（一行小字 + arrow_right.png 50×50 显示约 25px 右箭头）进子页；Back.png 72×72 显示约 36px 返回
+  - 设置页 = 纯列表（header-title/header-sub + item-label/item-desc + divider-wide + about-card/app-name/tag(14px, rgba(66,130,181,0.2))/tag-text/desc/developer）+ btn-wide(80px 高、rgba(51,130,255,0.15) 底、主蓝 #3382ff)；**无任何导航条**
+- 改动：
+  - comm.css：**删除 .mini-dock/.mini-btn/.mdot**（24px 三点圆钮），新增 `.footer`（高 40px 居中）+ `.footer-text`（**font-size:14px、color rgba(255,255,255,0.40)、letter-spacing:2px**）+ `.footer-text.on`（蓝色调 rgba(76,141,255,0.65)）；.mini-text-btn 字号同步改 14px（兼容保留）
+  - index.ux / week.ux：底部圆钮 → `<text class="footer-text" @click="goSettings">设 置 与 关 于</text>`（页面内小文字入口）
+  - settings.ux：底部改为版本小字 `<text class="footer-text on">v1.0.0 · com.schedule.demu</text>`（微风 hint 风格）
+  - edit.ux：底部改为两个小文字「‹ 返 回」「设 置」
+- 结论（重要，别再画按钮）：Vela 快应用页面上"设置与关于"的官方/主流做法 = **页面底部或头部一行 14px 级小文字/小图标**，不是大按钮也不是导航条；用户对"按钮太大"零容忍
+- 产物：RPK 重建 build success；render_v4.py 更新底部绘制；预览 https://aka.doubaocdn.com/s/UXJLIRsHf2

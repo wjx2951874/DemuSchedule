@@ -227,30 +227,20 @@
   color: #5c6472;
 }
 
-/* 底部极小圆钮：进「设置与关于」（微风天气风格，很小放在下面） */
-.mini-dock {
-  height: 44px;
+/* 底部小文字入口：进「设置与关于」（微风天气 footer-text 风格，极小放下面） */
+.footer {
+  height: 40px;
   justify-content: center;
   align-items: center;
 }
-.mini-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.10);
-  justify-content: center;
-  align-items: center;
-  flex-direction: row;
+.footer-text {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.40);
+  letter-spacing: 2px;
+  padding: 6px 16px;
 }
-.mini-btn.active {
-  background-color: rgba(76, 141, 255, 0.45);
-}
-.mdot {
-  width: 4px;
-  height: 4px;
-  border-radius: 2px;
-  background-color: rgba(255, 255, 255, 0.65);
-  margin: 0 2px;
+.footer-text.on {
+  color: rgba(76, 141, 255, 0.65);
 }
 
 /* 可滚动时间流列表（list 组件） */
@@ -571,10 +561,10 @@
   selected-background-color: rgba(76, 141, 255, 0.20);
 }
 
-/* 底部小按钮组：返回文字钮 + 极小设置圆钮 */
+/* 底部小按钮组：返回文字钮 + 极小设置圆钮（v4.1 已改为 footer 小文字，此样式废弃保留兼容） */
 .mini-text-btn {
-  font-size: 20px;
-  color: #8a93a3;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.40);
   padding: 6px 16px;
-  margin-right: 12px;
+  letter-spacing: 1px;
 }

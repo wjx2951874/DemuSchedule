@@ -59,13 +59,9 @@
 
 		<text class="empty-tip">设置仅保存在手环本地，不会被手机同步覆盖</text>
 
-		<!-- 底部极小圆钮：设置与关于（当前页点亮） -->
-		<div class="mini-dock">
-			<div class="mini-btn active" @click="goSettings">
-				<div class="mdot"></div>
-				<div class="mdot"></div>
-				<div class="mdot"></div>
-			</div>
+		<!-- 底部：版本小字（微风天气 hint 风格） -->
+		<div class="footer">
+			<text class="footer-text on">v1.0.0 · com.schedule.demu</text>
 		</div>
 	</div>
 </template>

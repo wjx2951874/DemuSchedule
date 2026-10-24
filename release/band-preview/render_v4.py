@@ -69,15 +69,11 @@ def header(draw, active='today', date='10-24 周六'):
         draw.text((x + w // 2, 54), label, font=f, fill=col, anchor='mm')
     draw.text((W // 2, 100), date, font=font('reg', 22), fill=(92, 100, 114), anchor='mm')
 
-def mini_dock(draw, active=False):
-    """底部极小圆钮：24px 直径（2x=48），三点"""
-    y = H - 88
-    cx = W // 2
-    btn_c = (30, 38, 54) if not active else (44, 72, 120)
-    draw.ellipse([cx - 24, y, cx + 24, y + 48], fill=btn_c)
-    dot_c = (200, 208, 220) if active else (138, 147, 163)
-    for dx in (-12, 0, 12):
-        draw.ellipse([cx + dx - 4, y + 22 - 4, cx + dx + 4, y + 22 + 4], fill=dot_c)
+def mini_dock(draw, active=False, label='设 置 与 关 于'):
+    """底部小文字入口（微风天气 footer-text 风格，14px、40% 白、居中）"""
+    y = H - 44
+    col = (120, 132, 152) if not active else (112, 150, 226)
+    draw.text((W // 2, y), label, font=font('reg', 26), fill=col, anchor='mm')
 
 def flow_row(draw, y, dot, name, time, hot=False, teacher='', week=''):
     h = 54 if hot else 48
@@ -178,7 +174,7 @@ tw = 250
 rounded(d, [W // 2 - tw // 2, 584, W // 2 + tw // 2, 616], 12, (26, 40, 54))
 d.text((W // 2, 600), 'v1.0.0 · com.schedule.demu', font=font('reg', 17), fill=(66, 130, 181), anchor='mm')
 d.text((W // 2, 634), '自研开源课程表 · 离线提醒', font=font('reg', 17), fill=(190, 198, 210), anchor='mm')
-mini_dock(d, True)
+mini_dock(d, True, label='v1.0.0 · com.schedule.demu')
 pill(img)
 img.save('/home/user/Doubao/chats/38447649732000770/band9-schedule/release/band-preview/band-v4-page3-settings.png')
 
@@ -238,7 +234,7 @@ rounded(d, [186, 556, 320, 610], 16, (20, 25, 33))
 d.text((253, 583), '清除', font=font('reg', 22), fill=DIM, anchor='mm')
 rounded(d, [336, 556, W - 36, 610], 16, (36, 64, 107))
 d.text((W - 36 - 14, 583), '完成', font=font('bold', 22), fill=TXT, anchor='rm')
-mini_dock(d, False)
+mini_dock(d, False, label='‹ 返 回 · 设 置')
 pill(img)
 img.save('/home/user/Doubao/chats/38447649732000770/band9-schedule/release/band-preview/band-v4-page4-edit.png')
 
