@@ -2,10 +2,10 @@
 <template>
 	<div class="page">
 		<!-- 顶部 -->
-		<div class="top">
+		<div class="top-row">
 			<text class="title">编辑课程</text>
 			<div class="top-right">
-				<text class="date">保存在手环</text>
+				<text class="date">长按进入 · 时间可调</text>
 			</div>
 		</div>
 
@@ -29,41 +29,67 @@
 			</div>
 		</div>
 
-		<!-- 编辑浮层 -->
+		<!-- 编辑浮层：课程名视图 / 时间视图 -->
 		<div class="mask" if="{{ editPeriod > 0 }}" @click="closeEdit">
 			<div class="edit-card" @click.stop>
-				<text class="edit-title">{{ editPeriodName }} · 周{{ weekChar }}</text>
-				<text class="edit-name" if="{{ courseName }}">{{ courseName }}</text>
-				<text class="edit-name dim" if="{{ !courseName }}">（空）此节为自习</text>
+				<!-- ===== 视图1：课程名 ===== -->
+				<template if="{{ !timeMode }}">
+					<text class="edit-title">{{ editPeriodName }} · 周{{ weekChar }}</text>
+					<text class="edit-name" if="{{ courseName }}">{{ courseName }}</text>
+					<text class="edit-name dim" if="{{ !courseName }}">（空）此节为自习</text>
 
-				<div class="quick-row" if="{{ quickNames.length > 0 }}">
-					<text class="quick-label">快速选择</text>
-					<div class="quick-list">
-						<text class="quick-chip" for="{{ quickNames }}" @click="pickName($item)">{{ $item }}</text>
+					<!-- 时间入口：点击进系统滚轮时间选择 -->
+					<div class="time-entry" @click="enterTime">
+						<text class="time-entry-label">时间</text>
+						<text class="time-entry-val">{{ editStart }}-{{ editEnd }}</text>
+						<text class="time-entry-arrow">›</text>
 					</div>
-				</div>
 
-				<div class="btn-row">
-					<text class="edit-btn" @click="toggleIme">{{ showIme ? '收起键盘' : '打字输入' }}</text>
-					<text class="edit-btn" @click="clearName">清除</text>
-					<text class="edit-btn primary" @click="saveEdit">完成</text>
-				</div>
+					<div class="quick-row" if="{{ quickNames.length > 0 }}">
+						<text class="quick-label">快速选择</text>
+						<div class="quick-list">
+							<text class="quick-chip" for="{{ quickNames }}" @click="pickName($item)">{{ $item }}</text>
+						</div>
+					</div>
+
+					<div class="btn-row">
+						<text class="edit-btn" @click="toggleIme">{{ showIme ? '收起键盘' : '打字输入' }}</text>
+						<text class="edit-btn" @click="clearName">清除</text>
+						<text class="edit-btn primary" @click="saveEdit">完成</text>
+					</div>
+				</template>
+
+				<!-- ===== 视图2：系统时间选择（闹钟式滚轮） ===== -->
+				<template if="{{ timeMode }}">
+					<text class="edit-title">设置时间 · {{ editPeriodName }}</text>
+					<div class="picker-row">
+						<div class="picker-col">
+							<text class="picker-cap">开始</text>
+							<picker type="time" selected="{{ editStart }}" onchange="onStartPicked"></picker>
+						</div>
+						<div class="picker-col">
+							<text class="picker-cap">结束</text>
+							<picker type="time" selected="{{ editEnd }}" onchange="onEndPicked"></picker>
+						</div>
+					</div>
+					<div class="btn-row">
+						<text class="edit-btn" @click="backToName">返回课程</text>
+						<text class="edit-btn primary" @click="saveTime">确定</text>
+					</div>
+				</template>
 			</div>
 		</div>
 
 		<!-- 输入法（打字编辑） -->
 		<input-method screentype="pill-shaped" keyboardtype="QWERTY" maxlength="8" hide="{{ !showIme }}" @complete="onImeComplete"></input-method>
 
-		<!-- 底部导航 -->
-		<div class="tabbar">
-			<div class="tab" @click="goToday">
-				<text class="tab-text">今日</text>
-			</div>
-			<div class="tab" @click="goWeek">
-				<text class="tab-text">本周</text>
-			</div>
-			<div class="tab" @click="goSettings">
-				<text class="tab-text">设置</text>
+		<!-- 底部：返回 + 极小设置与关于按钮 -->
+		<div class="mini-dock">
+			<text class="mini-text-btn" @click="goBack">返回</text>
+			<div class="mini-btn" @click="goSettings">
+				<div class="mdot"></div>
+				<div class="mdot"></div>
+				<div class="mdot"></div>
 			</div>
 		</div>
 	</div>
@@ -93,14 +119,31 @@ export default {
 		editPeriod: 0,
 		editPeriodName: '',
 		courseName: '',
-		showIme: false
+		showIme: false,
+		// 时间编辑：视图切换 + 系统 time picker
+		timeMode: false,
+		editStart: '08:00',
+		editEnd: '09:00',
+		// 长按进入时预选的目标节次
+		_preDow: 0,
+		_prePeriod: 0
 	},
 	onReady() {
-		this.selDow = dow(new Date());
+		// 支持从今日/本周长按课程进入：router 参数预选星期与节次
+		this._preDow = 0;
+		this._prePeriod = 0;
+		try {
+			const p = router.getParams();
+			if (p) {
+				if (p.dow) this._preDow = parseInt(p.dow, 10);
+				if (p.period) this._prePeriod = parseInt(p.period, 10);
+			}
+		} catch (e) {}
+		if (this._preDow > 0) this.selDow = this._preDow;
 		this.load();
 	},
 	onShow() {
-		this.selDow = dow(new Date());
+		if (!this._preDow) this.selDow = dow(new Date());
 		this.load();
 	},
 	load() {
@@ -146,6 +189,15 @@ export default {
 			if (c.name && names.indexOf(c.name) < 0) names.push(c.name);
 		});
 		this.quickNames = names;
+		// 长按课程进入：数据就绪后自动定位并打开目标节的编辑浮层
+		if (this._prePeriod > 0) {
+			const target = this.periodList.find((x) => x.id === this._prePeriod);
+			if (target) {
+				this._prePeriod = 0;
+				this._preDow = 0;
+				this.openEdit(target);
+			}
+		}
 	},
 	selectDay(v) {
 		this.selDow = v;
@@ -159,10 +211,55 @@ export default {
 		this.editPeriodName = item.periodName;
 		this.courseName = item.courseName;
 		this.showIme = false;
+		this.timeMode = false;
+		this.editStart = item.start || '08:00';
+		this.editEnd = item.end || '09:00';
 	},
 	closeEdit() {
 		this.editPeriod = 0;
 		this.showIme = false;
+		this.timeMode = false;
+	},
+	// 进入系统时间选择视图（闹钟式滚轮）
+	enterTime() {
+		this.timeMode = true;
+		this.showIme = false;
+	},
+	backToName() {
+		this.timeMode = false;
+	},
+	onStartPicked(e) {
+		if (e && e.hour !== undefined) {
+			const h = String(e.hour).length === 1 ? '0' + e.hour : String(e.hour);
+			const m = String(e.minute).length === 1 ? '0' + e.minute : String(e.minute);
+			this.editStart = h + ':' + m;
+		}
+	},
+	onEndPicked(e) {
+		if (e && e.hour !== undefined) {
+			const h = String(e.hour).length === 1 ? '0' + e.hour : String(e.hour);
+			const m = String(e.minute).length === 1 ? '0' + e.minute : String(e.minute);
+			this.editEnd = h + ':' + m;
+		}
+	},
+	// 确定时间：写回该时段模板（schedule.periods），全局生效
+	saveTime() {
+		if (!this.schedule || !this.editPeriod) return;
+		const sch = this.schedule;
+		const p = sch.periods.find((x) => x.id === this.editPeriod);
+		if (p) {
+			p.start = this.editStart;
+			p.end = this.editEnd;
+			storage.set({
+				key: 'schedule',
+				value: JSON.stringify(sch),
+				fail: (d, code) => {
+					console.log('schedule set fail', code);
+				}
+			});
+		}
+		this.timeMode = false;
+		this.refresh();
 	},
 	pickName(n) {
 		this.courseName = n;
@@ -200,11 +297,13 @@ export default {
 		this.showIme = false;
 		this.refresh();
 	},
-	goToday() {
-		router.replace({ uri: 'pages/index' });
-	},
-	goWeek() {
-		router.replace({ uri: 'pages/week' });
+	// 返回：编辑页由今日/本周长按进入，back 回到来源页
+	goBack() {
+		try {
+			router.back();
+		} catch (e) {
+			router.replace({ uri: 'pages/index' });
+		}
 	},
 	goSettings() {
 		router.replace({ uri: 'pages/settings' });

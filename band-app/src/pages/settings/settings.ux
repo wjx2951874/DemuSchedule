@@ -1,11 +1,9 @@
 <template>
 	<div class="page">
-		<!-- 顶部 -->
-		<div class="top">
-			<text class="title">设置</text>
-			<div class="top-right">
-				<text class="date">本机设置</text>
-			</div>
+		<!-- 顶部：返回 + 标题 -->
+		<div class="top-row">
+			<text class="back-btn" @click="goBack">‹ 返回</text>
+			<text class="title">设置与关于</text>
 		</div>
 
 		<!-- 提醒组 -->
@@ -50,33 +48,23 @@
 			</div>
 		</div>
 
-		<!-- 关于组 -->
+		<!-- 关于组（微风风格小标签） -->
 		<text class="group-title">关于</text>
-		<div class="group-card">
-			<div class="set-row">
-				<text class="cell-label">版本</text>
-				<text class="cell-value dim">v1.0.0</text>
-			</div>
-			<div class="set-row last">
-				<text class="cell-label">应用</text>
-				<text class="cell-value dim">Demu课程表 · com.schedule.demu</text>
-			</div>
+		<div class="about-card">
+			<text class="about-name">Demu课程表</text>
+			<text class="about-tag">v1.0.0 · com.schedule.demu</text>
+			<text class="about-desc">自研开源课程表 · 支持手环9/10/11 · 离线提醒</text>
+			<text class="about-dev">数据仅存本地 · 免费无广告</text>
 		</div>
 
 		<text class="empty-tip">设置仅保存在手环本地，不会被手机同步覆盖</text>
 
-		<!-- 底部导航：今日/本周胶囊 + 圆形设置与关于按钮 -->
-		<div class="tabbar">
-			<div class="tab" @click="goToday">
-				<text class="tab-text">今日</text>
-			</div>
-			<div class="tab" @click="goWeek">
-				<text class="tab-text">本周</text>
-			</div>
-			<div class="round-btn active" @click="goSettings">
-				<div class="dot"></div>
-				<div class="dot"></div>
-				<div class="dot"></div>
+		<!-- 底部极小圆钮：设置与关于（当前页点亮） -->
+		<div class="mini-dock">
+			<div class="mini-btn active" @click="goSettings">
+				<div class="mdot"></div>
+				<div class="mdot"></div>
+				<div class="mdot"></div>
 			</div>
 		</div>
 	</div>
@@ -259,11 +247,9 @@ export default {
 			}
 		});
 	},
-	goToday() {
+	// 返回主界面（今日页）
+	goBack() {
 		router.replace({ uri: 'pages/index' });
-	},
-	goWeek() {
-		router.replace({ uri: 'pages/week' });
 	},
 	goSettings() {
 		router.replace({ uri: 'pages/settings' });

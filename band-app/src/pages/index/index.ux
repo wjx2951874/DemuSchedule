@@ -1,11 +1,12 @@
 <template>
 	<div class="page">
-		<!-- 顶部：标题 + 日期（连接状态只在手机端显示，手环端不展示） -->
+		<!-- 顶部：今日|本周 小文字胶囊切换 + 日期 -->
 		<div class="top">
-			<text class="title">课程表</text>
-			<div class="top-right">
-				<text class="date">{{ dateLabel }} {{ weekdayLabel }}</text>
+			<div class="head-nav">
+				<text class="hn active" @click="goToday">今日</text>
+				<text class="hn" @click="goWeek">本周</text>
 			</div>
+			<text class="date">{{ dateLabel }} {{ weekdayLabel }}</text>
 		</div>
 
 		<!-- 教学周 + 提醒快捷开关 -->
@@ -15,62 +16,32 @@
 			<text class="remind {{ remindClass }}" @click="toggleRemind">{{ remindLabel }}</text>
 		</div>
 
-		<!-- 当前节次卡片：大字课程名 + 状态 + 绿色进度条 -->
-		<div class="now-card {{ nowCourse ? 'current' : '' }}">
-			<div class="now-row1">
-				<text class="now-period" if="{{ nowCourse }}">{{ nowCourse.periodName }} {{ nowCourse.start }}-{{ nowCourse.end }}</text>
-				<text class="now-period" if="{{ !nowCourse && nextLabel }}">{{ nextPeriodName }} {{ nextStart }}</text>
-				<text class="now-period" if="{{ !nowCourse && !nextLabel && schedule }}">今日课程已结束</text>
-				<text class="now-period" if="{{ !nowCourse && !nextLabel && !schedule }}">等待手机同步数据</text>
-				<text class="now-tag" if="{{ nowCourse }}">上课中</text>
-			</div>
-			<div class="now-name-row" if="{{ nowCourse }}">
-				<text class="now-dot" style="background-color: {{ nowCourse.color }};"></text>
-				<text class="now-name">{{ nowCourse.name }}</text>
-			</div>
-			<text class="now-name dim" if="{{ !nowCourse && !schedule }}">暂无课程</text>
-			<text class="now-name" if="{{ !nowCourse && schedule }}">休息一下</text>
-			<text class="now-status" if="{{ nowCourse }}">还剩 {{ nowCourse.remain }} 分钟下课</text>
-			<text class="now-status next" if="{{ !nowCourse && nextLabel }}">下一节：{{ nextLabel }}</text>
-			<text class="now-status dim" if="{{ !nowCourse && !nextLabel && schedule }}">今天没有更多课程了</text>
-			<!-- 进度条：当前课已进行百分比 -->
-			<div class="now-progress-track" if="{{ nowCourse }}">
-				<div class="now-progress-fill" style="width: {{ nowProgress }}%;"></div>
-			</div>
-		</div>
-
-		<!-- 今日课程列表 -->
-		<div class="list">
-			<div class="row {{ item.course ? 'has' : 'empty' }} {{ item.hot ? 'row-hot' : '' }}" for="{{ todayList }}">
-				<text class="cell-dot {{ item.course ? '' : 'dim' }}" style="background-color: {{ item.color }};"></text>
-				<text class="cell-period">{{ item.periodName }}</text>
-				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
-				<div class="cell-main">
-					<text class="cell-name" if="{{ item.course }}">{{ item.course.name }}</text>
-					<text class="cell-name dim" if="{{ !item.course }}">自习</text>
-					<text class="cell-loc" if="{{ item.course && item.course.teacher }}">{{ item.course.teacher }}</text>
+		<!-- 今日课程：可滑动时间流，进入自动滚到当前课所在位置（不钉顶） -->
+		<list class="flow-list" id="flowList">
+			<list-item type="course" for="{{ todayList }}">
+				<div class="flow-row {{ item.course ? '' : 'empty' }} {{ item.hot ? 'hot' : '' }}" @longpress="onLongPress($item)">
+					<text class="flow-dot {{ item.course ? '' : 'dim' }}" style="background-color: {{ item.color }};"></text>
+					<div class="flow-main">
+						<text class="flow-name {{ item.course ? '' : 'dim' }}">{{ item.course ? item.course.name : '自习' }}</text>
+						<text class="flow-teacher" if="{{ item.course && item.course.teacher }}">{{ item.course.teacher }}</text>
+					</div>
+					<text class="flow-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
+					<text class="flow-time">{{ item.start }}-{{ item.end }}</text>
+					<text class="flow-hot-tag" if="{{ item.hot }}">上课中</text>
 				</div>
-				<text class="hot-tag" if="{{ item.hot }}">上课中</text>
-				<text class="cell-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
-			</div>
-		</div>
+			</list-item>
+		</list>
 
 		<!-- 空状态 -->
 		<text class="empty-tip" if="{{ !hasCourse && schedule }}">今天没有课程安排</text>
 		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
 
-		<!-- 底部导航 -->
-		<div class="tabbar">
-			<div class="tab active" @click="goToday">
-				<text class="tab-text active-text">今日</text>
-			</div>
-			<div class="tab" @click="goWeek">
-				<text class="tab-text">本周</text>
-			</div>
-			<div class="round-btn" @click="goSettings">
-				<div class="dot"></div>
-				<div class="dot"></div>
-				<div class="dot"></div>
+		<!-- 底部极小圆钮：设置与关于 -->
+		<div class="mini-dock">
+			<div class="mini-btn" @click="goSettings">
+				<div class="mdot"></div>
+				<div class="mdot"></div>
+				<div class="mdot"></div>
 			</div>
 		</div>
 	</div>
@@ -86,11 +57,8 @@ import {
 	dow,
 	dayCourses,
 	currentPeriod,
-	courseOf,
 	weekLabel,
 	periodName,
-	courseProgress,
-	remainMinutes,
 	courseColor,
 	uploadScheduleToPhone,
 	WEEK_NAMES
@@ -106,13 +74,9 @@ export default {
 		remindClass: 'off',
 		connLabel: '未连接',
 		connClass: 'off',
-		nowCourse: null,
-		nextLabel: '',
-		nextPeriodName: '',
-		nextStart: '',
-		nowProgress: 0,
 		todayList: [],
 		hasCourse: false,
+		_hotIndex: -1,
 		_conn: null,
 		_chunks: [],
 		_chunkTotal: 0,
@@ -199,11 +163,6 @@ export default {
 			this.weekLabelText = '';
 			this.todayList = [];
 			this.hasCourse = false;
-			this.nowCourse = null;
-			this.nowProgress = 0;
-			this.nextLabel = '';
-			this.nextPeriodName = '';
-			this.nextStart = '';
 			return;
 		}
 		this.weekLabelText = weekLabel(sch);
@@ -213,7 +172,6 @@ export default {
 			const c = item.course;
 			return {
 				period: item.period,
-				periodName: item.periodName,
 				start: item.start,
 				end: item.end,
 				course: c,
@@ -222,38 +180,31 @@ export default {
 			};
 		});
 		this.hasCourse = list.some((r) => r.course);
-		if (curId.current) {
-			const c = courseOf(sch, dow(now), curId.current.id);
-			this.nowCourse = c
-				? {
-						period: curId.current.id,
-						periodName: periodName(curId.current),
-						start: curId.current.start,
-						end: curId.current.end,
-						name: c.name,
-						location: c.location,
-						teacher: c.teacher,
-						color: courseColor(c.name),
-						remain: remainMinutes(curId.current, now)
-					}
-				: null;
-			this.nowProgress = Math.round(courseProgress(curId.current, now) * 100);
-			this.nextLabel = '';
-			this.nextPeriodName = '';
-			this.nextStart = '';
-		} else if (curId.next) {
-			this.nowCourse = null;
-			this.nowProgress = 0;
-			this.nextLabel = periodName(curId.next);
-			this.nextPeriodName = periodName(curId.next);
-			this.nextStart = curId.next.start;
-		} else {
-			this.nowCourse = null;
-			this.nowProgress = 0;
-			this.nextLabel = '';
-			this.nextPeriodName = '';
-			this.nextStart = '';
+		// 记录当前课在列表中的位置，用于进入后自动滚动定位
+		let hotIdx = -1;
+		for (let i = 0; i < this.todayList.length; i++) {
+			if (this.todayList[i].hot) {
+				hotIdx = i;
+				break;
+			}
 		}
+		this._hotIndex = hotIdx;
+		if (hotIdx >= 0) {
+			setTimeout(() => {
+				const el = this.$element('flowList');
+				if (el && el.scrollTo) {
+					el.scrollTo({ index: hotIdx });
+				}
+			}, 60);
+		}
+	},
+	// 长按课程 → 打开编辑（预选该天该节；单击不做动作）
+	onLongPress(item) {
+		if (!item.course) return;
+		router.push({
+			uri: 'pages/edit',
+			params: { dow: dow(new Date()), period: item.period }
+		});
 	},
 	// 提醒开关：手环端本地覆盖（storage remind_on），优先于手机端下发的课表配置
 	initRemind() {
@@ -305,7 +256,8 @@ export default {
 			// 手机端"请求手环上传课表"：把本地课表分片发回手机
 			this.uploadToPhone();
 			return;
-		}		if (msg.t === 'schedule') {
+		}
+		if (msg.t === 'schedule') {
 			this.applySchedule(msg.data);
 			this.ack(true, '已保存');
 			return;

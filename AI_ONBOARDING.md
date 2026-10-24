@@ -304,3 +304,17 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
   - settings.ux 新增「关于」组：版本 v1.0.0 / 应用 Demu课程表·com.schedule.demu
 - 产物：release/band-preview/render_v3.py 已更新 tabbar 绘制（胶囊+圆钮），渲染 band-preview-v3.png（三页并排）
 - RPK 重建 build success；预览上传 https://aka.doubaocdn.com/s/eWAcsOW3fy
+
+
+### 2026-10-24 手环端 v4：微风天气形态 + 时间流 + 长按编辑 + 系统时间选择（用户 4 点反馈）
+- 触发：①"当前课别钉顶，自动滚到上面、列表可滑动"；②"小学初中高中没有教学周概念，我们这边大多单周（部分双周课程）"；③"课程加长按编辑，时间编辑用系统闹钟那种交互"；④"设置和关于弄得很小放下面（微风）"
+- 逆向分析微风天气环9-V2.3.1.rpk（用户提供，var-analysis/breeze-rpk/）：manifest deviceTypeList=watch；页面 192×490 黑底；**无底部导航**，header 高 80px、内容 paddingBottom 50px；设置/关于是页面内小标签（tag 字号 14px、蓝灰底 rgba(66,130,181,0.2)、主蓝 #3382ff）；btn-wide 高 80px 圆角 70px；返回图标 Back.png 72×72（显示约 36px）；小时滚动区 120px；智能标签 smart-tag 35px 蓝30%底
+- 官方能力确认（Vela 文档）：①通用事件支持 **longpress**（iot.mi.com/vela 组件通用事件）；②list 组件支持 **scrollTo({index})**（doc.quickapp.cn widgets/list）；③**picker type=time** 系统滚轮时间选择器（hour/minute 双列，change 返回 {hour,minute}，支持 selected-color/font-size 等样式）——即用户要的"闹钟式"时间交互，无需自绘
+- 改动：
+  - comm.css v3：.top 改 column（head-nav 今日|本周 小文字胶囊 26px/圆角18px/激活蓝字浅蓝底 + .date 20px 小字）；新增 .flow-list/.flow-row/.flow-dot/.flow-main/.flow-name/.flow-time/.flow-hot-tag（可滑动时间流行，当前课行 #16203a 高亮）；**删除整个 .tabbar/.tab/.round-btn/.dot**，新增 .mini-dock/.mini-btn（24×24 圆钮三点）/ .mdot；新增 .time-entry/.picker-row/.picker-col/.picker-cap（picker 宽80高180、selected-font-size 30px、蓝 20% 选中底）；新增 .top-row/.back-btn；新增 .about-card（应用名+小标签+描述+开发者，微风风格）
+  - index.ux：头部换 head-nav 胶囊+日期；**删除 now-card 大卡片**，正文改 <list class="flow-list"> 时间流（for todayList），进入自动 $element('flowList').scrollTo({index: hotIndex}) 定位当前课（不钉顶）；行 @longpress 跳编辑页（router.push pages/edit params {dow,period}）；底部 mini-btn 进设置
+  - week.ux：同款 head-nav+mini-btn；课程行 @longpress 跳编辑（params dow=selDow,period）；保留星期胶囊
+  - edit.ux：onReady 读 router.getParams() 预选 dow/period，数据就绪自动打开对应节浮层；浮层改双视图——课程名视图（新增"时间 08:50-09:35 ›"入口行）/ 时间视图（两个系统 time picker 并排，onStartPicked/onEndPicked 补零，saveTime 写回 schedule.periods 全局生效）；底部 mini-dock = "返回"文字钮（router.back）+ 设置小圆钮
+  - settings.ux：标题改"设置与关于"，顶部"‹ 返回"（goToday）；关于组改 about-card 小标签风格；底部 mini-btn active 点亮
+- 周次模型结论（对应②）：中小学=无教学周概念，全学期循环 + 每周/单周/双周（AB周）已实现（course.week 0每周/1单/2双 + week_override）；大学才需要 startWeek/endWeek 周次范围（暂未加 UI，后续加高级项）
+- 产物：RPK 重建 build success；release/band-preview/render_v4.py + band-preview-v4.png（四页：今日/本周/设置与关于/编辑浮层）；预览 https://aka.doubaocdn.com/s/VXzDoqKz0N

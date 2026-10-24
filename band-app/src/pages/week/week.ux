@@ -1,11 +1,12 @@
 <template>
 	<div class="page">
-		<!-- 顶部：标题 + 周标签（连接状态只在手机端显示） -->
+		<!-- 顶部：今日|本周 小文字胶囊切换 + 周标签 -->
 		<div class="top">
-			<text class="title">本周课程</text>
-			<div class="top-right">
-				<text class="date">{{ weekLabel }}</text>
+			<div class="head-nav">
+				<text class="hn" @click="goToday">今日</text>
+				<text class="hn active" @click="goWeek">本周</text>
 			</div>
+			<text class="date">{{ weekLabel }}</text>
 		</div>
 
 		<!-- 星期选择 -->
@@ -15,9 +16,9 @@
 			</div>
 		</div>
 
-		<!-- 所选日课程列表 -->
+		<!-- 所选日课程列表（长按课程行可编辑） -->
 		<div class="list">
-			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ dayList }}">
+			<div class="row {{ item.course ? 'has' : 'empty' }}" for="{{ dayList }}" @longpress="onLongPress($item)">
 				<text class="cell-dot {{ item.course ? '' : 'dim' }}" style="background-color: {{ item.color }};"></text>
 				<text class="cell-period">{{ item.periodName }}</text>
 				<text class="cell-time">{{ item.start }}-{{ item.end }}</text>
@@ -34,18 +35,12 @@
 		<text class="empty-tip" if="{{ !dayHasCourse && schedule }}">这一天没有课</text>
 		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
 
-		<!-- 底部导航 -->
-		<div class="tabbar">
-			<div class="tab" @click="goToday">
-				<text class="tab-text">今日</text>
-			</div>
-			<div class="tab active" @click="goWeek">
-				<text class="tab-text active-text">本周</text>
-			</div>
-			<div class="round-btn" @click="goSettings">
-				<div class="dot"></div>
-				<div class="dot"></div>
-				<div class="dot"></div>
+		<!-- 底部极小圆钮：设置与关于 -->
+		<div class="mini-dock">
+			<div class="mini-btn" @click="goSettings">
+				<div class="mdot"></div>
+				<div class="mdot"></div>
+				<div class="mdot"></div>
 			</div>
 		</div>
 	</div>
@@ -294,6 +289,14 @@ export default {
 	},
 	goToday() {
 		router.replace({ uri: 'pages/index' });
+	},
+	// 长按课程 → 打开编辑（预选该星期该节）
+	onLongPress(item) {
+		if (!item.course) return;
+		router.push({
+			uri: 'pages/edit',
+			params: { dow: this.selDow, period: item.period }
+		});
 	},
 	goWeek() {
 		router.replace({ uri: 'pages/week' });
