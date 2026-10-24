@@ -23,13 +23,14 @@
 
 - **账号统一**：`users` 表是所有项目共用的登录体系（一个账号登 Demu / 刷步 / 未来任何 App）。
 - **激活/VIP 按项目隔离**：Demu 的 VIP 不影响刷步，刷步的激活码只开通刷步——各项目独立定价（Demu 已定 2.5 元买断 VIP：免费全功能 + VIP=云端同步）。
-- **实现方案（待实施）**：
-  1. 新增 `vip_status` 表：`(user_id, project, plan, plan_expire)` 复合主键；
-  2. `codes` 表加 `project` 列（激活码归属项目）；
-  3. `/api/activate` 收 `project` 参数（默认 `demu`），校验激活码 project 匹配后写入 `vip_status`；
-  4. `/api/me?project=xxx` 返回对应项目 VIP 状态（不带 project 默认 `demu`，保持向后兼容）；
-  5. `/api/schedule`（Demu 业务）检查 `vip_status` 中 `project='demu'` 的 VIP。
-  6. `users.plan` 全局字段废弃（尚无真实用户，直接迁移无需兼容）。
+- **实现方案（已实施代码，2026-10-24）**：
+  1. ✅ 新增 `vip_status` 表：`(user_id, project, plan, plan_expire)` 复合主键（migration `0002_project_vip.sql`）；
+  2. ✅ `codes` 表加 `project` 列（默认 `demu`，迁移已写好）；
+  3. ✅ `/api/activate` 收 `project` 参数（默认 `demu`），校验激活码 project 匹配后写入 `vip_status`；
+  4. ✅ `/api/me?project=xxx` 返回对应项目 VIP（不带 project 默认 `demu`）；
+  5. ✅ `/api/schedule`（Demu 业务）检查 `vip_status` 中 `project='demu'` 的 VIP；
+  6. ✅ `users.plan` 全局字段废弃（保留列兼容，实际状态以 vip_status 为准）。版本升至 1.1.0。
+  ⚠️ **代码已推送 GitHub（commit `0acbcc4` 之后的改动），但尚未部署**——需要 Cloudflare API Token 部署（见第 2 节 + 第 4 节命令）。
 - 项目标识约定：Demu课程表 = `demu`；刷步 = 待定（接入时用户给名字，建议英文小写）。
 
 ## 2. 凭据（⚠️ 敏感，勿写进仓库）
@@ -45,18 +46,18 @@
 
 | 接口 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api` | GET | 服务信息 |
+| `/api` | GET | 服务信息（版本 1.1.0） |
 | `/api/register` | POST | 注册 `{username, password}`（用户名 2-20 位字母/数字/下划线/中文；密码 ≥6 位） |
 | `/api/login` | POST | 登录 `{username, password}` → `{token, user}`（token 30 天有效） |
-| `/api/me` | GET | `Authorization: Bearer <token>` → 用户信息 + `vip` 状态 |
-| `/api/schedule` | GET | 取课表 `{data, updatedAt}` |
-| `/api/schedule` | PUT | 存课表 `{data}` —— **VIP 专属**，未激活返回 403「云端同步是会员功能」 |
-| `/api/activate` | POST | 激活码激活 `{code}` → 开通 VIP（365 天/码） |
+| `/api/me?project=demu` | GET | `Authorization: Bearer <token>` → `{user, project, vip}`（vip=该项目是否会员；project 缺省 demu） |
+| `/api/schedule` | GET | 取课表 `{data, updatedAt}`（Demu 业务表） |
+| `/api/schedule` | PUT | 存课表 `{data}` —— **VIP 专属**（校验 project=demu），未激活返回 403「云端同步是会员功能」 |
+| `/api/activate` | POST | 激活码激活 `{code, project?}` → 开通该项目 VIP（365 天/码；project 缺省 demu，激活码与项目必须匹配） |
 
 - 认证：`Authorization: Bearer <token>`（登录返回）
 - 密码：PBKDF2-SHA256（100k 迭代 + 16B salt），Workers 内置 Web Crypto 实现
 - Token：随机 32B hex，存 `users.token`，30 天过期
-- D1 表：`users`（统一账号，未来所有项目共用）/ `schedules`（课表业务表）/ `codes`（激活码）
+- D1 表：`users`（统一账号，全项目共用）/ `schedules`（Demu 课表业务表）/ `codes`（激活码，带 project 列）/ **`vip_status`（按项目 VIP，复合主键 user_id+project）**
 
 ## 4. 部署与运维
 

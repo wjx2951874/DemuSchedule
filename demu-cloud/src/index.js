@@ -1,6 +1,7 @@
 /**
- * DemuCloud —— Demu课程表云端后端（Cloudflare Workers + D1）
- * 统一账号：注册/登录/会员状态；课表云端同步（VIP 解锁）；激活码激活
+ * DemuCloud —— 统一账号云端后端（Cloudflare Workers + D1）
+ * 账号统一：users 表全项目共用登录；激活/VIP 按项目隔离（vip_status 表）
+ * 项目标识：Demu课程表 = 'demu'（默认）；其他项目接入时各建业务表 + 用 project 参数
  * 所有接口返回 JSON；CORS 全开（安卓 App 与网页都可调）
  */
 
@@ -12,6 +13,7 @@ const CORS = {
 };
 
 const TOKEN_TTL = 30 * 24 * 3600; // token 30 天有效
+const PROJECTS = ['demu']; // 已注册的项目标识（接入新项目时在这里加，或直接传任意小写标识）
 
 // ---------- 工具 ----------
 const enc = new TextEncoder();
@@ -55,20 +57,23 @@ async function authUser(request, env) {
   return await env.demu_db.prepare('SELECT * FROM users WHERE token = ?').bind(token).first();
 }
 
-function vip(user) {
-  if (!user) return false;
-  if (user.plan !== 'vip') return false;
-  if (!user.plan_expire) return false;
-  return user.plan_expire > Math.floor(Date.now() / 1000);
+// 校验项目标识：缺省 demu；只允许小写字母/数字/下划线
+function projectOf(v) {
+  const p = String(v || 'demu').trim().toLowerCase();
+  return /^[a-z0-9_]{1,20}$/.test(p) ? p : 'demu';
+}
+
+// 某项目是否 VIP（按项目隔离，查 vip_status 表）
+async function vipOf(env, userId, project) {
+  const row = await env.demu_db.prepare(
+    'SELECT plan, plan_expire FROM vip_status WHERE user_id = ? AND project = ?'
+  ).bind(userId, project).first();
+  if (!row || row.plan !== 'vip' || !row.plan_expire) return false;
+  return row.plan_expire > Math.floor(Date.now() / 1000);
 }
 
 function publicUser(u) {
-  return {
-    username: u.username,
-    plan: u.plan,
-    planExpire: u.plan_expire || 0,
-    createdAt: u.created_at,
-  };
+  return { username: u.username, createdAt: u.created_at };
 }
 
 // ---------- 路由 ----------
@@ -82,7 +87,7 @@ export default {
     const method = request.method;
 
     try {
-      // ---- 注册 ----
+      // ---- 注册（users 表统一账号，全项目共用） ----
       if (path === '/api/register' && method === 'POST') {
         const b = await readBody(request);
         const username = String(b.username || '').trim();
@@ -94,10 +99,11 @@ export default {
         const salt = randHex(16);
         const passHash = await hashPassword(password, salt);
         const id = randHex(16);
+        // plan/plan_expire 为兼容遗留字段，实际 VIP 状态以 vip_status 表为准
         await env.demu_db.prepare(
           'INSERT INTO users (id, username, pass_hash, salt, plan, plan_expire, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)'
         ).bind(id, username, passHash, salt, 'free', Math.floor(Date.now() / 1000)).run();
-        return ok({ user: { username, plan: 'free', planExpire: 0 } });
+        return ok({ user: { username, createdAt: Math.floor(Date.now() / 1000) } });
       }
 
       // ---- 登录 ----
@@ -113,14 +119,16 @@ export default {
         return ok({ token, user: publicUser(user) });
       }
 
-      // ---- 当前用户/会员状态 ----
+      // ---- 当前用户/会员状态（按项目） ----
       if (path === '/api/me' && method === 'GET') {
         const user = await authUser(request, env);
         if (!user) return fail('未登录', 401);
-        return ok({ user: publicUser(user), vip: vip(user) });
+        const project = projectOf(url.searchParams.get('project'));
+        const vip = await vipOf(env, user.id, project);
+        return ok({ user: publicUser(user), project, vip });
       }
 
-      // ---- 课表：取 ----
+      // ---- 课表：取（Demu 业务，固定 project=demu） ----
       if (path === '/api/schedule' && method === 'GET') {
         const user = await authUser(request, env);
         if (!user) return fail('未登录', 401);
@@ -131,11 +139,11 @@ export default {
         return ok({ data: parsed, updatedAt: row.updated_at });
       }
 
-      // ---- 课表：存（VIP 专属） ----
+      // ---- 课表：存（VIP 专属，按项目校验） ----
       if (path === '/api/schedule' && method === 'PUT') {
         const user = await authUser(request, env);
         if (!user) return fail('未登录', 401);
-        if (!vip(user)) return fail('云端同步是会员功能，请先激活会员', 403);
+        if (!(await vipOf(env, user.id, 'demu'))) return fail('云端同步是会员功能，请先激活会员', 403);
         const b = await readBody(request);
         if (b.data === undefined || b.data === null) return fail('缺少 data');
         const now = Math.floor(Date.now() / 1000);
@@ -146,26 +154,37 @@ export default {
         return ok({ updatedAt: now });
       }
 
-      // ---- 激活码激活 ----
+      // ---- 激活码激活（按项目） ----
       if (path === '/api/activate' && method === 'POST') {
         const user = await authUser(request, env);
         if (!user) return fail('未登录', 401);
         const b = await readBody(request);
+        const project = projectOf(b.project);
         const code = String(b.code || '').trim().toUpperCase();
         const rec = await env.demu_db.prepare('SELECT * FROM codes WHERE code = ?').bind(code).first();
         if (!rec) return fail('激活码无效');
         if (rec.used_by) return fail('激活码已被使用');
+        if (rec.project !== project) return fail('激活码与项目不匹配');
         const now = Math.floor(Date.now() / 1000);
-        const base = Math.max(now, user.plan_expire || 0);
+        const cur = await env.demu_db.prepare(
+          'SELECT plan_expire FROM vip_status WHERE user_id = ? AND project = ?'
+        ).bind(user.id, project).first();
+        const base = Math.max(now, cur?.plan_expire || 0);
         const expire = base + rec.days * 86400;
         await env.demu_db.prepare('UPDATE codes SET used_by = ?, used_at = ? WHERE code = ?').bind(user.id, now, code).run();
-        await env.demu_db.prepare('UPDATE users SET plan = ?, plan_expire = ? WHERE id = ?').bind('vip', expire, user.id).run();
-        return ok({ user: { username: user.username, plan: 'vip', planExpire: expire } });
+        await env.demu_db.prepare(
+          'INSERT INTO vip_status (user_id, project, plan, plan_expire) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, project) DO UPDATE SET plan = excluded.plan, plan_expire = excluded.plan_expire'
+        ).bind(user.id, project, 'vip', expire).run();
+        return ok({ project, user: { username: user.username }, vipExpire: expire });
       }
 
       // ---- 根路径 ----
       if (path === '/' || path === '/api') {
-        return ok({ service: 'DemuCloud', version: '1.0.0', endpoints: ['/api/register', '/api/login', '/api/me', '/api/schedule', '/api/activate'] });
+        return ok({
+          service: 'DemuCloud', version: '1.1.0',
+          note: '账号统一，激活/VIP 按项目隔离（project 参数，默认 demu）',
+          endpoints: ['/api/register', '/api/login', '/api/me?project=', '/api/schedule', '/api/activate'],
+        });
       }
 
       return fail('接口不存在', 404);
