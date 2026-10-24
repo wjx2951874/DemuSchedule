@@ -233,28 +233,6 @@ private fun DemuShell(
     var wearSync by remember { mutableStateOf(prefs.getBoolean("wear_sync", false)) }
     val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
 
-    // 手环 → 手机：常驻接收手环端上传的课表，重组后应用（保存 + 刷新 UI）
-    LaunchedEffect(Unit) {
-        // 首次进入自动发现手环（默认停在课程表页，用户无需先进设备页）
-        sync.refreshNode { }
-        sync.setUploadCallback { obj ->
-            runCatching {
-                if (obj.optString("t") != "schedule") return@setUploadCallback
-                val data = obj.optJSONObject("data") ?: return@setUploadCallback
-                val s = Schedule.fromJson(data.toString())
-                if (s == null) {
-                    statusText = "手环课表数据无法解析"
-                    return@setUploadCallback
-                }
-                save(s, autoPush = false)
-                statusText = "已接收手环端课表（${s.courses.size} 门课）"
-                toast("已从手环同步课表")
-            }.onFailure { e ->
-                Log.w("DemuBandSync", "apply band upload fail", e)
-            }
-        }
-    }
-
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
     fun startSync(node: com.xiaomi.xms.wearable.node.Node, s: Schedule) {
         if (syncing) return
@@ -289,6 +267,29 @@ private fun DemuShell(
             if (node != null && appInstalled != false && permOk != false) {
                 statusText = "已保存，自动同步…"
                 startSync(node, final)
+            }
+        }
+    }
+
+    // 手环 → 手机：常驻接收手环端上传的课表，重组后应用（保存 + 刷新 UI）
+    // 注意：必须在 save() 定义之后，Kotlin 局部函数不可前向引用
+    LaunchedEffect(Unit) {
+        // 首次进入自动发现手环（默认停在课程表页，用户无需先进设备页）
+        sync.refreshNode { }
+        sync.setUploadCallback { obj ->
+            runCatching {
+                if (obj.optString("t") != "schedule") return@setUploadCallback
+                val data = obj.optJSONObject("data") ?: return@setUploadCallback
+                val s = Schedule.fromJson(data.toString())
+                if (s == null) {
+                    statusText = "手环课表数据无法解析"
+                    return@setUploadCallback
+                }
+                save(s, autoPush = false)
+                statusText = "已接收手环端课表（${s.courses.size} 门课）"
+                toast("已从手环同步课表")
+            }.onFailure { e ->
+                Log.w("DemuBandSync", "apply band upload fail", e)
             }
         }
     }
