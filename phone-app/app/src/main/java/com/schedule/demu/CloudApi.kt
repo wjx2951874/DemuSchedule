@@ -1,0 +1,179 @@
+package com.schedule.demu
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * 云端 API 网络层（DemuCloud + DemuAccount）
+ *
+ * 认证服务：https://account.handemu.com（注册/登录/验证码，返回 JWT）
+ * 业务服务：https://api.handemu.com（me / 课表同步 / 激活码，Bearer JWT）
+ *
+ * 说明：
+ * - 用 HttpURLConnection 零依赖实现（项目未引入 OkHttp/Retrofit）
+ * - CF 免费版国内链路偶发 503（upstream connect error），统一在这里重试 3 次（间隔 1.5s）
+ * - 错误统一抛 CloudException，UI 层 toast 即可
+ */
+
+class CloudException(message: String) : Exception(message)
+
+data class CloudLogin(
+    val token: String,
+    val email: String,
+    val username: String,
+    val nickname: String,
+)
+
+data class CloudMe(
+    val id: Long,
+    val email: String,
+    val username: String,
+    val nickname: String,
+    val emailVerified: Boolean,
+    val createdAt: String,
+)
+
+object CloudApi {
+    private const val AUTH = "https://account.handemu.com"
+    private const val API = "https://api.handemu.com"
+    private const val MAX_RETRY = 3
+
+    // ---------- 底层请求（带重试，主线程外调用） ----------
+    private fun rawRequest(method: String, url: String, body: String?, token: String?): Pair<Int, String> {
+        var last: Pair<Int, String>? = null
+        for (attempt in 1..MAX_RETRY) {
+            try {
+                val conn = URL(url).openConnection() as HttpURLConnection
+                try {
+                    conn.requestMethod = method
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 15000
+                    conn.setRequestProperty("Accept", "application/json")
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
+                    if (body != null) {
+                        conn.doOutput = true
+                        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val text = if (stream != null) {
+                        BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                    } else ""
+                    val result = code to text
+                    if (code != 503 && code != 502 && code != 504) return result
+                    last = result
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (e: Exception) {
+                last = -1 to (e.message ?: "网络错误")
+            }
+            Thread.sleep(1500)
+        }
+        return last ?: (-1 to "网络错误")
+    }
+
+    private fun throwIfError(code: Int, text: String) {
+        if (text.isBlank()) throw CloudException("服务器无响应（HTTP $code）")
+        val msg = try {
+            val o = JSONObject(text)
+            if (o.has("detail")) o.getString("detail")
+            else if (o.has("error")) o.getString("error")
+            else null
+        } catch (_: Exception) { null }
+        if (code in 200..299) return
+        throw CloudException(msg ?: "请求失败（HTTP $code）")
+    }
+
+    private fun parseLogin(text: String): CloudLogin {
+        val o = JSONObject(text)
+        val token = o.optString("token", "")
+        if (token.isEmpty()) throw CloudException("登录响应缺少 token")
+        return CloudLogin(
+            token = token,
+            email = o.optString("email", ""),
+            username = o.optString("username", ""),
+            nickname = o.optString("nickname", o.optString("email", "").substringBefore("@")),
+        )
+    }
+
+    // ---------- 认证（DemuAccount） ----------
+    suspend fun sendCode(email: String) = withContext(Dispatchers.IO) {
+        val (code, text) = rawRequest("POST", "$AUTH/api/auth/send-code",
+            JSONObject().put("email", email.trim()).toString(), null)
+        throwIfError(code, text)
+        JSONObject(text).optString("message", "验证码已发送")
+    }
+
+    suspend fun register(email: String, password: String, code: String, username: String, nickname: String?): CloudLogin =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("email", email.trim())
+                .put("password", password)
+                .put("code", code.trim())
+                .put("username", username.trim())
+            if (!nickname.isNullOrBlank()) body.put("nickname", nickname.trim())
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/register", body.toString(), null)
+            throwIfError(c, t)
+            parseLogin(t)
+        }
+
+    suspend fun login(identifier: String, password: String): CloudLogin = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("identifier", identifier.trim()).put("password", password)
+        val (c, t) = rawRequest("POST", "$AUTH/api/auth/login", body.toString(), null)
+        throwIfError(c, t)
+        parseLogin(t)
+    }
+
+    suspend fun me(token: String): CloudMe = withContext(Dispatchers.IO) {
+        val (c, t) = rawRequest("GET", "$AUTH/api/auth/me", null, token)
+        throwIfError(c, t)
+        val o = JSONObject(t)
+        CloudMe(
+            id = o.optLong("id", 0),
+            email = o.optString("email", ""),
+            username = o.optString("username", ""),
+            nickname = o.optString("nickname", ""),
+            emailVerified = o.optBoolean("email_verified", false),
+            createdAt = o.optString("created_at", ""),
+        )
+    }
+
+    // ---------- 业务（DemuCloud，Bearer JWT） ----------
+    suspend fun bizMe(token: String): Pair<JSONObject, Boolean> = withContext(Dispatchers.IO) {
+        // 返回 (user 对象, 是否 VIP)
+        val (c, t) = rawRequest("GET", "$API/api/me?project=demu", null, token)
+        throwIfError(c, t)
+        val o = JSONObject(t)
+        val user = o.optJSONObject("user") ?: JSONObject()
+        user.put("vip", o.optBoolean("vip", false))
+        user to o.optBoolean("vip", false)
+    }
+
+    suspend fun activate(token: String, code: String): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("code", code.trim().uppercase()).put("project", "demu")
+        val (c, t) = rawRequest("POST", "$API/api/activate", body.toString(), token)
+        throwIfError(c, t)
+        JSONObject(t)
+    }
+
+    suspend fun scheduleGet(token: String): String? = withContext(Dispatchers.IO) {
+        val (c, t) = rawRequest("GET", "$API/api/schedule", null, token)
+        throwIfError(c, t)
+        val o = JSONObject(t)
+        if (o.isNull("data")) null else o.get("data").toString()
+    }
+
+    suspend fun schedulePut(token: String, scheduleJson: String): Long = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("data", JSONObject(scheduleJson))
+        val (c, t) = rawRequest("PUT", "$API/api/schedule", body.toString(), token)
+        throwIfError(c, t)
+        JSONObject(t).optLong("updatedAt", 0)
+    }
+}

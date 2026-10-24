@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -231,6 +233,38 @@ private fun DemuShell(
     var glassEffect by remember { mutableStateOf(prefs.getBoolean("glass_effect", false)) }
     // 小米穿戴同步开关：关闭时导航只有「课程表/设置」；开启后在中间出现「设备」Tab
     var wearSync by remember { mutableStateOf(prefs.getBoolean("wear_sync", false)) }
+    // ---------- 云端账号（Demu 账户 / DemuCloud） ----------
+    var cloudToken by remember { mutableStateOf(prefs.getString("cloud_token", "") ?: "") }
+    var cloudEmail by remember { mutableStateOf(prefs.getString("cloud_email", "") ?: "") }
+    var cloudUsername by remember { mutableStateOf(prefs.getString("cloud_username", "") ?: "") }
+    var cloudNickname by remember { mutableStateOf(prefs.getString("cloud_nickname", "") ?: "") }
+    var cloudVip by remember { mutableStateOf(prefs.getBoolean("cloud_vip", false)) }
+    var cloudVipExpire by remember { mutableStateOf(prefs.getLong("cloud_vip_expire", 0L)) }
+    var showLogin by remember { mutableStateOf(false) }
+    var showActivate by remember { mutableStateOf(false) }
+    val cloudScope = rememberCoroutineScope()
+
+    fun saveCloud(token: String, email: String, username: String, nickname: String) {
+        cloudToken = token; cloudEmail = email; cloudUsername = username; cloudNickname = nickname
+        prefs.edit().putString("cloud_token", token).putString("cloud_email", email)
+            .putString("cloud_username", username).putString("cloud_nickname", nickname).apply()
+        // 登录后拉一次业务态（VIP 等）
+        cloudScope.launch {
+            try {
+                val (_, vip) = CloudApi.bizMe(token)
+                cloudVip = vip
+                prefs.edit().putBoolean("cloud_vip", vip).apply()
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun clearCloud() {
+        cloudToken = ""; cloudEmail = ""; cloudUsername = ""; cloudNickname = ""
+        cloudVip = false; cloudVipExpire = 0L
+        prefs.edit().remove("cloud_token").remove("cloud_email").remove("cloud_username")
+            .remove("cloud_nickname").remove("cloud_vip").remove("cloud_vip_expire").apply()
+        toast("已退出登录")
+    }
     val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
 
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
@@ -724,6 +758,130 @@ private fun DemuShell(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 12.dp)
         ) {
+            // ---------- 账号（Demu 账户 · 云端会员） ----------
+            GroupTitle("账号")
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    if (cloudToken.isEmpty()) {
+                        ArrowPreference(
+                            title = "登录 / 注册 Demu 账户",
+                            summary = "邮箱验证码注册，云端同步与会员功能",
+                            onClick = { showLogin = true }
+                        )
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (cloudNickname.isNotBlank()) cloudNickname else cloudUsername,
+                                    style = MiuixTheme.textStyles.body1,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (cloudVip) "会员已开通 · ${cloudEmail}"
+                                    else "未开通会员 · ${cloudEmail}",
+                                    style = MiuixTheme.textStyles.body2,
+                                    fontWeight = FontWeight.Light,
+                                    color = if (cloudVip) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                                )
+                            }
+                        }
+                        ArrowPreference(
+                            title = "激活会员",
+                            summary = "输入激活码开通云端同步（VIP）",
+                            onClick = { showActivate = true }
+                        )
+                        ArrowPreference(
+                            title = "退出登录",
+                            summary = "清除本地登录状态",
+                            onClick = { clearCloud() }
+                        )
+                    }
+                }
+            }
+
+            // ---------- 云端同步（课表备份 / 恢复） ----------
+            GroupTitle("云端同步")
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    if (cloudToken.isEmpty()) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Text(
+                                "登录后可将课表备份到云端（handemu.com），换机/重装一键恢复",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                cloudScope.launch {
+                                    try {
+                                        CloudApi.schedulePut(cloudToken, schedule.toJson().toString())
+                                        toast("已上传课表到云端")
+                                    } catch (e: Exception) {
+                                        toast(e.message ?: "上传失败")
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(),
+                            cornerRadius = 14.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) { Text("上传课表到云端", fontSize = 14.sp) }
+                        Button(
+                            onClick = {
+                                cloudScope.launch {
+                                    try {
+                                        val s = CloudApi.scheduleGet(cloudToken)
+                                        if (s == null) {
+                                            toast("云端暂无课表，先上传一次")
+                                        } else {
+                                            val restored = Schedule.fromJson(s)
+                                            if (restored != null) {
+                                                save(restored, autoPush = false)
+                                                toast("已从云端恢复课表")
+                                            } else toast("云端数据格式错误")
+                                        }
+                                    } catch (e: Exception) {
+                                        toast(e.message ?: "下载失败")
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(),
+                            cornerRadius = 14.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) { Text("从云端恢复课表", fontSize = 14.sp) }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                if (cloudVip) "会员：上传与下载均可用"
+                                else "上传需要会员（激活码开通）；下载免费",
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            )
+                        }
+                    }
+                }
+            }
+
             // ---------- 主题（复刻 HyperFlow beta SettingsScreen 原样：OverlaySpinnerPreference 外观）----------
             GroupTitle("主题")
             Card(Modifier.fillMaxWidth()) {
@@ -1029,6 +1187,175 @@ private fun DemuShell(
                             .padding(vertical = 4.dp)
                     ) { Text(label, fontSize = 14.sp) }
                 }
+            }
+        }
+    }
+
+    // ---------- 登录 / 注册弹窗（Demu 账户） ----------
+    if (showLogin) {
+        var mode by remember { mutableStateOf(0) } // 0=登录 1=注册
+        var codeSent by remember { mutableStateOf(false) }
+        var busy by remember { mutableStateOf(false) }
+        val identifierState = remember { TextFieldState() }
+        val emailState = remember { TextFieldState() }
+        val usernameState = remember { TextFieldState() }
+        val passwordState = remember { TextFieldState() }
+        val codeState = remember { TextFieldState() }
+        fun readState(st: TextFieldState) = st.text.toString().trim()
+
+        OverlayDialog(
+            show = true,
+            title = "Demu 账户",
+            summary = "登录或注册，使用 handemu.com 云端服务",
+            onDismissRequest = { showLogin = false }
+        ) {
+            Column {
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("登录" to 0, "注册" to 1).forEach { (label, m) ->
+                        TextButton(
+                            onClick = { mode = m; busy = false },
+                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            textStyle = MiuixTheme.textStyles.body1
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 15.sp,
+                                fontWeight = if (mode == m) FontWeight.Medium else FontWeight.Normal,
+                                color = if (mode == m) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+
+                if (mode == 0) {
+                    // 登录：邮箱或用户名 + 密码
+                    TextField(state = identifierState, label = "邮箱或用户名", modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    TextField(
+                        state = passwordState,
+                        label = "密码",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (busy) return@Button
+                            busy = true
+                            cloudScope.launch {
+                                try {
+                                    val r = CloudApi.login(readState(identifierState), readState(passwordState))
+                                    saveCloud(r.token, r.email, r.username, r.nickname)
+                                    toast("登录成功")
+                                    showLogin = false
+                                } catch (e: Exception) {
+                                    toast(e.message ?: "登录失败")
+                                } finally { busy = false }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(),
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "登录中…" else "登录", fontSize = 15.sp) }
+                } else {
+                    // 注册：邮箱 → 验证码 + 用户名 + 密码
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextField(
+                            state = emailState,
+                            label = "邮箱",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                if (busy) return@TextButton
+                                busy = true
+                                cloudScope.launch {
+                                    try {
+                                        val msg = CloudApi.sendCode(readState(emailState))
+                                        codeSent = true
+                                        toast(msg)
+                                    } catch (e: Exception) {
+                                        toast(e.message ?: "发送失败")
+                                    } finally { busy = false }
+                                }
+                            },
+                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) { Text(if (codeSent) "重新发送" else "获取验证码", fontSize = 13.sp) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextField(state = codeState, label = "验证码", modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    TextField(state = usernameState, label = "用户名（4-16 位小写字母/数字/下划线）", modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    TextField(state = passwordState, label = "密码（至少 6 位）", modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (busy) return@Button
+                            busy = true
+                            cloudScope.launch {
+                                try {
+                                    val r = CloudApi.register(
+                                        readState(emailState), readState(passwordState),
+                                        readState(codeState), readState(usernameState), null
+                                    )
+                                    saveCloud(r.token, r.email, r.username, r.nickname)
+                                    toast("注册成功")
+                                    showLogin = false
+                                } catch (e: Exception) {
+                                    toast(e.message ?: "注册失败")
+                                } finally { busy = false }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(),
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "注册中…" else "注册并登录", fontSize = 15.sp) }
+                }
+            }
+        }
+    }
+
+    // ---------- 激活会员弹窗 ----------
+    if (showActivate) {
+        val codeState = remember { TextFieldState() }
+        var busy by remember { mutableStateOf(false) }
+        OverlayDialog(
+            show = true,
+            title = "激活会员",
+            summary = "输入激活码（如 DEMU-XXXX-XXXX）开通云端同步",
+            onDismissRequest = { showActivate = false }
+        ) {
+            Column {
+                TextField(
+                    state = codeState,
+                    label = "激活码",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        if (busy) return@Button
+                        busy = true
+                        cloudScope.launch {
+                            try {
+                                CloudApi.activate(cloudToken, codeState.text.toString().trim())
+                                val (_, vip) = CloudApi.bizMe(cloudToken)
+                                cloudVip = vip
+                                prefs.edit().putBoolean("cloud_vip", vip).apply()
+                                toast("激活成功，会员已开通")
+                                showActivate = false
+                            } catch (e: Exception) {
+                                toast(e.message ?: "激活失败")
+                            } finally { busy = false }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(),
+                    cornerRadius = 14.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "激活中…" else "激活", fontSize = 15.sp) }
             }
         }
     }

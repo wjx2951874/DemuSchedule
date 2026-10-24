@@ -153,6 +153,7 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 12. **设置页完全复刻 HyperFlow beta SettingsScreen**：GroupTitle（body2+半透明+padding 16/16/8）、Card 默认圆角、
     关于区自绘版本行（Medium 标题+副文本+右箭头）、页面 padding 12dp。**严禁自行改样式**（见第 12 节）。
 13. **「外观」设置**：悬浮/液态开关（`navFloat` 状态驱动 bottomBar 形态与 bottomPad/smartInset）；外观气泡 = miuix `OverlaySpinnerPreference`。
+21. **云端账号 + 同步（2026-10-24）**：设置页「账号」组（登录/注册弹窗，DemuAccount 邮箱验证码；已登录显示会员状态/激活会员/退出）+「云端同步」组（上传/下载课表按钮）；网络层 `CloudApi.kt`（HttpURLConnection 零依赖，503 自动重试 3 次）；认证=account.handemu.com JWT，业务=api.handemu.com Bearer JWT（v1.2.0 远程验证）。
 14. **设备页**：连接状态卡片、刷新/测试连接/申请权限/打开手环应用、自动同步开关、同步按钮+进度文本。
 15. **课程表页（按天列表式录入，替代点格子）**：
     - 单双周 TabRow（自动/强制单周/强制双周）+ 学期起始日设置（含"设为本周一/清除/应用"）；
@@ -351,7 +352,7 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - [ ] 全学段向导：首次启动选学段（小学/初中/高中/大学）→ 对应作息模板与默认配置（用户已采纳，未实现）
 - [ ] 安卓端"小米穿戴同步"开关真机联调（上一轮已实现，等真机）
 - [ ] 手环 9Pro/10Pro 官方规格表补查（上架前）
-- [ ] 云端：DemuAccount（auth.handemu.com）部署就绪后，安卓端登录/激活/云端同步接入（DEMU-CLOUD.md + AUTH_SERVICE_TASK.md）
+- [x] 云端：DemuAccount（**account.handemu.com**，2026-10-24 已部署验收）+ 业务端 JWT 切换（v1.2.0）+ **安卓端登录/激活/云端同步已接入**（设置页「账号」「云端同步」组，CloudApi.kt）
 
 ### 用户硬约束（新 AI 必须遵守，违反会被打回）
 - 安卓端 UI **逐行复刻 HyperFlow beta**（第 12 节），严禁自由发挥样式；用户偏好"原封不动抄"参考 UI
