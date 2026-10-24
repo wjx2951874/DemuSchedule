@@ -235,6 +235,8 @@ private fun DemuShell(
 
     // 手环 → 手机：常驻接收手环端上传的课表，重组后应用（保存 + 刷新 UI）
     LaunchedEffect(Unit) {
+        // 首次进入自动发现手环（默认停在课程表页，用户无需先进设备页）
+        sync.refreshNode { }
         sync.setUploadCallback { obj ->
             runCatching {
                 if (obj.optString("t") != "schedule") return@setUploadCallback
