@@ -47,7 +47,7 @@ band9-schedule/
 │       ├── manifest.json      # designWidth 192；features 含 router/interconnect/storage/vibrator/audio；config.background.features=[system.audio]
 │       ├── common/
 │       │   ├── schedule.js    # 数据协议校验/周次过滤/当前节次计算（双端唯一事实来源之一）
-│       │   ├── logo.png       # 192×192 快应用图标：圆形+透明背景（内容占画布 70%）
+│       │   ├── logo.png       # 192×192 快应用图标（v3方向A：蓝渐变圆角方+3×3白网格+Demu字标，2026-10-24）
 │       │   └── silence.wav    # 0.1s 静音音频（后台保活用，audio.play 循环）
 │       ├── pages/index/index.ux   # 今日视图：当前节次卡 + 今日列表 + 教学周/提醒开关行
 │       ├── pages/week/week.ux     # 本周视图：星期选择 + 当日列表
@@ -140,7 +140,7 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
    后台保活 = `config.background.features:["system.audio"]` + 循环播放 `silence.wav`；
    手环首页铃铛快捷开关（storage `remind_on`，优先于课表 remind 配置）；提醒关闭时自动 stopKeepalive 零后台耗电。
 5. **手环端设置页**：小设置按钮进入；可编辑时段名/开始结束时间/提醒分钟，打字编辑 + 快速选择（备选值点选），本地持久化。
-6. **快应用图标**：圆形 + 透明背景 + 内容占画布 70%（192×192），避免方形图标装上过大。
+6. **快应用图标**：v3 方向A定稿（2026-10-24）：蓝渐变圆角方底（#1E6FFF→#3D8BFF）+ 白色 3×3 圆角网格点阵（第二行两格亮蓝点缀）+ 白色粗圆无衬线 "Demu" 字标；扁平少色、主体占画布约 70%。双端共用：`band-app/src/common/logo.png`（192×192，manifest 引用）+ `phone-app/app/src/main/res/mipmap-{m,h,x,xx,xxx}dpi/ic_launcher{,_round}.png`（48~192）。源资产见 `release/icon-v3/`（icon-A-master.png 原图 / icon-A-transparent.png 透明底 / icon-A-preview.png 预览）。**多机型适配**：快应用图标同一套 RPK 自适应（手环9=192×490@DPR2.0，手环10/11=212×520，9Pro/10Pro 待官方规格表补充）；后续 UI 按 media-query 设备宽度适配。
 
 ### 安卓端（Miuix）
 7. **Tab 结构**：设备 / 课程表 / 设置（miuix `NavigationBar` + `MiuixIcons`（从 miuix 图标库挑：SearchDevice/Calendar/Setting））。
@@ -263,3 +263,10 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - **凭据**：Cloudflare API Token / Spaceship Key+Secret / 爱发电 token 均**不写入仓库**，见 DEMU-CLOUD.md 第 2 节（用户个人保管）
 - **接入新项目**：其他项目复用 users 表（统一账号），各建业务表即可
 
+
+### 2026-10-24 图标 v3 定稿（方向 A）
+- 6 方向候选（A 课表网格 / B 字母D内嵌课表条 / C 一行三格 / D 日历页 / E 模块字母D-生成出错弃 / F 时钟8点）→ 用户选定 A
+- 抠图：mediakit-cli image remove-image-background --scene general（Logo 场景必须 general，human/product 适用人像/商品）
+- 双端资源已替换：安卓 mipmap 10 个文件 + 手环 logo.png；RPK 已重建（band-app npm run build）
+- 屏幕规格：手环9=192×490(DPR2.0)、手环10=212×520、手环11=212×520（官方 multi-screens 文档）；图标同一套自适应，UI 按 media-query 适配
+- 待办：手环9Pro/10Pro 规格补查；安卓 adaptive icon（anydpi-v26）后续可选优化
