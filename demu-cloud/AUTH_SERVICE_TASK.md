@@ -1,13 +1,14 @@
-# 任务提示：把 Demu Auth 拎成独立认证服务（部署 Cloudflare）
+# 任务提示：DemuAccount（Demu 账户）独立认证服务
 
 > **用途**：这份文档是给「另一个 AI 工作区」的独立任务提示。接手方没有本项目的对话记录，所有关键信息都在这里，照做即可。
 > **发出方**：Demu 课程表工作区（只负责课程表业务，不参与本任务实施）。
+> **产品名**：中文「Demu 账户」，英文「DemuAccount」。对外展示（邮件落款、登录页、接口文档）一律用 DemuAccount。
 
 ---
 
 ## 0. 一句话任务
 
-把 DemuSteps 项目里现成的统一账户模块 `demu-auth`（邮箱验证码 + 密码登录 + JWT），**拎出来部署成独立的 Cloudflare Workers + D1 认证服务**，供所有 Demu 项目（刷步、课程表、未来新项目）共用。接口契约与现实现**逐字保持一致**，不允许改字段名/路径/响应结构。
+把 DemuSteps 项目里现成的统一账户模块 `demu-auth`（邮箱验证码 + 密码登录 + JWT），**拎出来部署成独立的 Cloudflare Workers + D1 认证服务**，产品名 **DemuAccount（Demu 账户）**，供所有 Demu 项目（刷步、课程表、未来新项目）共用。接口契约与现实现**逐字保持一致**，不允许改字段名/路径/响应结构。**验证码邮件必须做成好看的 HTML 模板**（第 4 节有设计规范与现成模板）。
 
 ## 1. 现有代码在哪
 
@@ -48,7 +49,55 @@
 - 阿里云企业邮箱：`smtp.aliyun.com:465`（SSL）
 - 凭据从 `.env` 读：`DEMU_SMTP_HOST/PORT/USER/PASSWORD/FROM`
 - ⚠️ **已知坑**：阿里云企业邮箱登录**必须用「客户端授权码」**，用登录密码会报 526 被拒（现有代码已踩过）。**拿不到授权码前，真实发信无法验证**——这是用户侧待办，不是你的实现缺陷；实现完成后用无效/有效凭据各测一次，记录结果。
-- 邮件主题 `【Demu】账户注册验证码`，正文含验证码与 10 分钟有效期提示，落款 `Demu 服务（handemu.com）`
+- 邮件主题：`【DemuAccount】验证码`；落款 `DemuAccount（handemu.com）`
+
+### 3.1 验证码邮件模板（必须好看，HTML 渲染）
+
+要求：**品牌感 + 一眼看清验证码 + 手机上好读**。用邮件客户端兼容写法（table 布局 + 内联样式，**禁止 flex/grid/div 流式布局**，QQ/163/Outlook 会丢样式）。设计规范：
+
+- 品牌色：蓝色系（主色 `#1E6FFF`，背景浅灰 `#F5F7FB`，正文深灰 `#1F2329`）
+- 顶部品牌区：左侧蓝色圆点 Logo + 「DemuAccount」白字；下面主标题「验证您的邮箱」
+- 中部卡片：6 位验证码**大号加粗**、逐个间隔（letter-spacing 8px）、品牌蓝色，一眼可读
+- 说明行：验证码 10 分钟内有效、如非本人操作请忽略
+- 底部落款：`DemuAccount · handemu.com`，小字灰色
+- 宽 600px 居中，圆角 16px，手机上自动缩放（`@media` 仅作增强，基础必须不依赖媒体查询）
+
+现成模板（直接照用，变量替换 `{{CODE}}`）：
+
+```html
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F7FB;padding:32px 16px;">
+  <tr>
+    <td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+        <!-- 品牌头 -->
+        <tr>
+          <td style="background:#1E6FFF;border-radius:16px 16px 0 0;padding:28px 32px 22px;">
+            <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#FFFFFF;vertical-align:middle;margin-right:8px;"></span>
+            <span style="color:#FFFFFF;font-size:18px;font-weight:bold;vertical-align:middle;">DemuAccount</span>
+          </td>
+        </tr>
+        <!-- 内容卡 -->
+        <tr>
+          <td style="background:#FFFFFF;border-radius:0 0 16px 16px;padding:36px 32px 40px;">
+            <p style="margin:0 0 6px;color:#1F2329;font-size:22px;font-weight:bold;">验证您的邮箱</p>
+            <p style="margin:0 0 28px;color:#86909C;font-size:14px;line-height:1.6;">您正在使用邮箱验证码登录 Demu 账户，请输入以下验证码完成验证：</p>
+            <p style="margin:0 0 28px;color:#1E6FFF;font-size:36px;font-weight:bold;letter-spacing:8px;text-align:center;">{{CODE}}</p>
+            <p style="margin:0 0 8px;color:#86909C;font-size:13px;line-height:1.6;text-align:center;">验证码 10 分钟内有效，如非本人操作请忽略本邮件。</p>
+          </td>
+        </tr>
+        <!-- 页脚 -->
+        <tr>
+          <td style="padding:20px 32px;">
+            <p style="margin:0;color:#B0B7C3;font-size:12px;text-align:center;">DemuAccount · handemu.com</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+```
+
+实现要求：MIME 邮件同时带 `text/plain`（纯文本兜底）与 `text/html`（上面模板）两个 part；主题、模板文本均 UTF-8。
 
 ## 4. 部署要求（Cloudflare）
 
