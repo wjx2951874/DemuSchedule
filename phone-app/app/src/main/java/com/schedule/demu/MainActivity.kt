@@ -1216,9 +1216,11 @@ private fun DemuShell(
                             label,
                             onClick = { mode = m; busy = false },
                             insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            textStyle = MiuixTheme.textStyles.body1,
-                            color = if (mode == m) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                            textStyle = MiuixTheme.textStyles.body1.copy(
+                                fontWeight = if (mode == m) FontWeight.Medium else FontWeight.Normal,
+                                color = if (mode == m) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+                            )
                         )
                     }
                 }
