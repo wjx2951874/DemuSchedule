@@ -29,3 +29,4 @@ Thumbs.db
 # jadx 反编译工具二进制（>100MB，GitHub 拒绝；需要时从 GitHub releases 重新下载）
 var-analysis/jadx-bin/
 var-analysis/jadx.zip
+var-analysis/breeze-rpk/
