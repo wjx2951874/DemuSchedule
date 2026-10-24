@@ -42,8 +42,10 @@
 			<div class="tab active" @click="goWeek">
 				<text class="tab-text active-text">本周</text>
 			</div>
-			<div class="tab" @click="goSettings">
-				<text class="tab-text">设置</text>
+			<div class="round-btn" @click="goSettings">
+				<div class="dot"></div>
+				<div class="dot"></div>
+				<div class="dot"></div>
 			</div>
 		</div>
 	</div>

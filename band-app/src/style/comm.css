@@ -205,28 +205,56 @@
   color: #5c6472;
 }
 
-/* 底部导航（胶囊屏底部圆角，tabbar 避开圆角区） */
+/* 底部导航（圆弧屏适配：选中=蓝底胶囊，设置=右侧圆形小按钮，符合奶酪/Var 手环版形态） */
 .tabbar {
   flex-direction: row;
+  align-items: center;
   border-top: 1px solid #1c212b;
   height: 64px;
   margin-top: 6px;
+  padding: 0 24px;
 }
 .tab {
   flex: 1;
+  height: 44px;
   justify-content: center;
   align-items: center;
+  border-radius: 22px;
 }
 .tab-text {
-  font-size: 28px;
+  font-size: 26px;
   color: #8a93a3;
 }
+.tab.active {
+  background-color: #4c8dff;
+}
 .tab-text.active-text {
-  color: #4c8dff;
+  color: #ffffff;
   font-weight: bold;
 }
-.tab.active {
-  border-bottom: 5px solid #4c8dff;
+/* 设置与关于：右侧圆形小按钮（内部三个白点=更多） */
+.round-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  background-color: #141920;
+  justify-content: center;
+  align-items: center;
+  flex-direction: row;
+  margin-left: 18px;
+}
+.round-btn.active {
+  background-color: #4c8dff;
+}
+.round-btn.active .dot {
+  background-color: #ffffff;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: #8a93a3;
+  margin: 0 3px;
 }
 
 /* 周视图：星期选择 */

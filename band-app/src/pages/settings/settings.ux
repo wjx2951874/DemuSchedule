@@ -50,9 +50,22 @@
 			</div>
 		</div>
 
+		<!-- 关于组 -->
+		<text class="group-title">关于</text>
+		<div class="group-card">
+			<div class="set-row">
+				<text class="cell-label">版本</text>
+				<text class="cell-value dim">v1.0.0</text>
+			</div>
+			<div class="set-row last">
+				<text class="cell-label">应用</text>
+				<text class="cell-value dim">Demu课程表 · com.schedule.demu</text>
+			</div>
+		</div>
+
 		<text class="empty-tip">设置仅保存在手环本地，不会被手机同步覆盖</text>
 
-		<!-- 底部导航 -->
+		<!-- 底部导航：今日/本周胶囊 + 圆形设置与关于按钮 -->
 		<div class="tabbar">
 			<div class="tab" @click="goToday">
 				<text class="tab-text">今日</text>
@@ -60,8 +73,10 @@
 			<div class="tab" @click="goWeek">
 				<text class="tab-text">本周</text>
 			</div>
-			<div class="tab active" @click="goSettings">
-				<text class="tab-text active-text">设置</text>
+			<div class="round-btn active" @click="goSettings">
+				<div class="dot"></div>
+				<div class="dot"></div>
+				<div class="dot"></div>
 			</div>
 		</div>
 	</div>

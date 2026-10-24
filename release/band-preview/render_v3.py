@@ -54,19 +54,29 @@ def top(draw, title, sub):
     draw.text((36, 40), title, font=font('bold', 44), fill=TXT)
     draw.text((W - 36, 48), sub, font=font('reg', 26), fill=DIM, anchor='ra')
 
-def tabbar(draw, items, active_idx):
-    y = H - 118
-    x0, x1 = 0, W
-    n = len(items)
-    cw = W // n
+def tabbar(draw, items, active_idx, settings_active=False):
+    """底部导航：今日/本周 胶囊 Tab + 右侧圆形设置按钮（圆弧屏形态）
+    items=['今日','本周']，settings_active=当前在设置页时圆钮点亮"""
+    y = H - 122
+    # 两个胶囊 Tab 均分（左侧区域）
+    left_w = W - 24 - 46 - 18 - 24   # 总宽 - 左pad - 圆钮 - 间距 - 右pad
+    cw = left_w // 2
     for i, it in enumerate(items):
-        cx = x0 + i * cw + cw // 2
+        cx = 24 + i * cw
         active = (i == active_idx)
         if active:
-            r = 46
-            draw.rounded_rectangle([cx - 78, y + 6, cx + 78, y + 82], radius=r, fill=(30, 36, 52))
-        col = BLUE if active else DIM
-        draw.text((cx, y + 44), it, font=font('bold', 30), fill=col, anchor='mm')
+            draw.rounded_rectangle([cx + 4, y, cx + cw - 4, y + 88], radius=44, fill=BLUE)
+            col = (255, 255, 255)
+        else:
+            col = DIM
+        draw.text((cx + cw // 2, y + 44), it, font=font('bold', 28), fill=col, anchor='mm')
+    # 圆形设置按钮
+    bx = W - 24 - 92
+    btn_c = (30, 36, 52) if not settings_active else BLUE
+    draw.ellipse([bx, y - 2, bx + 92, y + 90], fill=btn_c)
+    dot_col = (255, 255, 255) if settings_active else (138, 147, 163)
+    for k, dx in enumerate((-22, 0, 22)):
+        draw.ellipse([bx + 46 + dx - 7, y + 44 - 7, bx + 46 + dx + 7, y + 44 + 7], fill=dot_col)
 
 def row(draw, y, dot, name, time, current=False):
     # 列表行：色点 + 课程名 + 时间
@@ -108,7 +118,7 @@ y = 372
 for i, (pname, cname, tm) in enumerate(rows):
     row(d, y, course_color(cname), cname, tm, current=(i == 2))
     y += 92
-tabbar(d, ['今日', '本周', '设置'], 0)
+tabbar(d, ['今日','本周'], 0)
 pill(img)
 img.save('/home/user/Doubao/chats/38447649732000770/band9-schedule/release/band-preview/band-page1-today.png')
 
@@ -138,7 +148,7 @@ y = 186
 for pname, cname, tm in rows:
     row(d, y, course_color(cname), cname, tm)
     y += 92
-tabbar(d, ['今日', '本周', '设置'], 1)
+tabbar(d, ['今日','本周'], 1)
 pill(img)
 img.save('/home/user/Doubao/chats/38447649732000770/band9-schedule/release/band-preview/band-page2-week.png')
 
@@ -163,7 +173,13 @@ rounded(d, card2, 30, CARD)
 setrow(348, '周型', '自动')
 setrow(412, '同步到手机', '上传')
 setrow(476, '编辑课程', '进入', last=True)
-tabbar(d, ['今日', '本周', '设置'], 2)
+# 关于组
+d.text((36, 584), '关于', font=font('reg', 26), fill=DIM)
+card3 = [24, 616, W - 24, 750]
+rounded(d, card3, 30, CARD)
+setrow(642, '版本', 'v1.0.0')
+setrow(706, '应用', 'Demu·com.schedule.demu', last=True)
+tabbar(d, ['今日','本周'], 0, settings_active=True)
 pill(img)
 img.save('/home/user/Doubao/chats/38447649732000770/band9-schedule/release/band-preview/band-page3-settings.png')
 

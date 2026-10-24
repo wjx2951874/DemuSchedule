@@ -292,3 +292,15 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - **新协议**：手机→手环 新增 {t:'req_up'}；手环→手机 新增 {t:'c',i,s,d} 分片上传（重组后等价 {t:'schedule',data}）
 - **构建状态**：手环 RPK build success（本机）；安卓 APK 由 GitHub Actions CI 构建（push 后验证）
 - **验证方式**：真机需 ①手环端装新 RPK；②手机设置开"小米穿戴同步"→ 中间出现"设备"；③设备页"同步到手环"→ 手环课表更新；④手环设置"同步到手机"或手机设备页"请求手环上传课表"→ 手机课表更新。云端同步待 DemuCloud 登录/激活界面就绪后接入
+
+
+### 2026-10-24 手环端底部导航圆弧化（胶囊 Tab + 圆形设置按钮）
+- 触发：用户指出"手环是圆弧屏，方形高亮条（border-bottom 横条）不搭"，并要求"设置与关于用小按钮"（参考奶酪课程表手环版底部圆形 i 图标进关于页，猜测是官方能力）
+- 结论：Vela 快应用无需官方特殊组件，纯 CSS 即可实现——圆形按钮 = border-radius:50%（或固定宽高圆角），与星期胶囊同理（.day 早已用 border-radius:22px 通过编译）
+- 改动：
+  - comm.css：.tab 去掉 border-bottom 方形横条高亮，改为 height:44px + border-radius:22px，选中态 background-color:#4c8dff 蓝底胶囊 + 白字（active-text 由蓝改白）
+  - 新增 .round-btn（46×46 圆钮，bg #141920）+ .dot（6×6 白/灰三点=更多图标）；在设置页时 .round-btn.active 蓝底白点
+  - 三页模板：底部导航从「今日/本周/设置」三 Tab 改为「今日/本周」两胶囊 Tab + 右侧圆形小按钮进设置；index.ux 今日激活、week.ux 本周激活、settings.ux 圆钮激活
+  - settings.ux 新增「关于」组：版本 v1.0.0 / 应用 Demu课程表·com.schedule.demu
+- 产物：release/band-preview/render_v3.py 已更新 tabbar 绘制（胶囊+圆钮），渲染 band-preview-v3.png（三页并排）
+- RPK 重建 build success；预览上传 https://aka.doubaocdn.com/s/eWAcsOW3fy
