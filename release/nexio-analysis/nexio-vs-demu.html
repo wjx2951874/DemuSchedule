@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexio vs Demu 设计对比分析</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f7fb; color:#1f2329; padding:24px; }
+  h1 { font-size:22px; margin-bottom:6px; }
+  .sub { color:#86909c; font-size:13px; margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+  .card { background:#fff; border-radius:16px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.05); }
+  .card h2 { font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+  .nexio h2 { color:#2b6bff; } .demu h2 { color:#e06666; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:600; }
+  .tag.good { background:#e8f3ff; color:#2b6bff; } .tag.bad { background:#fdeeee; color:#e06666; }
+  .ph { background:#eef1f6; border-radius:8px; padding:10px; font-size:12px; line-height:1.7; }
+  .ph .row { display:flex; gap:6px; margin-bottom:6px; align-items:center; }
+  .ph .time { width:52px; color:#86909c; font-size:10px; text-align:right; }
+  .ph .bar { flex:1; border-radius:6px; padding:5px 8px; font-size:11px; color:#fff; }
+  .ph .bar.b1 { background:#6ab0ff; } .ph .bar.b2 { background:#f2a15f; } .ph .bar.b3 { background:#8ad4a8; color:#234; }
+  .ph .bar .s { display:block; font-size:9px; opacity:.85; }
+  .ph .weekhead { display:flex; gap:6px; margin-bottom:8px; }
+  .ph .weekhead span { flex:1; text-align:center; font-size:10px; color:#4e5969; background:#fff; border-radius:6px; padding:3px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { padding:8px 10px; text-align:left; border-bottom:1px solid #eee; }
+  th { background:#f8f9fc; font-size:12px; color:#4e5969; }
+  .ok { color:#2b6bff; font-weight:600; } .no { color:#e06666; font-weight:600; }
+  .license { background:#fffbe6; border:1px solid #ffe58f; border-radius:12px; padding:14px; font-size:13px; line-height:1.8; margin-top:16px; }
+  .license b { color:#d46b08; }
+  .foot { margin-top:20px; font-size:11px; color:#b0b7c3; text-align:center; }
+</style>
+</head>
+<body>
+<h1>Nexio 课程表 vs Demu课程表 · 设计对比</h1>
+<div class="sub">分析对象：HaoZai000/NexioSchedule v1.6.5（AGPL-3.0，Kotlin，193★）｜ 结论依据：官网 + 主界面截图 + 仓库元信息</div>
+
+<div class="grid">
+  <div class="card nexio">
+    <h2>Nexio 主界面 <span class="tag good">值得抄</span></h2>
+    <div class="ph">
+      <div style="text-align:center;font-size:12px;color:#4e5969;margin-bottom:8px;">第13周 · 周一 05/25 ~ 周五 05/29</div>
+      <div class="weekhead"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span></div>
+      <div class="row"><span class="time">1<br>08:00</span><div class="bar b1">基础会计<span class="s">@安309 · 余昭弘</span></div><div class="bar b2">高等数学<span class="s">@C2 · 魏东</span></div><div class="bar b3">线性代数<span class="s">@安100-1</span></div></div>
+      <div class="row"><span class="time">2<br>08:50</span><div class="bar b2">职业指导<span class="s">@安105</span></div><div class="bar b1">思想道德与法治<span class="s">@安207</span></div><div class="bar b3">基础会计<span class="s">@安207</span></div></div>
+      <div style="text-align:center;font-size:10px;color:#86909c;margin:4px 0;">— 午休 —</div>
+      <div class="row"><span class="time">6<br>14:00</span><div class="bar b3">综合英语II<span class="s">@安208</span></div><div class="bar b2">军事理论课<span class="s">@安100-1</span></div><div class="bar b1">高等数学<span class="s">@C2</span></div></div>
+    </div>
+    <div style="font-size:12px;color:#4e5969;margin-top:10px;line-height:1.8;">
+      左侧节次时间轴 + 顶部星期日期 + 彩色课程色块（课名/教室/老师三行）<br>
+      底部：今日 / 课程表 / 我的 + 中央蓝色加号（快速加课）
+    </div>
+  </div>
+  <div class="card demu">
+    <h2>Demu 现状 <span class="tag bad">差距</span></h2>
+    <div class="ph">
+      <div style="text-align:center;font-size:12px;color:#4e5969;margin-bottom:8px;">按天列表（周一）· 逐行填写</div>
+      <div style="background:#fff;border-radius:8px;padding:8px;">
+        <div style="font-size:11px;color:#86909c;padding:4px 8px;">早读 08:00-08:45</div>
+        <div style="font-size:11px;padding:4px 8px;background:#f5f7fb;border-radius:6px;margin-bottom:4px;">第1节 08:50-09:35 语文 [输入框]</div>
+        <div style="font-size:11px;padding:4px 8px;background:#f5f7fb;border-radius:6px;margin-bottom:4px;">第2节 09:55-10:40 数学 [输入框]</div>
+        <div style="font-size:11px;padding:4px 8px;background:#f5f7fb;border-radius:6px;">第3节 10:45-11:30 英语 [输入框]</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#4e5969;margin-top:10px;line-height:1.8;">
+      按天列表式录入（为录入而生，查看体验弱）<br>
+      无周视图网格、无 FAB、无桌面小组件
+    </div>
+  </div>
+</div>
+
+<table>
+<tr><th>维度</th><th>Nexio</th><th>Demu 现状</th><th>借鉴建议</th></tr>
+<tr><td>主视图</td><td class="ok">周视图时间网格，一眼看全一周</td><td class="no">按天列表，信息密度低</td><td>最高优先级：加周视图网格（设计可抄，代码自写）</td></tr>
+<tr><td>课程信息</td><td class="ok">色块三行：课名+@教室+老师</td><td class="no">列表行 + 弹窗内字段</td><td>周视图中用 @教室 三行色块</td></tr>
+<tr><td>底部导航</td><td class="ok">今日/课程表/我的 + 中央加号 FAB</td><td class="no">设备/课程表/设置，无 FAB</td><td>可借鉴 FAB 快速加课（Tab 结构保留 HyperFlow 复刻）</td></tr>
+<tr><td>今日页</td><td class="ok">独立"今日"页</td><td class="no">课程表页混合录入+查看</td><td>中优先级：拆分今日视图</td></tr>
+<tr><td>主题</td><td class="ok">深浅跟随系统</td><td class="ok">已复刻 HyperFlow 三态</td><td>已达标，不动</td></tr>
+<tr><td>提醒</td><td class="ok">课前+次日提醒，超级岛/灵动岛</td><td class="no">仅手环离线震动</td><td>中优先级：次日课程通知；上岛是用户自己的兴趣方向</td></tr>
+<tr><td>桌面小组件</td><td class="ok">课程预览+今日小组件</td><td class="no">无</td><td>后置，量大</td></tr>
+<tr><td>云同步</td><td class="ok">WebDAV 自备服务器</td><td class="ok">自有 DemuCloud（handemu.com）</td><td>我们方案反而更好（一键、统一账号）</td></tr>
+<tr><td>导入</td><td class="ok">教务一键导入 + JSON/ICS/拾光/AI 解析</td><td class="ok">JSON/ICS/WakeUp/CSES</td><td>教务导入是护城河，量很大，后置</td></tr>
+</table>
+
+<div class="license">
+<b>⚠️ 许可证：Nexio = AGPL-3.0（不是 MIT）</b><br>
+• <b>抄它的代码</b>（Kotlin/Compose 源码）→ 你的 DemuSchedule 必须整体 AGPL 开源，<b>包括云端后端</b>（AGPL 第 13 条：通过网络提供服务也须开放源码）。你做"付费才能用"没问题，但必须把源码公开给用户。<br>
+• <b>借鉴设计/布局/交互理念</b>（不复制代码）→ 不受许可约束，随便用。<br>
+• 建议：UI 按它的思路自己写（你的 Miuix/Compose 栈已就位），功能借鉴，代码不抄——既合规又保持 HyperFlow 复刻约束。
+</div>
+<div class="foot">Demu课程表 · 设计分析 2026-10-24｜示意非精确复刻</div>
+</body>
+</html>

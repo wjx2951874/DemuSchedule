@@ -376,3 +376,40 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
   - edit.ux：底部改为两个小文字「‹ 返 回」「设 置」
 - 结论（重要，别再画按钮）：Vela 快应用页面上"设置与关于"的官方/主流做法 = **页面底部或头部一行 14px 级小文字/小图标**，不是大按钮也不是导航条；用户对"按钮太大"零容忍
 - 产物：RPK 重建 build success；render_v4.py 更新底部绘制；预览 https://aka.doubaocdn.com/s/UXJLIRsHf2
+## 15. 交接补充（2026-10-25 · 云端主线完成 + 悬浮修复 + Nexio 分析）
+
+> 本会话（m_0cwRqwWGmDX 接管后）完成内容，最新 HEAD 见 git log。接手 AI 从这里继续。
+
+### 云端商业化（已完成 ✅）
+1. **DemuAccount 认证服务**（另一个工作区部署，本会话确认）：`account.handemu.com`，
+   Worker `demu-auth` + D1 `demu-auth-db`；邮箱验证码注册/登录/用户名/找回密码/JWT；
+   全量验收通过（见 demusteps/demu-auth-worker/ACCEPTANCE.md，源码在 `wjx2951874/DemuSteps` 仓库）。
+   对外品牌名「Demu 账户」；邮件主题【Demu 账户】验证码。
+2. **业务端 JWT 化**（本会话完成，v1.2.0）：`api.handemu.com` 认证切换为 DemuAccount JWT；
+   **远程验证**（转发 account.handemu.com/api/auth/me，不持密钥）；/api/register、/api/login 保留透传；
+   用户身份 = JWT sub 整数 user_id；demu-db 只留 schedules/codes/vip_status（users 表废弃不再读写）。
+   全链路验收通过（me/激活/课表存取/vip）；测试账号已清理、激活码已还原。
+3. **安卓端接入云端**（本会话完成）：设置页新增「账号」组（登录/注册弹窗、会员状态、激活会员、退出）
+   +「云端同步」组（上传/从云端恢复课表）；网络层 `CloudApi.kt`（HttpURLConnection 零依赖，
+   503 自动重试 3 次）；登录态持久化 prefs（cloud_token/email/username/nickname/vip）。
+   CI 构建通过（commit 720aa62→3c95770 修 TextButton 参数）。
+4. **悬浮胶囊点击切换修复**（commit 6eecddb）：根因=FloatingBottomBar 点击读异步动画
+   targetValue，快速点击/重组时拿到旧值→错乱；修复=按下/拖动同步记录 intentIndex，
+   松手直接用。**待用户真机确认**。
+5. **503 诊断结论**：api.handemu.com 间歇 503 为 CF 免费版国内链路问题（请求未进 Worker 即超时），
+   代码层无异常；App 端已用重试兜底。根治需换国内/香港服务器（用户已知悉，暂用 CF）。
+
+### Nexio 分析（2026-10-25，设计借鉴方向，未实施）
+- 参考：https://haozai000.github.io/NexioSchedule/（HaoZai000/NexioSchedule，**AGPL-3.0**，Kotlin，193★）
+- 结论：Nexio 主界面=**周视图时间网格**（左侧时间轴+顶部星期日期+课程三行色块：课名/@教室/老师）
+  + 底部 今日/课程表/我的 + 中央 FAB。我们主界面=按天列表，直观性差→用户嫌"烂"。
+- **许可证红线**：AGPL-3.0，抄代码必须整体开源（含云端）；借鉴设计/布局/交互理念不触发。
+- 分析产物：`release/nexio-analysis/nexio-vs-demu.html`（对比图，已入库）
+- 待用户确认方向后实施：①周视图网格主界面（最大收益）②中央 FAB ③今日页拆分 ④后置：次日提醒/桌面小组件
+
+### 交接注意
+- 云端凭据（CF token / Spaceship / 爱发电 / DEMU_JWT_SECRET / SMTP）一律不入仓库，见 DEMU-CLOUD.md 第 2 节
+- 手环端最新：v4.1（微风形态，底部 14px 小文字入口）；图标 v3 方向D 定稿；双向同步 + 穿戴同步开关
+- 安卓端构建只能走 CI（本机 JDK 不可用）；TextButton 是 text:String 参数形式（无 content lambda）
+- 用户硬约束不变：安卓端 UI 复刻 HyperFlow beta；手环端参考微风/奶酪；交付 rpk/apk 用 present_files、预览图用 RichMediaCard
+
