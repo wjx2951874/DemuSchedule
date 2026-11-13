@@ -275,6 +275,7 @@ private fun DemuShell(
     var remindMinutes by remember { mutableStateOf(schedule.remind.minutes) }
     // 手机端课前提醒（Android 16+ 上岛）
     var phoneRemind by remember { mutableStateOf(prefs.getBoolean("phone_remind", false)) }
+    var silentRemind by remember { mutableStateOf(prefs.getBoolean(ClassReminder.KEY_SILENT, false)) }
     val notifyPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -1070,9 +1071,23 @@ private fun DemuShell(
                         }
                     )
                     if (phoneRemind) {
+                        SwitchPreference(
+                            title = "仅同步手环（不上岛）",
+                            summary = if (silentRemind)
+                                "已开启：只发静默通知，手环震动，手机不弹出不上岛"
+                            else "已关闭：手机端上岛提醒 + 手环同步",
+                            checked = silentRemind,
+                            onCheckedChange = { on ->
+                                silentRemind = on
+                                prefs.edit().putBoolean(ClassReminder.KEY_SILENT, on).apply()
+                                toast(if (on) "已切换为静默手环提醒" else "已切换为超级岛提醒")
+                            }
+                        )
                         ArrowPreference(
                             title = "立即提醒",
-                            summary = "马上弹一条提醒（带倒计时短文本），验证上岛效果",
+                            summary = if (silentRemind)
+                                "发一条静默提醒：手环会震动，手机不弹出"
+                            else "马上弹一条提醒（带倒计时短文本），验证上岛效果",
                             onClick = {
                                 if (Build.VERSION.SDK_INT >= 33 &&
                                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
