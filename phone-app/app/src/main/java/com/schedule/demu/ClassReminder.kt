@@ -330,7 +330,7 @@ object ClassReminder {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val b = Notification.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_reminder)
+            .setSmallIcon(R.drawable.ic_blank_notify)
             .setContentTitle(title)
             .setContentText(short)
             .setContentIntent(cpi)
@@ -342,23 +342,6 @@ object ClassReminder {
 
         b.setColor(0xFF3DDC84.toInt())
 
-        if (Build.VERSION.SDK_INT >= 36) {
-            // AOSP 签名是 setShortCriticalText(String)；先试 String，再试 CharSequence
-            // 胶囊左栏固定是图标，文字只有这一栏：科目只能拼在倒计时前面
-            val capsule = "$title $short"
-            val ok = runCatching {
-                Notification.Builder::class.java
-                    .getMethod("setShortCriticalText", String::class.java)
-                    .invoke(b, capsule)
-            }.isSuccess
-            if (!ok) {
-                runCatching {
-                    Notification.Builder::class.java
-                        .getMethod("setShortCriticalText", CharSequence::class.java)
-                        .invoke(b, capsule)
-                }
-            }
-        }
         val n = b.build()
         // 关键（对齐逸风）：extras 直接标记 promoted ongoing
         if (Build.VERSION.SDK_INT >= 36) {
