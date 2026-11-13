@@ -131,6 +131,56 @@ private fun periodLabel(p: Period): String =
 
 /** 设置页分组标题（HyperFlow beta CommonUi 原样） */
 @Composable
+
+/** 全屏覆盖层（替代 Miuix OverlayDialog：那个在当前版本点不出来，DemuSteps 同款做法） */
+@Composable
+fun SheetOverlay(
+    title: String,
+    summary: String? = null,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 40.dp)
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null
+                ) {}
+        ) {
+            Column(
+                Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(title, style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Medium)
+                if (summary != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        summary,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                content()
+            }
+        }
+    }
+}
+
 fun GroupTitle(text: String) {
     Text(
         text,
@@ -1304,12 +1354,11 @@ private fun DemuShell(
 
     // ---------- 导入格式选择弹窗 ----------
     if (showImportMenu) {
-        OverlayDialog(
-            show = true,
-            title = "导入课表",
-            summary = "选择要导入的文件格式",
-            onDismissRequest = { showImportMenu = false }
-        ) {
+        SheetOverlay(
+title = "导入课表",
+    summary = "选择要导入的文件格式",
+    onDismiss = { showImportMenu = false }
+) {
             Column {
                 val formats = listOf(
                     "json" to "JSON（Demu / 本应用备份）",
@@ -1351,12 +1400,11 @@ private fun DemuShell(
         val codeState = remember { TextFieldState() }
         fun readState(st: TextFieldState) = st.text.toString().trim()
 
-        OverlayDialog(
-            show = true,
-            title = "Demu 账户",
-            summary = "登录或注册，使用 handemu.com 云端服务",
-            onDismissRequest = { showLogin = false }
-        ) {
+        SheetOverlay(
+title = "Demu 账户",
+    summary = "登录或注册，使用 handemu.com 云端服务",
+    onDismiss = { showLogin = false }
+) {
             Column {
                 Row(Modifier.fillMaxWidth()) {
                     listOf("登录" to 0, "注册" to 1).forEach { (label, m) ->
@@ -1468,12 +1516,11 @@ private fun DemuShell(
     if (showActivate) {
         val codeState = remember { TextFieldState() }
         var busy by remember { mutableStateOf(false) }
-        OverlayDialog(
-            show = true,
-            title = "激活会员",
-            summary = "输入激活码（如 DEMU-XXXX-XXXX）开通云端同步",
-            onDismissRequest = { showActivate = false }
-        ) {
+        SheetOverlay(
+title = "激活会员",
+    summary = "输入激活码（如 DEMU-XXXX-XXXX）开通云端同步",
+    onDismiss = { showActivate = false }
+) {
             Column {
                 TextField(
                     state = codeState,
@@ -1520,11 +1567,10 @@ private fun DemuShell(
         val endState = remember(dow, period) { TextFieldState(periodObj?.end ?: "08:45") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
 
-        OverlayDialog(
-            show = true,
-            title = "$pLabel · 周${dayNames[dow - 1]}",
-            onDismissRequest = { editCell = null }
-        ) {
+        SheetOverlay(
+title = "$pLabel · 周${dayNames[dow - 1]}",
+    onDismiss = { editCell = null }
+) {
             Column {
                 TextField(
                     state = nameState,
@@ -1628,12 +1674,11 @@ private fun DemuShell(
 
     // ---------- 清空确认 ----------
     if (showClear) {
-        OverlayDialog(
-            show = true,
-            title = "清空课程表",
-            summary = "将删除全部课程（保留节次时间设置）",
-            onDismissRequest = { showClear = false }
-        ) {
+        SheetOverlay(
+title = "清空课程表",
+    summary = "将删除全部课程（保留节次时间设置）",
+    onDismiss = { showClear = false }
+) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextButton("取消", onClick = { showClear = false }, modifier = Modifier.weight(1f))
                 Button(
@@ -1670,12 +1715,11 @@ private fun PeriodEditorDialog(
             .toMutableStateList()
     }
 
-    OverlayDialog(
-        show = true,
-        title = "节次时间",
-        summary = "可自定义时段名称与时间；换季作息只改时间，课程不会丢",
-        onDismissRequest = { onDismiss() }
-    ) {
+    SheetOverlay(
+title = "节次时间",
+    summary = "可自定义时段名称与时间；换季作息只改时间，课程不会丢",
+    onDismiss = { onDismiss() }
+) {
         Column(
             modifier = Modifier
                 .heightIn(max = 460.dp)
