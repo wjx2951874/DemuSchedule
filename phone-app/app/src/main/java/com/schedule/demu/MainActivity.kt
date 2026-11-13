@@ -213,6 +213,50 @@ private fun DemuShell(
             .split(':')
             .any { it.contains(context.packageName) }
     }.getOrDefault(false)
+
+    // 是否已被系统允许「忽略电池优化」
+    fun batteryUnrestricted(): Boolean = runCatching {
+        (context.getSystemService(android.os.PowerManager::class.java))
+            ?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+    }.getOrDefault(false)
+
+    /** 直达本 App 的省电策略页面：HyperOS/MIUI 专页 → 系统忽略电池优化弹窗 → 应用详情兜底 */
+    fun openBatterySettings() {
+        val pkg = context.packageName
+        // 1) HyperOS/MIUI 应用省电策略（直达本应用）
+        val miuiIntents = listOf(
+            Intent("miui.intent.action.APP_POWER_MANAGEMENT")
+                .putExtra("extra_pkgname", pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent("miui.intent.action.APP_POWER_MANAGEMENT")
+                .putExtra("package_name", pkg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent().setComponent(
+                android.content.ComponentName(
+                    "com.miui.powerkeeper",
+                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
+                )
+            ).putExtra("package_name", pkg).putExtra("package_label", "Demu课程表")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        for (it in miuiIntents) {
+            val ok = runCatching { context.startActivity(it); true }.getOrDefault(false)
+            if (ok) return
+        }
+        // 2) 标准：请求忽略电池优化（系统弹窗，点允许即生效）
+        if (!batteryUnrestricted()) {
+            val req = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData(android.net.Uri.parse("package:$pkg"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(req); true }.getOrDefault(false)) return
+        }
+        // 3) 兜底：本应用详情页（可进电池/耗电管理）
+        val detail = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(android.net.Uri.parse("package:$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(detail) }
+            .onFailure { toast("无法打开系统设置") }
+    }
     fun browse(url: String) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -1053,16 +1097,10 @@ private fun DemuShell(
                             }
                         )
                         ArrowPreference(
-                            title = "忽略电池优化",
-                            summary = "避免后台提醒被省电策略延迟",
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }.onFailure { toast("无法打开系统设置") }
-                            }
+                            title = "省电策略 / 电池优化",
+                            summary = if (batteryUnrestricted()) "已设为不限制，后台提醒正常"
+                            else "可能被限制，点此直达本应用设为「无限制」",
+                            onClick = { openBatterySettings() }
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
