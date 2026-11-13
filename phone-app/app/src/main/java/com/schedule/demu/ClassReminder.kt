@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.widget.RemoteViews
 import java.io.File
 import java.util.Calendar
 
@@ -172,8 +173,7 @@ object ClassReminder {
         ensureChannel(ctx)
         val title = "${c.name} · ${p.start}"
         val detail = buildList {
-            if (p.name.isNotBlank()) add(p.name)
-            if (c.location.isNotBlank()) add("@${c.location}")
+            if (c.location.isNotBlank()) add(c.location)
             if (c.teacher.isNotBlank()) add(c.teacher)
         }.joinToString(" · ").ifBlank { "上课提醒" }
         val id = 0x5C0 + p.id
@@ -191,6 +191,19 @@ object ClassReminder {
         }
     }
 
+    /** 应用图标（大卡片左侧），缓存避免每秒重复解码 */
+    @Volatile
+    private var cachedIcon: android.graphics.Bitmap? = null
+
+    private fun appIcon(ctx: Context): android.graphics.Bitmap? {
+        cachedIcon?.let { return it }
+        val bmp = runCatching {
+            android.graphics.BitmapFactory.decodeResource(ctx.resources, R.mipmap.ic_launcher)
+        }.getOrNull()
+        cachedIcon = bmp
+        return bmp
+    }
+
     /** 构建提醒通知（供前台服务复用） */
     fun buildNotification(ctx: Context, title: String, detail: String, short: String): Notification {
         val intent = Intent(ctx, MainActivity::class.java)
@@ -199,16 +212,32 @@ object ClassReminder {
             ctx, 0x5C2, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        // 自定义紧凑布局：脱离系统默认模板，避免大卡片过高、样式难看
+        val collapsed = RemoteViews(ctx.packageName, R.layout.reminder_card).apply {
+            setTextViewText(R.id.rm_countdown, short)
+            setTextViewText(R.id.rm_title, title)
+        }
+        val expanded = RemoteViews(ctx.packageName, R.layout.reminder_card_expanded).apply {
+            setTextViewText(R.id.rm_countdown, short)
+            setTextViewText(R.id.rm_title, title)
+            setTextViewText(R.id.rm_detail, detail)
+        }
         val b = Notification.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
             .setContentText(detail)
             .setContentIntent(cpi)
+            .setCustomContentView(collapsed)
+            .setCustomBigContentView(expanded)
+            .setStyle(Notification.DecoratedCustomViewStyle())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setShowWhen(false)
             .setVibrate(longArrayOf(0, 200, 120, 200))
+
+        appIcon(ctx)?.let { b.setLargeIcon(it) }
+        b.setColor(0xFF3DDC84.toInt())
 
         if (Build.VERSION.SDK_INT >= 36) {
             runCatching {
