@@ -1,6 +1,7 @@
 package com.schedule.demu
 
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -67,6 +68,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -219,6 +223,24 @@ private fun DemuShell(
     var autoSync by remember { mutableStateOf(true) }
     var remindEnabled by remember { mutableStateOf(schedule.remind.enabled) }
     var remindMinutes by remember { mutableStateOf(schedule.remind.minutes) }
+    // 手机端课前提醒（Android 16+ 上岛）
+    var phoneRemind by remember { mutableStateOf(prefs.getBoolean("phone_remind", false)) }
+    val notifyPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) toast("未授予通知权限，手机提醒无法弹出")
+    }
+    // App 在前台时每分钟精确检查一次（后台由 AlarmManager 每 5 分钟兜底）
+    LaunchedEffect(phoneRemind) {
+        while (phoneRemind) {
+            ClassReminder.check(context)
+            delay(60_000L)
+        }
+    }
+    // 启动时恢复调度（App 被杀重启后 AlarmManager 可能已丢失）
+    LaunchedEffect(Unit) {
+        if (prefs.getBoolean("phone_remind", false)) ClassReminder.schedule(context)
+    }
     var statusText by remember { mutableStateOf("尚未连接手环") }
     var progressText by remember { mutableStateOf("") }
     var editCell by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (dow, period)
@@ -972,6 +994,29 @@ private fun DemuShell(
                         onCheckedChange = { on ->
                             remindEnabled = on
                             save(schedule)
+                        }
+                    )
+                    SwitchPreference(
+                        title = "手机提醒（上岛）",
+                        summary = if (phoneRemind)
+                            "Android 16+ 自动上岛（超级岛/灵动岛），低版本为普通通知"
+                        else "已关闭：手机不弹课前提醒",
+                        checked = phoneRemind,
+                        onCheckedChange = { on ->
+                            phoneRemind = on
+                            prefs.edit().putBoolean("phone_remind", on).apply()
+                            if (on) {
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notifyPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                ClassReminder.schedule(context)
+                                toast("手机课前提醒已开启")
+                            } else {
+                                ClassReminder.cancel(context)
+                            }
                         }
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
