@@ -330,7 +330,7 @@ object ClassReminder {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val b = Notification.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_blank_notify)
+            .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
             .setContentText(short)
             .setContentIntent(cpi)
