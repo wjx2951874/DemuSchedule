@@ -71,6 +71,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
@@ -562,6 +564,32 @@ private fun DemuShell(
             putExtra(Intent.EXTRA_TEXT, s.toJson().toString(2))
         }
         context.startActivity(Intent.createChooser(send, "导出课程表 JSON"))
+    }
+
+    // 头像：系统相册选图 → 压缩成 data URL（worker 上限 200KB）→ 上传
+    val avatarLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        cloudScope.launch {
+            try {
+                val dataUrl = withContext(Dispatchers.IO) { uriToAvatarDataUrl(context, uri) }
+                if (dataUrl == null) {
+                    toast("读取图片失败")
+                    return@launch
+                }
+                if (dataUrl.length > 200 * 1024) {
+                    toast("图片太大，请换一张（上限 200KB）")
+                    return@launch
+                }
+                val me = CloudApi.updateProfile(cloudToken, avatar = dataUrl)
+                cloudAvatar = me.avatar.ifBlank { dataUrl }
+                prefs.edit().putString("cloud_avatar", cloudAvatar).apply()
+                toast("头像已同步到 Demu 账户")
+            } catch (e: Exception) {
+                toast("头像上传失败：${e.message ?: "网络异常"}")
+            }
+        }
     }
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -1458,7 +1486,20 @@ title = "导入课表",
                 ),
                 onBack = { showAccount = false },
                 onLogout = { showAccount = false; showLogoutConfirm = true },
-                onActivate = { showAccount = false; showActivate = true }
+                onActivate = { showAccount = false; showActivate = true },
+                onPickAvatar = { avatarLauncher.launch("image/*") },
+                onUpdateNickname = { name ->
+                    cloudScope.launch {
+                        try {
+                            val me = CloudApi.updateProfile(cloudToken, nickname = name)
+                            cloudNickname = me.nickname.ifBlank { name }
+                            prefs.edit().putString("cloud_nickname", cloudNickname).apply()
+                            toast("昵称已更新")
+                        } catch (e: Exception) {
+                            toast("昵称保存失败：${e.message ?: "网络异常"}")
+                        }
+                    }
+                }
             )
         }
     }
@@ -1761,3 +1802,24 @@ title = "节次时间",
         }
     }
 }
+
+/** 相册图片 → 最长边 256px、JPEG 65% 的 data URL（对齐 worker 的 200KB 上限） */
+private fun uriToAvatarDataUrl(context: android.content.Context, uri: android.net.Uri): String? =
+    runCatching {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val max = 256
+        val scale = minOf(max.toFloat() / src.width, max.toFloat() / src.height, 1f)
+        val dst = if (scale < 1f) {
+            android.graphics.Bitmap.createScaledBitmap(
+                src,
+                (src.width * scale).toInt().coerceAtLeast(1),
+                (src.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        } else src
+        val out = java.io.ByteArrayOutputStream()
+        dst.compress(android.graphics.Bitmap.CompressFormat.JPEG, 65, out)
+        val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+        "data:image/jpeg;base64," + b64
+    }.getOrNull()

@@ -51,7 +51,16 @@ object CloudApi {
             try {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 try {
-                    conn.requestMethod = method
+                    if (method == "PATCH") {
+                        conn.requestMethod = "POST"
+                        runCatching {
+                            val f = HttpURLConnection::class.java.getDeclaredField("method")
+                            f.isAccessible = true
+                            f.set(conn, "PATCH")
+                        }
+                    } else {
+                        conn.requestMethod = method
+                    }
                     conn.connectTimeout = 10000
                     conn.readTimeout = 15000
                     conn.setRequestProperty("Accept", "application/json")
@@ -166,6 +175,26 @@ object CloudApi {
             avatar = o.optString("avatar").ifBlank { o.optString("avatarUrl") },
         )
     }
+
+    /** 修改昵称 / 头像（avatar 传 data URL，上限 200KB）；返回最新账户信息 */
+    suspend fun updateProfile(token: String, nickname: String? = null, avatar: String? = null): CloudMe =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+            if (nickname != null) body.put("nickname", nickname)
+            if (avatar != null) body.put("avatar", avatar)
+            val (c, t) = rawRequest("PATCH", "$AUTH/api/auth/profile", body.toString(), token)
+            throwIfError(c, t)
+            val o = JSONObject(t)
+            CloudMe(
+                id = o.optLong("id", 0),
+                email = o.optString("email", ""),
+                username = o.optString("username", ""),
+                nickname = o.optString("nickname", ""),
+                emailVerified = o.optBoolean("email_verified", false),
+                createdAt = o.optString("created_at", ""),
+                avatar = o.optString("avatar", ""),
+            )
+        }
 
     // ---------- 业务（DemuCloud，Bearer JWT） ----------
     suspend fun bizMe(token: String): Pair<JSONObject, Boolean> = withContext(Dispatchers.IO) {
