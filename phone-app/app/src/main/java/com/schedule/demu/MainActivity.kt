@@ -304,6 +304,14 @@ private fun DemuShell(
     var selectedTab by remember { mutableStateOf(PAGE_COURSE) }
     var navFloat by remember { mutableStateOf(prefs.getBoolean("nav_float", false)) }
     var glassEffect by remember { mutableStateOf(prefs.getBoolean("glass_effect", false)) }
+    // 底栏形态三态：0 默认 / 1 悬浮 / 2 液态玻璃（同时落盘 nav_float + glass_effect）
+    fun applyBarStyle(index: Int) {
+        val nav = index >= 1
+        val glass = index == 2
+        navFloat = nav
+        glassEffect = glass
+        prefs.edit().putBoolean("nav_float", nav).putBoolean("glass_effect", glass).apply()
+    }
     // 小米穿戴同步开关：关闭时导航只有「课程表/设置」；开启后在中间出现「设备」Tab
     var wearSync by remember { mutableStateOf(prefs.getBoolean("wear_sync", false)) }
     // ---------- 云端账号（Demu 账户 / DemuCloud） ----------
@@ -977,28 +985,25 @@ private fun DemuShell(
                             onThemeChange(themeValues[i])
                         }
                     )
-                    // 悬浮导航栏
-                    SwitchPreference(
-                        title = "悬浮导航栏",
-                        summary = "以悬浮胶囊替代系统导航栏",
-                        checked = navFloat,
-                        onCheckedChange = { on ->
-                            navFloat = on
-                            prefs.edit().putBoolean("nav_float", on).apply()
-                        }
-                    )
-                    // 液态玻璃（仅悬浮开启时显示）
-                    if (navFloat) {
-                        SwitchPreference(
-                            title = "液态玻璃",
-                            summary = "为悬浮胶囊开启系统级液态玻璃",
-                            checked = glassEffect,
-                            onCheckedChange = { on ->
-                                glassEffect = on
-                                prefs.edit().putBoolean("glass_effect", on).apply()
-                            }
-                        )
+                    // 底栏形态：默认 / 悬浮 / 液态玻璃（对齐 HyperFlow 最新版：点击弹出的勾选式选择器）
+                    val barOptions = listOf("默认", "悬浮", "液态玻璃")
+                    val barIndex = when {
+                        navFloat && glassEffect -> 2
+                        navFloat -> 1
+                        else -> 0
                     }
+                    OverlaySpinnerPreference(
+                        title = "底栏形态",
+                        items = barOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == barIndex,
+                                onClick = { applyBarStyle(i) }
+                            )
+                        },
+                        selectedIndex = barIndex,
+                        onSelectedIndexChange = { i -> applyBarStyle(i) }
+                    )
                 }
             }
 

@@ -344,7 +344,8 @@ object ClassReminder {
 
         if (Build.VERSION.SDK_INT >= 36) {
             // AOSP 签名是 setShortCriticalText(String)；先试 String，再试 CharSequence
-            val capsule = short
+            // 胶囊左栏固定是图标，文字只有这一栏：科目只能拼在倒计时前面
+            val capsule = "$title $short"
             val ok = runCatching {
                 Notification.Builder::class.java
                     .getMethod("setShortCriticalText", String::class.java)
