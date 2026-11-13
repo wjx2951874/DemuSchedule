@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -1397,6 +1398,23 @@ title = "导入课表",
                     ) { Text(label, fontSize = 14.sp) }
                 }
             }
+        }
+    }
+
+    // ---------- 统一返回键：二级/三级页逐级返回，不退出桌面 ----------
+    BackHandler(
+        enabled = showLogoutConfirm || showActivate || showLogin || showAccount ||
+            showPeriods || showClear || showImportMenu || editCell != null
+    ) {
+        when {
+            showLogoutConfirm -> showLogoutConfirm = false
+            showActivate -> { showActivate = false; showAccount = true }
+            showLogin -> showLogin = false
+            showAccount -> showAccount = false
+            showPeriods -> showPeriods = false
+            showClear -> showClear = false
+            showImportMenu -> showImportMenu = false
+            editCell != null -> editCell = null
         }
     }
 
