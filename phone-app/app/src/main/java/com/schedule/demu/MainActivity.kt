@@ -304,14 +304,6 @@ private fun DemuShell(
     var selectedTab by remember { mutableStateOf(PAGE_COURSE) }
     var navFloat by remember { mutableStateOf(prefs.getBoolean("nav_float", false)) }
     var glassEffect by remember { mutableStateOf(prefs.getBoolean("glass_effect", false)) }
-    // 底栏形态三态：0 默认 / 1 悬浮 / 2 液态玻璃（同时落盘 nav_float + glass_effect）
-    fun applyBarStyle(index: Int) {
-        val nav = index >= 1
-        val glass = index == 2
-        navFloat = nav
-        glassEffect = glass
-        prefs.edit().putBoolean("nav_float", nav).putBoolean("glass_effect", glass).apply()
-    }
     // 小米穿戴同步开关：关闭时导航只有「课程表/设置」；开启后在中间出现「设备」Tab
     var wearSync by remember { mutableStateOf(prefs.getBoolean("wear_sync", false)) }
     // ---------- 云端账号（Demu 账户 / DemuCloud） ----------
@@ -985,18 +977,28 @@ private fun DemuShell(
                             onThemeChange(themeValues[i])
                         }
                     )
-                    // 底栏形态：默认 / 悬浮 / 液态玻璃（对齐 HyperFlow 最新版：点击弹出的勾选式选择器）
-                    val barOptions = listOf("默认", "悬浮", "液态玻璃")
-                    val barIndex = when {
-                        navFloat && glassEffect -> 2
-                        navFloat -> 1
-                        else -> 0
-                    }
-                    ArrowPreference(
-                        title = "底栏形态",
-                        summary = barOptions[barIndex] + "（点击切换）",
-                        onClick = { applyBarStyle((barIndex + 1) % 3) }
+                    // 悬浮导航栏：以悬浮胶囊替代系统导航栏
+                    SwitchPreference(
+                        title = "悬浮导航栏",
+                        summary = if (navFloat) "已开启：底部为悬浮胶囊，可为课程留出更多空间" else "关闭后使用系统导航栏",
+                        checked = navFloat,
+                        onCheckedChange = { on ->
+                            navFloat = on
+                            prefs.edit().putBoolean("nav_float", on).apply()
+                        }
                     )
+                    // 液态玻璃：悬浮胶囊的系统级折射效果（仅悬浮开启时可调）
+                    if (navFloat) {
+                        SwitchPreference(
+                            title = "液态玻璃",
+                            summary = if (glassEffect) "已开启：胶囊折射身后的页面内容" else "关闭后为普通半透明胶囊",
+                            checked = glassEffect,
+                            onCheckedChange = { on ->
+                                glassEffect = on
+                                prefs.edit().putBoolean("glass_effect", on).apply()
+                            }
+                        )
+                    }
                 }
             }
 
