@@ -56,6 +56,11 @@ class ClassReminderService : Service() {
             return START_NOT_STICKY
         }
 
+        // 手环同步：必须是普通通知（实时通知不进手环镜像），5 秒后自动撤销
+        runCatching {
+            nm?.notify(nid + 0x1000, ClassReminder.buildWatchNotification(this, title, detail, minutes))
+        }
+
         // 每秒刷新倒计时，持续到"即将开始"，之后 30 秒收起
         job?.cancel()
         job = scope.launch {
