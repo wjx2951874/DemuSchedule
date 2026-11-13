@@ -981,16 +981,17 @@ private fun DemuShell(
             }
             }
 
-            // ---------- 主题（复刻 HyperFlow beta SettingsScreen 原样：OverlaySpinnerPreference 外观）----------
+            // ---------- 主题（逐字对齐 HyperFlow 1.1.0 正式版 SettingsScreen） ----------
             GroupTitle("主题")
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    // 外观：跟随系统 / 浅色 / 深色（HyperFlow 同款 OverlaySpinnerPreference 勾选式）
+                    // 界面外观：跟随系统 / 浅色 / 深色（OverlaySpinnerPreference 勾选式）
                     val themeOptions = listOf("跟随系统", "浅色", "深色")
                     val themeValues = listOf("system", "light", "dark")
                     val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
                     OverlaySpinnerPreference(
-                        title = "外观",
+                        title = "界面外观",
+                        summary = "可单独设置App的界面外观",
                         items = themeOptions.mapIndexed { i, label ->
                             DropdownItem(
                                 text = label,
@@ -1001,33 +1002,43 @@ private fun DemuShell(
                         selectedIndex = themeIndex,
                         onSelectedIndexChange = { i ->
                             onThemeChange(themeValues[i])
-                        },
-                        // 关键：0.9.4 渲染到「根 Scaffold」时会在页面上留一层透明遮罩，
-                        // 把整页设置项的点击全吃掉（账户点不动就是这么来的）。
-                        renderInRootScaffold = false
-                    )
-                    // 悬浮导航栏：以悬浮胶囊替代系统导航栏
-                    SwitchPreference(
-                        title = "悬浮导航栏",
-                        summary = if (navFloat) "已开启：底部为悬浮胶囊，可为课程留出更多空间" else "关闭后使用系统导航栏",
-                        checked = navFloat,
-                        onCheckedChange = { on ->
-                            navFloat = on
-                            prefs.edit().putBoolean("nav_float", on).apply()
                         }
                     )
-                    // 液态玻璃：悬浮胶囊的系统级折射效果（仅悬浮开启时可调）
-                    if (navFloat) {
-                        SwitchPreference(
-                            title = "液态玻璃",
-                            summary = if (glassEffect) "已开启：胶囊折射身后的页面内容" else "关闭后为普通半透明胶囊",
-                            checked = glassEffect,
-                            onCheckedChange = { on ->
-                                glassEffect = on
-                                prefs.edit().putBoolean("glass_effect", on).apply()
-                            }
-                        )
+                    // 底栏形态：默认 / 悬浮 / 液态玻璃（1.1.0 起由两个开关合并为三选一）
+                    val barOptions = listOf("默认", "悬浮", "液态玻璃")
+                    val barValues = listOf("standard", "floating", "liquid")
+                    val barIndex = when {
+                        !navFloat -> 0
+                        !glassEffect -> 1
+                        else -> 2
                     }
+                    OverlaySpinnerPreference(
+                        title = "底栏形态",
+                        summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
+                        items = barOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == barIndex,
+                                onClick = {
+                                    navFloat = i >= 1
+                                    glassEffect = i == 2
+                                    prefs.edit()
+                                        .putBoolean("nav_float", navFloat)
+                                        .putBoolean("glass_effect", glassEffect)
+                                        .apply()
+                                }
+                            )
+                        },
+                        selectedIndex = barIndex,
+                        onSelectedIndexChange = { i ->
+                            navFloat = i >= 1
+                            glassEffect = i == 2
+                            prefs.edit()
+                                .putBoolean("nav_float", navFloat)
+                                .putBoolean("glass_effect", glassEffect)
+                                .apply()
+                        }
+                    )
                 }
             }
 
