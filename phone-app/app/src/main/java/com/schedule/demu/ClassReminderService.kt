@@ -16,10 +16,10 @@ import kotlinx.coroutines.launch
 /**
  * 课前提醒前台服务（上岛 + 手环同步载体）
  *
- * 岛立刻出现，手环用一条短命静默普通通知同步：
+ * 岛与手环通知同时发，不分先后：
  * 1. startForeground 立即挂上实时通知 → 系统马上渲染成超级岛/灵动岛
- * 2. 同时另发一条最低级普通通知 → 小米运动健康同步给手环/手表后 8 秒自动撤销
- * 3. 每秒刷新 mm:ss 倒计时，到点显示"即将开始"，30 秒后关闭
+ * 2. 同一时刻另发一条低重要级普通通知（静默、不弹横幅）→ 小米运动健康同步到手环/手表
+ * 3. 每秒刷新 mm:ss 倒计时，到点显示"即将开始"，30 秒后关闭并清掉手环那条
  */
 class ClassReminderService : Service() {
 
@@ -56,7 +56,7 @@ class ClassReminderService : Service() {
             return START_NOT_STICKY
         }
 
-        // 手环同步：低重要级普通通知，手环留档后自动撤销，不打扰手机
+        // 手环同步：与岛同时发出，低重要级不弹横幅，结束随服务一起撤销
         runCatching {
             nm?.notify(nid + 0x1000, ClassReminder.buildWatchNotification(this, title, detail, minutes))
         }

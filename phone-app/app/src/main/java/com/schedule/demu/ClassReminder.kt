@@ -29,10 +29,41 @@ object ClassReminder {
 
     /** 静默渠道：只同步手环/手表，手机端不弹出、不上岛（IMPORTANCE_MIN） */
     const val SILENT_CHANNEL_ID = "class_reminder_silent"
+    /** 不上岛模式：一条正常普通通知（会提示，手环同步） */
+    const val PLAIN_CHANNEL_ID = "class_reminder_plain"
     const val KEY_SILENT = "phone_remind_silent"
 
     fun isSilent(ctx: Context): Boolean =
         ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_SILENT, false)
+
+    fun ensurePlainChannel(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        if (nm.getNotificationChannel(PLAIN_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(PLAIN_CHANNEL_ID, "课前提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "上课前的普通通知提醒（不上岛），会同步到手环"
+                    enableVibration(true)
+                }
+            )
+        }
+    }
+
+    /** 不上岛模式：一条完整的普通通知，手机正常提示 + 手环同步 */
+    fun buildPlainNotification(ctx: Context, title: String, detail: String, short: String): Notification {
+        val cpi = PendingIntent.getActivity(
+            ctx, 0x5C5,
+            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = Notification.Builder(ctx, PLAIN_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_reminder)
+            .setContentTitle(title)
+            .setContentText("$short · $detail".trim(' ', '·'))
+            .setContentIntent(cpi)
+            .setAutoCancel(true)
+        appIcon(ctx)?.let { b.setLargeIcon(it) }
+        return b.build()
+    }
 
     fun ensureSilentChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -66,14 +97,14 @@ object ClassReminder {
     }
 
     /** 手环同步渠道：普通通知才会被小米运动健康镜像到手表/手环 */
-    const val WATCH_CHANNEL_ID = "class_reminder_watch_v2"
+    const val WATCH_CHANNEL_ID = "class_reminder_watch_v3"
 
     fun ensureWatchChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(WATCH_CHANNEL_ID) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "供手环/手表同步的静默通知：不弹出、不响铃，随后原地升级为岛"
+                    description = "只同步手环/手表：不弹横幅、不响铃，通知栏折叠在静默区"
                     setSound(null, null)
                     enableVibration(false)
                 }
@@ -97,8 +128,7 @@ object ClassReminder {
             .setContentText(if (detail.isBlank()) "${minutes}分钟后上课" else "${minutes}分钟后上课 · $detail")
             .setContentIntent(cpi)
             .setAutoCancel(true)
-            // 手环同步完成后自动撤销，通知栏不留第二条
-            .setTimeoutAfter(8_000L)
+            // 不自动撤销：手环需要时间同步；这条通知本身无声音、无图标、折叠在最低处
         appIcon(ctx)?.let { b.setLargeIcon(it) }
         return b.build()
     }
@@ -255,9 +285,12 @@ object ClassReminder {
         val id = 0x5C0 + p.id
         // 静默模式：只发一条最低重要级普通通知，手环同步、手机不打扰
         if (isSilent(ctx)) {
-            ensureSilentChannel(ctx)
-            val text = "${minutes}分钟后上课" + if (detail.isBlank()) "" else " · $detail"
-            postNotification(ctx, id, buildSilentNotification(ctx, title, text))
+            // 不上岛：直接发一条正常普通通知（手机提示 + 手环同步）
+            ensurePlainChannel(ctx)
+            postNotification(
+                ctx, id,
+                buildPlainNotification(ctx, title, detail, "${minutes}分钟后上课")
+            )
             return
         }
         val i = Intent(ctx, ClassReminderService::class.java)
