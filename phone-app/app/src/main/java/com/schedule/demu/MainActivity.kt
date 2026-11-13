@@ -364,6 +364,7 @@ private fun DemuShell(
     var cloudVipExpire by remember { mutableStateOf(prefs.getLong("cloud_vip_expire", 0L)) }
     var showLogin by remember { mutableStateOf(false) }
     var showActivate by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     val cloudScope = rememberCoroutineScope()
 
     fun saveCloud(token: String, email: String, username: String, nickname: String) {
@@ -387,7 +388,7 @@ private fun DemuShell(
             .remove("cloud_nickname").remove("cloud_vip").remove("cloud_vip_expire").apply()
         toast("已退出登录")
     }
-    val semesterStartState = remember { TextFieldState(schedule.semesterStart ?: "") }
+    val semesterStartState = remember(schedule.semesterStart) { TextFieldState(schedule.semesterStart ?: "") }
 
     /** 真正执行同步（供手动按钮和自动同步共用，避免重入） */
     fun startSync(node: com.xiaomi.xms.wearable.node.Node, s: Schedule) {
@@ -796,10 +797,14 @@ private fun DemuShell(
                 schedule.periods.sortedBy { it.id }.forEach { p ->
                     val c = schedule.courses.firstOrNull { it.dow == selDay && it.period == p.id }
                     val nameState = remember(selDay, p.id) { TextFieldState(c?.name ?: "") }
+                    // 防抖：停止输入 600ms 才保存，避免逐字符写盘/逐字符推送手环
                     LaunchedEffect(nameState) {
                         snapshotFlow { nameState.text.toString() }
                             .distinctUntilChanged()
-                            .collect { n -> setCourseName(selDay, p.id, n) }
+                            .collectLatest { n ->
+                                delay(600)
+                                setCourseName(selDay, p.id, n)
+                            }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -923,7 +928,7 @@ private fun DemuShell(
                         ArrowPreference(
                             title = "退出登录",
                             summary = "清除本地登录状态",
-                            onClick = { clearCloud() }
+                            onClick = { showLogoutConfirm = true }
                         )
                     }
                 }
@@ -934,7 +939,9 @@ private fun DemuShell(
             GroupTitle("云端同步")
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                        Button(
+                        ArrowPreference(
+                            title = "上传课表到云端",
+                            summary = "把当前课表备份到 handemu.com",
                             onClick = {
                                 cloudScope.launch {
                                     try {
@@ -944,14 +951,11 @@ private fun DemuShell(
                                         toast(e.message ?: "上传失败")
                                     }
                                 }
-                            },
-                            colors = ButtonDefaults.buttonColors(),
-                            cornerRadius = 14.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        ) { Text("上传课表到云端", fontSize = 14.sp) }
-                        Button(
+                            }
+                        )
+                        ArrowPreference(
+                            title = "从云端恢复课表",
+                            summary = "用云端备份覆盖本机课表",
                             onClick = {
                                 cloudScope.launch {
                                     try {
@@ -969,13 +973,8 @@ private fun DemuShell(
                                         toast(e.message ?: "下载失败")
                                     }
                                 }
-                            },
-                            colors = ButtonDefaults.buttonColors(),
-                            cornerRadius = 14.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        ) { Text("从云端恢复课表", fontSize = 14.sp) }
+                            }
+                        )
 
                 }
             }
@@ -985,22 +984,15 @@ private fun DemuShell(
             GroupTitle("主题")
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    // 外观：跟随系统 / 浅色 / 深色（页内 Overlay 气泡选择器，beta 同款）
+                    // 外观：跟随系统 → 浅色 → 深色（点击循环切换，不用会遮挡整页的浮层选择器）
                     val themeOptions = listOf("跟随系统", "浅色", "深色")
                     val themeValues = listOf("system", "light", "dark")
                     val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
-                    OverlaySpinnerPreference(
+                    ArrowPreference(
                         title = "外观",
-                        items = themeOptions.mapIndexed { i, label ->
-                            DropdownItem(
-                                text = label,
-                                selected = i == themeIndex,
-                                onClick = { onThemeChange(themeValues[i]) }
-                            )
-                        },
-                        selectedIndex = themeIndex,
-                        onSelectedIndexChange = { i ->
-                            onThemeChange(themeValues[i])
+                        summary = themeOptions[themeIndex] + "（点击切换）",
+                        onClick = {
+                            onThemeChange(themeValues[(themeIndex + 1) % themeValues.size])
                         }
                     )
                     // 悬浮导航栏：以悬浮胶囊替代系统导航栏
@@ -1119,10 +1111,13 @@ private fun DemuShell(
                                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                                     != android.content.pm.PackageManager.PERMISSION_GRANTED
                                 ) {
+                                    // 没授权就先申请，授权后再点；别在没有权限时假装已经发出去
                                     notifyPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    toast("请先授予通知权限，授权后再点「立即提醒」")
+                                } else {
+                                    ClassReminder.notifyTest(context, schedule, remindMinutes)
+                                    toast("已发送测试提醒（按当前提前 ${remindMinutes.coerceAtLeast(1)} 分钟倒计时）")
                                 }
-                                ClassReminder.notifyTest(context, schedule, remindMinutes)
-                                toast("已发送测试提醒（按当前提前 ${remindMinutes.coerceAtLeast(1)} 分钟倒计时）")
                             }
                         )
                         Row(
@@ -1564,6 +1559,27 @@ title = "$pLabel · 周${dayNames[dow - 1]}",
             onDismiss = { showPeriods = false },
             toast = ::toast
         )
+    }
+
+    // ---------- 退出登录确认 ----------
+    if (showLogoutConfirm) {
+        SheetOverlay(
+            title = "退出登录",
+            summary = "将清除本机登录状态，课表与设置不受影响",
+            onDismiss = { showLogoutConfirm = false }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton("取消", onClick = { showLogoutConfirm = false }, modifier = Modifier.weight(1f))
+                Button(
+                    onClick = {
+                        showLogoutConfirm = false
+                        clearCloud()
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) { Text("退出") }
+            }
+        }
     }
 
     // ---------- 清空确认 ----------
