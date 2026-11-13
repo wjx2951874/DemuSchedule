@@ -56,11 +56,6 @@ class ClassReminderService : Service() {
             return START_NOT_STICKY
         }
 
-        // 手环同步：与岛同时发出，低重要级不弹横幅，结束随服务一起撤销
-        runCatching {
-            nm?.notify(nid + 0x1000, ClassReminder.buildWatchNotification(this, title, detail, minutes))
-        }
-
         // 每秒刷新倒计时，持续到"即将开始"，之后 30 秒收起
         job?.cancel()
         job = scope.launch {
@@ -72,7 +67,6 @@ class ClassReminderService : Service() {
                 runCatching { nm?.notify(nid, n) }
             }
             delay(30_000L)
-            runCatching { nm?.cancel(nid + 0x1000) }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }

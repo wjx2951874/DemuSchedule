@@ -340,13 +340,11 @@ object ClassReminder {
             .setShowWhen(false)
             .setVibrate(longArrayOf(0, 200, 120, 200))
 
-        appIcon(ctx)?.let { b.setLargeIcon(it) }
         b.setColor(0xFF3DDC84.toInt())
 
         if (Build.VERSION.SDK_INT >= 36) {
             // AOSP 签名是 setShortCriticalText(String)；先试 String，再试 CharSequence
-            // 胶囊只有一栏文本：把科目和倒计时拼在一起，形成「语文 4:59」
-            val capsule = "$title $short"
+            val capsule = short
             val ok = runCatching {
                 Notification.Builder::class.java
                     .getMethod("setShortCriticalText", String::class.java)
