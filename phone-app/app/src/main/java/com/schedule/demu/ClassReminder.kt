@@ -66,14 +66,14 @@ object ClassReminder {
     }
 
     /** 手环同步渠道：普通通知才会被小米运动健康镜像到手表/手环 */
-    const val WATCH_CHANNEL_ID = "class_reminder_watch"
+    const val WATCH_CHANNEL_ID = "class_reminder_watch_v2"
 
     fun ensureWatchChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(WATCH_CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "供手环/手表同步的普通通知，静默不响铃，短暂出现后自动撤销"
+                NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "供手环/手表同步的静默通知：不弹出、不响铃，随后原地升级为岛"
                     setSound(null, null)
                     enableVibration(false)
                 }
