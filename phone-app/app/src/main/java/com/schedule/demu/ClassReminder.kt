@@ -277,7 +277,8 @@ object ClassReminder {
     /** 启动前台服务承载提醒（上岛）；后台启动受限时退化为普通通知 */
     fun startCountdown(ctx: Context, c: Course, p: Period, minutes: Int) {
         ensureChannel(ctx)
-        val title = "${c.name} · ${p.start}"
+        // 岛胶囊是「标题 + 内容」两栏：标题放课程名、内容只放倒计时 → 左课程右倒计时
+        val title = c.name
         val detail = buildList {
             if (c.location.isNotBlank()) add(c.location)
             if (c.teacher.isNotBlank()) add(c.teacher)
@@ -331,7 +332,7 @@ object ClassReminder {
         val b = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
-            .setContentText(if (detail.isBlank()) short else "$short · $detail")
+            .setContentText(short)
             .setContentIntent(cpi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
