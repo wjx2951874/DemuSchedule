@@ -1113,7 +1113,7 @@ private fun DemuShell(
                             title = "立即提醒",
                             summary = if (silentRemind)
                                 "发一条静默提醒：手环会震动，手机不弹出"
-                            else "马上弹一条提醒（带倒计时短文本），验证上岛效果",
+                            else "马上弹一条提醒，倒计时按上面的「提前提醒」分钟数，验证上岛效果",
                             onClick = {
                                 if (Build.VERSION.SDK_INT >= 33 &&
                                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -1122,7 +1122,7 @@ private fun DemuShell(
                                     notifyPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                                 }
                                 ClassReminder.notifyTest(context)
-                                toast("已发送一条测试提醒")
+                                toast("已发送测试提醒（按当前提前 ${remindMinutes.coerceAtLeast(1)} 分钟倒计时）")
                             }
                         )
                         Row(

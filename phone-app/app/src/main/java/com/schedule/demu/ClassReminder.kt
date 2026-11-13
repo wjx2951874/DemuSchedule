@@ -260,17 +260,19 @@ object ClassReminder {
             val f = File(ctx.filesDir, "schedule.json")
             if (f.exists()) Schedule.fromJson(f.readText()) else null
         }.getOrNull()
+        // 立即提醒也用设置里的「提前提醒」分钟数，不再写死 5 分钟
+        val minutes = (sch?.remind?.minutes ?: 5).coerceIn(0, 60).let { if (it <= 0) 1 else it }
         val p = sch?.periods?.sortedBy { it.id }?.firstOrNull()
         val c = sch?.courses?.firstOrNull { pp -> p != null && pp.period == p.id }
             ?: sch?.courses?.firstOrNull()
         if (p != null && c != null) {
-            startCountdown(ctx, c, p, 5)
+            startCountdown(ctx, c, p, minutes)
         } else {
             startCountdown(
                 ctx,
                 Course(1, 1, "语文", "高二(1)班", 0, null, "王老师"),
                 Period(1, "08:00", "08:45"),
-                5
+                minutes
             )
         }
     }
