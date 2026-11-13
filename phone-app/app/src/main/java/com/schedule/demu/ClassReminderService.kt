@@ -42,6 +42,12 @@ class ClassReminderService : Service() {
             this, title, detail, String.format("%d:00", minutes)
         )
 
+        // 手环镜像：实时通知不会同步到手环，普通通知才会；30 秒后自动撤销
+        ClassReminder.ensureWatchChannel(this)
+        runCatching {
+            nm?.notify(nid + 0x1000, ClassReminder.buildWatchNotification(this, title, detail, minutes))
+        }
+
         if (Build.VERSION.SDK_INT >= 36) {
             try {
                 startForeground(nid, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

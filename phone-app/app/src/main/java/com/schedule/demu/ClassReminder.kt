@@ -29,6 +29,41 @@ object ClassReminder {
 
     /** 手环同步渠道：普通通知才会被小米运动健康镜像到手表/手环 */
     const val WATCH_CHANNEL_ID = "class_reminder_watch"
+
+    fun ensureWatchChannel(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        if (nm.getNotificationChannel(WATCH_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "供手环/手表同步的普通通知，静默不响铃，短暂出现后自动撤销"
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+            )
+        }
+    }
+
+    /**
+     * 手环镜像通知：HyperOS 的"实时通知"不会同步到手环，只有普通通知才会。
+     * 因此额外发一条静默普通通知，30 秒后自动撤销——手环已留档，通知栏恢复只剩岛。
+     */
+    fun buildWatchNotification(ctx: Context, title: String, detail: String, minutes: Int): Notification {
+        val cpi = PendingIntent.getActivity(
+            ctx, 0x5C3,
+            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = Notification.Builder(ctx, WATCH_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_reminder)
+            .setContentTitle(title)
+            .setContentText(if (detail.isBlank()) "${minutes}分钟后上课" else "${minutes}分钟后上课 · $detail")
+            .setContentIntent(cpi)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(30_000L)
+        appIcon(ctx)?.let { b.setLargeIcon(it) }
+        return b.build()
+    }
     const val PREFS = "demu_prefs"
     const val KEY_ENABLED = "phone_remind"
     const val KEY_LAST = "phone_remind_last"
