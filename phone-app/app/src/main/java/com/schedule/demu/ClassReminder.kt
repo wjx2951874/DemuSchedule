@@ -97,7 +97,7 @@ object ClassReminder {
             .setContentText(if (detail.isBlank()) "${minutes}分钟后上课" else "${minutes}分钟后上课 · $detail")
             .setContentIntent(cpi)
             .setAutoCancel(true)
-            .setTimeoutAfter(30_000L)
+            // 不能 setTimeoutAfter：这条当前台服务通知时会被系统移除
         appIcon(ctx)?.let { b.setLargeIcon(it) }
         return b.build()
     }
