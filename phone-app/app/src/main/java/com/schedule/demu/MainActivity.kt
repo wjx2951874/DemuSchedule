@@ -832,7 +832,7 @@ private fun DemuShell(
                 .padding(horizontal = 12.dp)
         ) {
             // ---------- 账号（Demu 账户 · 云端会员） ----------
-            GroupTitle("账号")
+            GroupTitle("Demu 账户")
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     if (cloudToken.isEmpty()) {
@@ -880,23 +880,11 @@ private fun DemuShell(
                 }
             }
 
-            // ---------- 云端同步（课表备份 / 恢复） ----------
+            // ---------- 云端同步（课表备份 / 恢复，仅登录后出现） ----------
+            if (cloudToken.isNotEmpty()) {
             GroupTitle("云端同步")
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    if (cloudToken.isEmpty()) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                        ) {
-                            Text(
-                                "登录后可将课表备份到云端（handemu.com），换机/重装一键恢复",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                            )
-                        }
-                    } else {
                         Button(
                             onClick = {
                                 cloudScope.launch {
@@ -951,8 +939,8 @@ private fun DemuShell(
                                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                             )
                         }
-                    }
                 }
+            }
             }
 
             // ---------- 主题（复刻 HyperFlow beta SettingsScreen 原样：OverlaySpinnerPreference 外观）----------
@@ -1273,7 +1261,7 @@ private fun DemuShell(
             if (!navFloat) {
                 LiquidNavBar(
                     selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
-                    onTabSelected = { di -> selectedTab = pageOrder[di] },
+                    onTabSelected = { di -> selectedTab = pageOrder[di]; DemuScroll.tick++ },
                     items = tabItems,
                     floatEnabled = false,
                     glassEnabled = false,
@@ -1312,7 +1300,7 @@ private fun DemuShell(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     LiquidNavBar(
                         selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
-                        onTabSelected = { di -> selectedTab = pageOrder[di] },
+                        onTabSelected = { di -> selectedTab = pageOrder[di]; DemuScroll.tick++ },
                         items = tabItems,
                         floatEnabled = true,
                         glassEnabled = glassEffect,
