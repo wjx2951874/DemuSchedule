@@ -832,7 +832,7 @@ private fun DemuShell(
                 .padding(horizontal = 12.dp)
         ) {
             // ---------- 账号（Demu 账户 · 云端会员） ----------
-            GroupTitle("Demu 账户")
+            GroupTitle("Demu账户")
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     if (cloudToken.isEmpty()) {
@@ -927,18 +927,7 @@ private fun DemuShell(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 4.dp)
                         ) { Text("从云端恢复课表", fontSize = 14.sp) }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                if (cloudVip) "会员：上传与下载均可用"
-                                else "上传需要会员（激活码开通）；下载免费",
-                                fontSize = 11.sp,
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                            )
-                        }
+
                 }
             }
             }
@@ -1298,6 +1287,7 @@ private fun DemuShell(
             // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
             if (navFloat) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    androidx.compose.runtime.key(tabItems.size) {
                     LiquidNavBar(
                         selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
                         onTabSelected = { di -> selectedTab = pageOrder[di]; DemuScroll.tick++ },
@@ -1306,6 +1296,7 @@ private fun DemuShell(
                         glassEnabled = glassEffect,
                         backdrop = if (glassEffect) glassBackdrop else null
                     )
+                    }
                 }
             }
         }
