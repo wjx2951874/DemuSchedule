@@ -72,7 +72,8 @@ object CloudApi {
                     conn.disconnect()
                 }
             } catch (e: Exception) {
-                last = -1 to (e.message ?: "网络错误")
+                // 保留真实网络异常类型/原因（HTTP -1 时能看出是 DNS、超时、证书还是无网络权限）
+                last = -1 to ("网络异常（${e.javaClass.simpleName}）：${e.message ?: "无详细信息"}")
             }
             Thread.sleep(1500)
         }
