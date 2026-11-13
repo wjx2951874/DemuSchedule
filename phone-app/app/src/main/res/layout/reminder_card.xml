@@ -10,23 +10,25 @@
     android:paddingBottom="8dp">
 
     <TextView
-        android:id="@+id/rm_countdown"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        android:textColor="?android:attr/textColorPrimary" />
-
-    <TextView
         android:id="@+id/rm_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="10dp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:textSize="13sp"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="?android:attr/textColorPrimary" />
+
+    <TextView
+        android:id="@+id/rm_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:maxLines="1"
+        android:fontFamily="monospace"
+        android:textSize="15sp"
+        android:textStyle="bold"
         android:textColor="?android:attr/textColorSecondary" />
 
 </LinearLayout>

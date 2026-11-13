@@ -26,6 +26,9 @@ import java.util.Calendar
  */
 object ClassReminder {
     const val CHANNEL_ID = "class_reminder_v2"
+
+    /** 手环同步渠道：普通通知才会被小米运动健康镜像到手表/手环 */
+    const val WATCH_CHANNEL_ID = "class_reminder_watch"
     const val PREFS = "demu_prefs"
     const val KEY_ENABLED = "phone_remind"
     const val KEY_LAST = "phone_remind_last"
@@ -186,7 +189,7 @@ object ClassReminder {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         } catch (t: Throwable) {
             // Android 12+ 后台禁止启动前台服务：退化普通通知，提醒不丢
-            val short = if (minutes <= 1) "1分钟后" else "${minutes}分钟后"
+            val short = String.format("%d:00", minutes.coerceAtLeast(1))
             runCatching { postNotification(ctx, id, buildNotification(ctx, title, detail, short)) }
         }
     }

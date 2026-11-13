@@ -39,7 +39,7 @@ class ClassReminderService : Service() {
         ClassReminder.ensureChannel(this)
         val nm = getSystemService(NotificationManager::class.java)
         val first = ClassReminder.buildNotification(
-            this, title, detail, if (minutes <= 1) "1分钟后" else "${minutes}分钟后"
+            this, title, detail, String.format("%d:00", minutes)
         )
 
         if (Build.VERSION.SDK_INT >= 36) {
@@ -64,11 +64,8 @@ class ClassReminderService : Service() {
             while (left > 0) {
                 delay(1000L)
                 left -= 1
-                val short = when {
-                    left <= 0 -> "即将开始"
-                    left < 60 -> "${left}秒后"
-                    else -> "${left / 60}分钟后"
-                }
+                val short = if (left <= 0) "即将开始"
+                else String.format("%d:%02d", left / 60, left % 60)
                 val n = ClassReminder.buildNotification(this@ClassReminderService, title, detail, short)
                 runCatching { nm?.notify(nid, n) }
             }
