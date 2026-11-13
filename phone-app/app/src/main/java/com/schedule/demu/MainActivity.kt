@@ -366,6 +366,7 @@ private fun DemuShell(
     var showLogin by remember { mutableStateOf(false) }
     var showActivate by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
     val cloudScope = rememberCoroutineScope()
 
     fun saveCloud(token: String, email: String, username: String, nickname: String) {
@@ -897,39 +898,14 @@ private fun DemuShell(
                             onClick = { showLogin = true }
                         )
                     } else {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    if (cloudNickname.isNotBlank()) cloudNickname else cloudUsername,
-                                    style = MiuixTheme.textStyles.body1,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.9f)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    if (cloudVip) "会员有效期至 ${formatDate(cloudVipExpire)} · ${cloudEmail}"
-                                    else "未开通会员 · ${cloudEmail}",
-                                    style = MiuixTheme.textStyles.body2,
-                                    fontWeight = FontWeight.Light,
-                                    color = if (cloudVip) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                                )
-                            }
-                        }
-                        ArrowPreference(
-                            title = "激活会员",
-                            summary = "输入激活码开通云端同步（VIP）",
-                            onClick = { showActivate = true }
-                        )
-                        ArrowPreference(
-                            title = "退出登录",
-                            summary = "清除本地登录状态",
-                            onClick = { showLogoutConfirm = true }
+                        // 登录后：头像 + 昵称 + 会员状态，整行可点进账户二级页
+                        AccountRow(
+                            nickname = cloudNickname,
+                            username = cloudUsername,
+                            subtitle = if (cloudVip)
+                                "会员有效期至 ${formatDate(cloudVipExpire)} · ${cloudEmail}"
+                            else "未开通会员 · ${cloudEmail}",
+                            onClick = { showAccount = true }
                         )
                     }
                 }
@@ -1421,6 +1397,26 @@ title = "导入课表",
                 },
                 onClose = { showLogin = false },
                 subtitle = "一个账户，同步你的课表与手环数据"
+            )
+        }
+    }
+
+    // ---------- 账户详情二级页 ----------
+    if (showAccount) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            AccountScreen(
+                nickname = cloudNickname,
+                username = cloudUsername,
+                email = cloudEmail,
+                vip = cloudVip,
+                vipExpire = cloudVipExpire,
+                onClose = { showAccount = false },
+                onActivate = { showAccount = false; showActivate = true },
+                onLogout = { showAccount = false; showLogoutConfirm = true }
             )
         }
     }
