@@ -332,6 +332,7 @@ object ClassReminder {
         val b = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
+            .setSubText(short)
             .setContentText(short)
             .setContentIntent(cpi)
             .setOngoing(true)
