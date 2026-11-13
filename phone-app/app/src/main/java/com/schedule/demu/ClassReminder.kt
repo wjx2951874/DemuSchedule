@@ -97,14 +97,14 @@ object ClassReminder {
     }
 
     /** 手环同步渠道：普通通知才会被小米运动健康镜像到手表/手环 */
-    const val WATCH_CHANNEL_ID = "class_reminder_watch_v3"
+    const val WATCH_CHANNEL_ID = "class_reminder_watch_v4"
 
     fun ensureWatchChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(WATCH_CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "只同步手环/手表：不弹横幅、不响铃，通知栏折叠在静默区"
+                NotificationChannel(WATCH_CHANNEL_ID, "课前提醒（手环同步）", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "只同步手环/手表：完全不弹出、不响铃、不占状态栏"
                     setSound(null, null)
                     enableVibration(false)
                 }
@@ -159,7 +159,7 @@ object ClassReminder {
             runCatching { nm?.canPostPromotedNotifications() ?: false }.getOrDefault(false)
         } else false
         val hasShortText = runCatching {
-            Notification.Builder::class.java.getMethod("setShortCriticalText", CharSequence::class.java)
+            Notification.Builder::class.java.getMethod("setShortCriticalText", String::class.java)
         }.isSuccess
         val ch = nm?.getNotificationChannel(CHANNEL_ID)
         return "SDK ${Build.VERSION.SDK_INT} · 提升通知${if (canPost) "支持" else "不支持"} · " +
@@ -344,10 +344,18 @@ object ClassReminder {
         b.setColor(0xFF3DDC84.toInt())
 
         if (Build.VERSION.SDK_INT >= 36) {
-            runCatching {
+            // AOSP 签名是 setShortCriticalText(String)；先试 String，再试 CharSequence
+            val ok = runCatching {
                 Notification.Builder::class.java
-                    .getMethod("setShortCriticalText", CharSequence::class.java)
+                    .getMethod("setShortCriticalText", String::class.java)
                     .invoke(b, short)
+            }.isSuccess
+            if (!ok) {
+                runCatching {
+                    Notification.Builder::class.java
+                        .getMethod("setShortCriticalText", CharSequence::class.java)
+                        .invoke(b, short)
+                }
             }
         }
         val n = b.build()
