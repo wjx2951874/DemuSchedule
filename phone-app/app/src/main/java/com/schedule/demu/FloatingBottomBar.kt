@@ -320,6 +320,13 @@ fun <T> FloatingBottomBar(
         )
     }
 
+    // Tab 数量变化（如关闭手环同步后 3→2）：把索引收回有效范围并同步指示器
+    LaunchedEffect(tabsCount) {
+        val idx = selectedIndexUpdated().coerceIn(0, (tabsCount - 1).coerceAtLeast(0))
+        currentIndex = idx
+        dampedDragAnimation.animateToValue(idx.toFloat())
+    }
+
     LaunchedEffect(dampedDragAnimation) {
         snapshotFlow { selectedIndexUpdated() }.collectLatest { index ->
             if (currentIndex != index) {
