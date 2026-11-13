@@ -1071,6 +1071,20 @@ private fun DemuShell(
                     )
                     if (phoneRemind) {
                         ArrowPreference(
+                            title = "立即提醒",
+                            summary = "马上弹一条提醒（带倒计时短文本），验证上岛效果",
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notifyPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                ClassReminder.notifyTest(context)
+                                toast("已发送一条测试提醒")
+                            }
+                        )
+                        ArrowPreference(
                             title = "本应用通知设置",
                             summary = "检查「提升通知/实况通知」开关（上岛的关键）",
                             onClick = {

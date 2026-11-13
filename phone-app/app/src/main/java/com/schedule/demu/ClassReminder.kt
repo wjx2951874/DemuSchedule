@@ -135,6 +135,30 @@ object ClassReminder {
         }
     }
 
+    /**
+     * 立即弹一条提醒（设置页「立即提醒」按钮用）：
+     * 优先用课表里真实的一节课构造，课表为空时用示例数据，便于立刻验证上岛效果。
+     */
+    fun notifyTest(ctx: Context) {
+        val sch = runCatching {
+            val f = File(ctx.filesDir, "schedule.json")
+            if (f.exists()) Schedule.fromJson(f.readText()) else null
+        }.getOrNull()
+        val p = sch?.periods?.sortedBy { it.id }?.firstOrNull()
+        val c = sch?.courses?.firstOrNull { pp -> p != null && pp.period == p.id }
+            ?: sch?.courses?.firstOrNull()
+        if (p != null && c != null) {
+            notify(ctx, c, p, 5, 0)
+        } else {
+            notify(
+                ctx,
+                Course(1, 1, "语文", "高二(1)班", 0, null, "王老师"),
+                Period(1, "08:00", "08:45"),
+                5, 0
+            )
+        }
+    }
+
     private fun notify(ctx: Context, c: Course, p: Period, diffMin: Int, dowToday: Int) {
         ensureChannel(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
