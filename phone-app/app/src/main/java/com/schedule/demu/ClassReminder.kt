@@ -255,13 +255,14 @@ object ClassReminder {
     }
 
     /** 立即弹一条提醒（设置页「立即提醒」按钮），优先真实课程，无课表用示例 */
-    fun notifyTest(ctx: Context) {
-        val sch = runCatching {
+    fun notifyTest(ctx: Context, schIn: Schedule? = null, minutesIn: Int? = null) {
+        // 优先用界面内存里的课表与「提前提醒」分钟数（文件可能是旧值/未落盘）
+        val sch = schIn ?: runCatching {
             val f = File(ctx.filesDir, "schedule.json")
             if (f.exists()) Schedule.fromJson(f.readText()) else null
         }.getOrNull()
-        // 立即提醒也用设置里的「提前提醒」分钟数，不再写死 5 分钟
-        val minutes = (sch?.remind?.minutes ?: 5).coerceIn(0, 60).let { if (it <= 0) 1 else it }
+        val minutes = (minutesIn ?: sch?.remind?.minutes ?: 5)
+            .coerceIn(0, 60).let { if (it <= 0) 1 else it }
         val p = sch?.periods?.sortedBy { it.id }?.firstOrNull()
         val c = sch?.courses?.firstOrNull { pp -> p != null && pp.period == p.id }
             ?: sch?.courses?.firstOrNull()

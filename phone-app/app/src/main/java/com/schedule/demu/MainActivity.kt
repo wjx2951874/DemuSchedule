@@ -1121,7 +1121,7 @@ private fun DemuShell(
                                 ) {
                                     notifyPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                                 }
-                                ClassReminder.notifyTest(context)
+                                ClassReminder.notifyTest(context, schedule, remindMinutes)
                                 toast("已发送测试提醒（按当前提前 ${remindMinutes.coerceAtLeast(1)} 分钟倒计时）")
                             }
                         )
