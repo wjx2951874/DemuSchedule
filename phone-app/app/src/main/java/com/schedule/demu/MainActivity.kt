@@ -912,7 +912,7 @@ private fun DemuShell(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (cloudVip) "会员已开通 · ${cloudEmail}"
+                                    if (cloudVip) "会员有效期至 ${formatDate(cloudVipExpire)} · ${cloudEmail}"
                                     else "未开通会员 · ${cloudEmail}",
                                     style = MiuixTheme.textStyles.body2,
                                     fontWeight = FontWeight.Light,
@@ -1425,44 +1425,28 @@ title = "导入课表",
         }
     }
 
-    // ---------- 激活会员弹窗 ----------
+    // ---------- 会员激活二级页 ----------
     if (showActivate) {
-        val codeState = remember { TextFieldState() }
-        var busy by remember { mutableStateOf(false) }
-        SheetOverlay(
-title = "激活会员",
-    summary = "输入激活码（如 DEMU-XXXX-XXXX）开通云端同步",
-    onDismiss = { showActivate = false }
-) {
-            Column {
-                TextField(
-                    state = codeState,
-                    label = "激活码",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        if (busy) return@Button
-                        busy = true
-                        cloudScope.launch {
-                            try {
-                                CloudApi.activate(cloudToken, codeState.text.toString().trim())
-                                val (_, vip) = CloudApi.bizMe(cloudToken)
-                                cloudVip = vip
-                                prefs.edit().putBoolean("cloud_vip", vip).apply()
-                                toast("激活成功，会员已开通")
-                                showActivate = false
-                            } catch (e: Exception) {
-                                toast(e.message ?: "激活失败")
-                            } finally { busy = false }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(),
-                    cornerRadius = 14.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (busy) "激活中…" else "激活", fontSize = 15.sp) }
-            }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            ActivationScreen(
+                token = cloudToken,
+                vip = cloudVip,
+                vipExpire = cloudVipExpire,
+                onClose = { showActivate = false },
+                onActivated = { expire ->
+                    cloudVip = true
+                    cloudVipExpire = expire
+                    prefs.edit().putBoolean("cloud_vip", true)
+                        .putLong("cloud_vip_expire", expire)
+                        .apply()
+                    showActivate = false
+                },
+                toast = { toast(it) }
+            )
         }
     }
 
