@@ -312,6 +312,21 @@ object ClassReminder {
     @Volatile
     private var cachedIcon: android.graphics.Bitmap? = null
 
+    /** 把文字画成方形位图当通知大图标：胶囊左侧就显示这段文字（逸风同款思路） */
+    private fun textIcon(text: String, sizePx: Int = 168): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = sizePx * (if (text.length <= 2) 0.44f else if (text.length <= 3) 0.32f else 0.24f)
+            isFakeBoldText = true
+        }
+        val baseline = sizePx / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(text, sizePx / 2f, baseline, paint)
+        return bmp
+    }
+
     private fun appIcon(ctx: Context): android.graphics.Bitmap? {
         cachedIcon?.let { return it }
         val bmp = runCatching {
@@ -342,11 +357,18 @@ object ClassReminder {
 
         b.setColor(0xFF3DDC84.toInt())
 
-        val n = b.build()
-        // 稳定版：保留系统模板，胶囊短文本里同时带科目和倒计时
+        // 左侧 = 大图标（科目文字图），右侧 = 短文本（倒计时）。必须在 build() 之前设置
         if (Build.VERSION.SDK_INT >= 36) {
             runCatching {
-                n.extras.putCharSequence("android.title", "$title $short")
+                Notification.Builder::class.java
+                    .getMethod("setShortCriticalText", String::class.java)
+                    .invoke(b, "$title $short")
+            }
+        }
+        val n = b.build()
+        if (Build.VERSION.SDK_INT >= 36) {
+            runCatching {
+                n.extras.putCharSequence("android.title", title)
                 n.extras.putCharSequence("android.text", "$title $short")
                 n.extras.putBoolean("android.requestPromotedOngoing", true)
             }
