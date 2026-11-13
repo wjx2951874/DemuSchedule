@@ -361,6 +361,8 @@ private fun DemuShell(
     var cloudEmail by remember { mutableStateOf(prefs.getString("cloud_email", "") ?: "") }
     var cloudUsername by remember { mutableStateOf(prefs.getString("cloud_username", "") ?: "") }
     var cloudNickname by remember { mutableStateOf(prefs.getString("cloud_nickname", "") ?: "") }
+    var cloudAvatar by remember { mutableStateOf(prefs.getString("cloud_avatar", "") ?: "") }
+    var cloudCreatedAt by remember { mutableStateOf(prefs.getString("cloud_created_at", "") ?: "") }
     var cloudVip by remember { mutableStateOf(prefs.getBoolean("cloud_vip", false)) }
     var cloudVipExpire by remember { mutableStateOf(prefs.getLong("cloud_vip_expire", 0L)) }
     var showLogin by remember { mutableStateOf(false) }
@@ -373,8 +375,19 @@ private fun DemuShell(
         cloudToken = token; cloudEmail = email; cloudUsername = username; cloudNickname = nickname
         prefs.edit().putString("cloud_token", token).putString("cloud_email", email)
             .putString("cloud_username", username).putString("cloud_nickname", nickname).apply()
-        // 登录后拉一次业务态（VIP 等）
+        // 登录后拉一次账户态（头像 / 注册时间）与业务态（VIP）
         cloudScope.launch {
+            try {
+                val me = CloudApi.me(token)
+                cloudAvatar = me.avatar
+                cloudCreatedAt = me.createdAt
+                if (cloudNickname.isBlank() && me.nickname.isNotBlank()) cloudNickname = me.nickname
+                prefs.edit()
+                    .putString("cloud_avatar", me.avatar)
+                    .putString("cloud_created_at", me.createdAt)
+                    .putString("cloud_nickname", cloudNickname)
+                    .apply()
+            } catch (_: Exception) {}
             try {
                 val (_, vip) = CloudApi.bizMe(token)
                 cloudVip = vip
@@ -385,6 +398,7 @@ private fun DemuShell(
 
     fun clearCloud() {
         cloudToken = ""; cloudEmail = ""; cloudUsername = ""; cloudNickname = ""
+        cloudAvatar = ""; cloudCreatedAt = ""
         cloudVip = false; cloudVipExpire = 0L
         prefs.edit().remove("cloud_token").remove("cloud_email").remove("cloud_username")
             .remove("cloud_nickname").remove("cloud_vip").remove("cloud_vip_expire").apply()
@@ -904,6 +918,7 @@ private fun DemuShell(
                                 username = cloudUsername,
                                 nickname = cloudNickname,
                                 email = cloudEmail,
+                                avatarUrl = cloudAvatar,
                                 vip = cloudVip,
                                 vipExpire = cloudVipExpire
                             ),
@@ -1418,6 +1433,8 @@ title = "导入课表",
                     username = cloudUsername,
                     nickname = cloudNickname,
                     email = cloudEmail,
+                    avatarUrl = cloudAvatar,
+                    createdAt = cloudCreatedAt,
                     vip = cloudVip,
                     vipExpire = cloudVipExpire
                 ),

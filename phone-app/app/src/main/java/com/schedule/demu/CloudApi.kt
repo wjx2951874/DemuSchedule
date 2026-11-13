@@ -36,6 +36,7 @@ data class CloudMe(
     val nickname: String,
     val emailVerified: Boolean,
     val createdAt: String,
+    val avatar: String = "",
 )
 
 object CloudApi {
@@ -162,6 +163,7 @@ object CloudApi {
             nickname = o.optString("nickname", ""),
             emailVerified = o.optBoolean("email_verified", false),
             createdAt = o.optString("created_at", ""),
+            avatar = o.optString("avatar").ifBlank { o.optString("avatarUrl") },
         )
     }
 
