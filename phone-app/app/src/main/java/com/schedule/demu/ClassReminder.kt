@@ -136,6 +136,7 @@ object ClassReminder {
     const val KEY_ENABLED = "phone_remind"
     const val KEY_LAST = "phone_remind_last"
     const val ACTION_CHECK = "com.schedule.demu.REMIND_CHECK"
+    const val ACTION_DISMISS = "com.schedule.demu.REMIND_DISMISS"
 
     fun isEnabled(ctx: Context): Boolean =
         ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_ENABLED, false)
@@ -355,6 +356,21 @@ object ClassReminder {
             .setShowWhen(false)
             .setVibrate(longArrayOf(0, 200, 120, 200))
 
+        // 通知上带「关闭」按钮：前台服务通知划不掉，给用户一个明确出口
+        runCatching {
+            val dismissPi = PendingIntent.getBroadcast(
+                ctx, 0x5C4,
+                Intent(ctx, ClassReminderReceiver::class.java).setAction(ACTION_DISMISS),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            b.addAction(
+                Notification.Action.Builder(
+                    android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_reminder),
+                    "关闭",
+                    dismissPi
+                ).build()
+            )
+        }
         b.setColor(0xFF3DDC84.toInt())
 
         // 左侧 = 大图标（科目文字图），右侧 = 短文本（倒计时）。必须在 build() 之前设置
@@ -385,6 +401,12 @@ object ClassReminder {
 class ClassReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        if (action == ClassReminder.ACTION_DISMISS) {
+            // 用户点「关闭」：停服务 + 撤掉岛和所有提醒通知
+            runCatching { context.stopService(Intent(context, ClassReminderService::class.java)) }
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancelAll() }
+            return
+        }
         if (action != ClassReminder.ACTION_CHECK && action != Intent.ACTION_BOOT_COMPLETED) return
         ClassReminder.check(context)
         if (ClassReminder.isEnabled(context)) {
