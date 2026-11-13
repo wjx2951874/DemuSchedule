@@ -33,6 +33,18 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- 通知使用权（可选）：声明后出现在系统「读取、回复和控制通知」列表中；
+             课前提醒上岛不依赖本服务，当前不读取任何通知内容 -->
+        <service
+            android:name=".DemuNotificationListener"
+            android:label="Demu课程表"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

@@ -207,6 +207,12 @@ private fun DemuShell(
 ) {
     val context = LocalContext.current
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    // 通知使用权（「读取、回复和控制通知」）是否已授予本应用
+    fun nlsGranted(): Boolean = runCatching {
+        (Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: "")
+            .split(':')
+            .any { it.contains(context.packageName) }
+    }.getOrDefault(false)
     fun browse(url: String) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -1035,7 +1041,8 @@ private fun DemuShell(
                         )
                         ArrowPreference(
                             title = "通知使用权（可选）",
-                            summary = "读取/控制通知用；上岛提醒本身不需要它",
+                            summary = if (nlsGranted()) "已授权（上岛提醒本身不依赖它）"
+                            else "未授权（上岛提醒本身不依赖它）",
                             onClick = {
                                 runCatching {
                                     context.startActivity(
