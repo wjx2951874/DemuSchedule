@@ -412,4 +412,12 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
 - 手环端最新：v4.1（微风形态，底部 14px 小文字入口）；图标 v3 方向D 定稿；双向同步 + 穿戴同步开关
 - 安卓端构建只能走 CI（本机 JDK 不可用）；TextButton 是 text:String 参数形式（无 content lambda）
 - 用户硬约束不变：安卓端 UI 复刻 HyperFlow beta；手环端参考微风/奶酪；交付 rpk/apk 用 present_files、预览图用 RichMediaCard
+### 课前提醒上岛（2026-10-25 完成 ✅，commit ca67d64/dbfc605）
+- 结论：**上岛不需要小米许可**。Android 16 公开 API（Promoted Ongoing Notification）：
+  `setShortCriticalText`（芯片/岛短文本）+ `setRequestPromotedOngoing(true)` + 权限 `POST_PROMOTED_NOTIFICATIONS`；
+  HyperOS 3/4 系统自己渲染成超级岛，零 Shizuku/root/白名单依赖。
+- 逸风工具箱逆向结论：走的就是这条路（targetSdk 37，无 miui 特权权限）；Shizuku 只用于 settings put 美化。
+- 我们实现：`ClassReminder.kt`（通知+上岛反射调用+降级）、AlarmManager 5min 后台 + 前台 1min 精确、
+  dow/单双周/具体周次判断、同日同节次去重、开机恢复；设置页「课前提醒」组「手机提醒（上岛）」开关 + 通知权限请求。
+- 注意：`setShortCriticalText`/`setRequestPromotedOngoing` 用反射（编译零风险，运行时 API36+ 生效）。
 
