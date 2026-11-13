@@ -343,13 +343,11 @@ object ClassReminder {
         b.setColor(0xFF3DDC84.toInt())
 
         val n = b.build()
-        // 对齐逸风：拆掉系统单栏模板，自己往 extras 写两栏文本 + promoted 标记
+        // 稳定版：保留系统模板，胶囊短文本里同时带科目和倒计时
         if (Build.VERSION.SDK_INT >= 36) {
             runCatching {
-                n.extras.remove("android.template")
-                n.extras.putCharSequence("android.title", title)
-                n.extras.putCharSequence("android.text", short)
-                n.extras.putCharSequence("android.subText", title)
+                n.extras.putCharSequence("android.title", "$title $short")
+                n.extras.putCharSequence("android.text", "$title $short")
                 n.extras.putBoolean("android.requestPromotedOngoing", true)
             }
         }
