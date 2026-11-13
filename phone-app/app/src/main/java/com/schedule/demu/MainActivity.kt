@@ -2,6 +2,7 @@ package com.schedule.demu
 
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -1018,6 +1019,45 @@ private fun DemuShell(
                             }
                         }
                     )
+                    if (phoneRemind) {
+                        ArrowPreference(
+                            title = "本应用通知设置",
+                            summary = "检查「提升通知/实况通知」开关（上岛的关键）",
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }.onFailure { toast("无法打开系统设置") }
+                            }
+                        )
+                        ArrowPreference(
+                            title = "通知使用权（可选）",
+                            summary = "读取/控制通知用；上岛提醒本身不需要它",
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }.onFailure { toast("无法打开系统设置") }
+                            }
+                        )
+                        ArrowPreference(
+                            title = "忽略电池优化",
+                            summary = "避免后台提醒被省电策略延迟",
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }.onFailure { toast("无法打开系统设置") }
+                            }
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "提前提醒",
