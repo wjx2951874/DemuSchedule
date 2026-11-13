@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -255,7 +254,7 @@ fun DemuAccountScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(24.dp))
-                // DemuSteps 同款：大标题在卡片外，卡片里只放表单
+                // 与 DemuSteps 登录页一致：大标题在卡片外，卡片内只放表单
                 Text(
                     text = "Demu 账户",
                     fontSize = 30.sp,
@@ -480,7 +479,7 @@ fun DemuAccountScreen(
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.primary)
                 }
             }
         }

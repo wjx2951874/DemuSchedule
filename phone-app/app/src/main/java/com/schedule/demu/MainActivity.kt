@@ -899,9 +899,14 @@ private fun DemuShell(
                         )
                     } else {
                         // 登录后：头像 + 昵称 + 会员状态，整行可点进账户二级页
-                        AccountRow(
-                            nickname = cloudNickname,
-                            username = cloudUsername,
+                        com.demu.account.ui.DemuAccountEntry(
+                            profile = com.demu.account.ui.DemuProfile(
+                                username = cloudUsername,
+                                nickname = cloudNickname,
+                                email = cloudEmail,
+                                vip = cloudVip,
+                                vipExpire = cloudVipExpire
+                            ),
                             subtitle = if (cloudVip)
                                 "会员有效期至 ${formatDate(cloudVipExpire)} · ${cloudEmail}"
                             else "未开通会员 · ${cloudEmail}",
@@ -1408,15 +1413,17 @@ title = "导入课表",
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
         ) {
-            AccountScreen(
-                nickname = cloudNickname,
-                username = cloudUsername,
-                email = cloudEmail,
-                vip = cloudVip,
-                vipExpire = cloudVipExpire,
-                onClose = { showAccount = false },
-                onActivate = { showAccount = false; showActivate = true },
-                onLogout = { showAccount = false; showLogoutConfirm = true }
+            com.demu.account.ui.DemuAccountPage(
+                profile = com.demu.account.ui.DemuProfile(
+                    username = cloudUsername,
+                    nickname = cloudNickname,
+                    email = cloudEmail,
+                    vip = cloudVip,
+                    vipExpire = cloudVipExpire
+                ),
+                onBack = { showAccount = false },
+                onLogout = { showAccount = false; showLogoutConfirm = true },
+                onActivate = { showAccount = false; showActivate = true }
             )
         }
     }
