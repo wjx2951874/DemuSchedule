@@ -345,16 +345,18 @@ object ClassReminder {
 
         if (Build.VERSION.SDK_INT >= 36) {
             // AOSP 签名是 setShortCriticalText(String)；先试 String，再试 CharSequence
+            // 胶囊只有一栏文本：把科目和倒计时拼在一起，形成「语文 4:59」
+            val capsule = "$title $short"
             val ok = runCatching {
                 Notification.Builder::class.java
                     .getMethod("setShortCriticalText", String::class.java)
-                    .invoke(b, short)
+                    .invoke(b, capsule)
             }.isSuccess
             if (!ok) {
                 runCatching {
                     Notification.Builder::class.java
                         .getMethod("setShortCriticalText", CharSequence::class.java)
-                        .invoke(b, short)
+                        .invoke(b, capsule)
                 }
             }
         }
