@@ -129,9 +129,6 @@ private val timeRe = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
 private fun periodLabel(p: Period): String =
     if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
-/** 设置页分组标题（HyperFlow beta CommonUi 原样） */
-@Composable
-
 /** 全屏覆盖层（替代 Miuix OverlayDialog：那个在当前版本点不出来，DemuSteps 同款做法） */
 @Composable
 fun SheetOverlay(
@@ -181,6 +178,8 @@ fun SheetOverlay(
     }
 }
 
+/** 设置页分组标题（HyperFlow beta CommonUi 原样） */
+@Composable
 fun GroupTitle(text: String) {
     Text(
         text,
