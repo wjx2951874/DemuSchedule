@@ -1411,14 +1411,16 @@ title = "导入课表",
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
         ) {
-            LoginScreen(
-                onClose = { showLogin = false },
-                onLoggedIn = { r ->
-                    saveCloud(r.token, r.email, r.username, r.nickname)
+            // 共享账户模块（demu-account-ui）：全屏 Miuix 二级页，表单直铺
+            com.demu.account.ui.DemuAccountScreen(
+                api = DemuAuthAdapter,
+                onLoggedIn = { session ->
+                    saveCloud(session.token, session.email, session.username, session.nickname)
                     showLogin = false
-                    toast("已登录：${r.email}")
+                    toast("已登录：${session.email}")
                 },
-                toast = { toast(it) }
+                onClose = { showLogin = false },
+                subtitle = "一个账户，同步你的课表与手环数据"
             )
         }
     }

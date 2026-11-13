@@ -124,6 +124,25 @@ object CloudApi {
             parseLogin(t)
         }
 
+    /** 重置密码验证码（/api/auth/forgot-code，防止枚举：账号不存在也返回成功文案） */
+    suspend fun forgotCode(identifier: String) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("identifier", identifier.trim())
+        val (c, t) = rawRequest("POST", "$AUTH/api/auth/forgot-code", body.toString(), null)
+        throwIfError(c, t)
+    }
+
+    /** 验码重设密码并直接登录（/api/auth/reset-password，旧会话强制下线） */
+    suspend fun resetPassword(identifier: String, code: String, password: String): CloudLogin =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("identifier", identifier.trim())
+                .put("code", code.trim())
+                .put("password", password)
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/reset-password", body.toString(), null)
+            throwIfError(c, t)
+            parseLogin(t)
+        }
+
     suspend fun login(identifier: String, password: String): CloudLogin = withContext(Dispatchers.IO) {
         val body = JSONObject().put("identifier", identifier.trim()).put("password", password)
         val (c, t) = rawRequest("POST", "$AUTH/api/auth/login", body.toString(), null)
