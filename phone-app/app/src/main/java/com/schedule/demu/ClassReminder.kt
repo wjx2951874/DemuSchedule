@@ -60,7 +60,6 @@ object ClassReminder {
             .setContentTitle(title)
             .setContentText(detail)
             .setContentIntent(cpi)
-            .setSilent(true)
             .setAutoCancel(true)
         appIcon(ctx)?.let { b.setLargeIcon(it) }
         return b.build()
@@ -97,7 +96,6 @@ object ClassReminder {
             .setContentTitle(title)
             .setContentText(if (detail.isBlank()) "${minutes}分钟后上课" else "${minutes}分钟后上课 · $detail")
             .setContentIntent(cpi)
-            .setSilent(true)
             .setAutoCancel(true)
             .setTimeoutAfter(30_000L)
         appIcon(ctx)?.let { b.setLargeIcon(it) }
