@@ -328,24 +328,11 @@ object ClassReminder {
             ctx, 0x5C2, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        // 自定义紧凑布局：脱离系统默认模板，避免大卡片过高、样式难看
-        val collapsed = RemoteViews(ctx.packageName, R.layout.reminder_card).apply {
-            setTextViewText(R.id.rm_countdown, short)
-            setTextViewText(R.id.rm_title, title)
-        }
-        val expanded = RemoteViews(ctx.packageName, R.layout.reminder_card_expanded).apply {
-            setTextViewText(R.id.rm_countdown, short)
-            setTextViewText(R.id.rm_title, title)
-            setTextViewText(R.id.rm_detail, detail)
-        }
         val b = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
-            .setContentText(detail)
+            .setContentText(if (detail.isBlank()) short else "$short · $detail")
             .setContentIntent(cpi)
-            .setCustomContentView(collapsed)
-            .setCustomBigContentView(expanded)
-            .setStyle(Notification.DecoratedCustomViewStyle())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
