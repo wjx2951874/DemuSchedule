@@ -985,16 +985,26 @@ private fun DemuShell(
             GroupTitle("主题")
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    // 外观：跟随系统 → 浅色 → 深色（点击循环切换，不用会遮挡整页的浮层选择器）
+                    // 外观：跟随系统 / 浅色 / 深色（HyperFlow 同款 OverlaySpinnerPreference 勾选式）
                     val themeOptions = listOf("跟随系统", "浅色", "深色")
                     val themeValues = listOf("system", "light", "dark")
                     val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
-                    ArrowPreference(
+                    OverlaySpinnerPreference(
                         title = "外观",
-                        summary = themeOptions[themeIndex] + "（点击切换）",
-                        onClick = {
-                            onThemeChange(themeValues[(themeIndex + 1) % themeValues.size])
-                        }
+                        items = themeOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == themeIndex,
+                                onClick = { onThemeChange(themeValues[i]) }
+                            )
+                        },
+                        selectedIndex = themeIndex,
+                        onSelectedIndexChange = { i ->
+                            onThemeChange(themeValues[i])
+                        },
+                        // 关键：0.9.4 渲染到「根 Scaffold」时会在页面上留一层透明遮罩，
+                        // 把整页设置项的点击全吃掉（账户点不动就是这么来的）。
+                        renderInRootScaffold = false
                     )
                     // 悬浮导航栏：以悬浮胶囊替代系统导航栏
                     SwitchPreference(
