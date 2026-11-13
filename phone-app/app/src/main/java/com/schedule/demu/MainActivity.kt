@@ -992,17 +992,10 @@ private fun DemuShell(
                         navFloat -> 1
                         else -> 0
                     }
-                    OverlaySpinnerPreference(
+                    ArrowPreference(
                         title = "底栏形态",
-                        items = barOptions.mapIndexed { i, label ->
-                            DropdownItem(
-                                text = label,
-                                selected = i == barIndex,
-                                onClick = { applyBarStyle(i) }
-                            )
-                        },
-                        selectedIndex = barIndex,
-                        onSelectedIndexChange = { i -> applyBarStyle(i) }
+                        summary = barOptions[barIndex] + "（点击切换）",
+                        onClick = { applyBarStyle((barIndex + 1) % 3) }
                     )
                 }
             }

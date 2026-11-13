@@ -332,7 +332,6 @@ object ClassReminder {
         val b = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
-            .setSubText(short)
             .setContentText(short)
             .setContentIntent(cpi)
             .setOngoing(true)
@@ -344,9 +343,15 @@ object ClassReminder {
         b.setColor(0xFF3DDC84.toInt())
 
         val n = b.build()
-        // 关键（对齐逸风）：extras 直接标记 promoted ongoing
+        // 对齐逸风：拆掉系统单栏模板，自己往 extras 写两栏文本 + promoted 标记
         if (Build.VERSION.SDK_INT >= 36) {
-            runCatching { n.extras.putBoolean("android.requestPromotedOngoing", true) }
+            runCatching {
+                n.extras.remove("android.template")
+                n.extras.putCharSequence("android.title", title)
+                n.extras.putCharSequence("android.text", short)
+                n.extras.putCharSequence("android.subText", title)
+                n.extras.putBoolean("android.requestPromotedOngoing", true)
+            }
         }
         return n
     }
