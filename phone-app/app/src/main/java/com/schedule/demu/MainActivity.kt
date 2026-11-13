@@ -1387,127 +1387,22 @@ title = "导入课表",
         }
     }
 
-    // ---------- 登录 / 注册弹窗（Demu 账户） ----------
+    // ---------- 登录 / 注册全屏页（二级页，参照 DemuSteps） ----------
     if (showLogin) {
-        var mode by remember { mutableStateOf(0) } // 0=登录 1=注册
-        var codeSent by remember { mutableStateOf(false) }
-        var busy by remember { mutableStateOf(false) }
-        val identifierState = remember { TextFieldState() }
-        val emailState = remember { TextFieldState() }
-        val usernameState = remember { TextFieldState() }
-        val passwordState = remember { TextFieldState() }
-        val codeState = remember { TextFieldState() }
-        fun readState(st: TextFieldState) = st.text.toString().trim()
-
-        SheetOverlay(
-title = "Demu 账户",
-    summary = "登录或注册，使用 handemu.com 云端服务",
-    onDismiss = { showLogin = false }
-) {
-            Column {
-                Row(Modifier.fillMaxWidth()) {
-                    listOf("登录" to 0, "注册" to 1).forEach { (label, m) ->
-                        TextButton(
-                            label,
-                            onClick = { mode = m; busy = false },
-                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            textStyle = MiuixTheme.textStyles.body1.copy(
-                                fontWeight = if (mode == m) FontWeight.Medium else FontWeight.Normal,
-                                color = if (mode == m) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                            )
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-
-                if (mode == 0) {
-                    // 登录：邮箱或用户名 + 密码
-                    TextField(state = identifierState, label = "邮箱或用户名", modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    TextField(
-                        state = passwordState,
-                        label = "密码",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            if (busy) return@Button
-                            busy = true
-                            cloudScope.launch {
-                                try {
-                                    val r = CloudApi.login(readState(identifierState), readState(passwordState))
-                                    saveCloud(r.token, r.email, r.username, r.nickname)
-                                    toast("登录成功")
-                                    showLogin = false
-                                } catch (e: Exception) {
-                                    toast(e.message ?: "登录失败")
-                                } finally { busy = false }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(),
-                        cornerRadius = 14.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "登录中…" else "登录", fontSize = 15.sp) }
-                } else {
-                    // 注册：邮箱 → 验证码 + 用户名 + 密码
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextField(
-                            state = emailState,
-                            label = "邮箱",
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            if (codeSent) "重新发送" else "获取验证码",
-                            onClick = {
-                                if (busy) return@TextButton
-                                busy = true
-                                cloudScope.launch {
-                                    try {
-                                        val msg = CloudApi.sendCode(readState(emailState))
-                                        codeSent = true
-                                        toast(msg)
-                                    } catch (e: Exception) {
-                                        toast(e.message ?: "发送失败")
-                                    } finally { busy = false }
-                                }
-                            },
-                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    TextField(state = codeState, label = "验证码", modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    TextField(state = usernameState, label = "用户名（4-16 位小写字母/数字/下划线）", modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    TextField(state = passwordState, label = "密码（至少 6 位）", modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            if (busy) return@Button
-                            busy = true
-                            cloudScope.launch {
-                                try {
-                                    val r = CloudApi.register(
-                                        readState(emailState), readState(passwordState),
-                                        readState(codeState), readState(usernameState), null
-                                    )
-                                    saveCloud(r.token, r.email, r.username, r.nickname)
-                                    toast("注册成功")
-                                    showLogin = false
-                                } catch (e: Exception) {
-                                    toast(e.message ?: "注册失败")
-                                } finally { busy = false }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(),
-                        cornerRadius = 14.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "注册中…" else "注册并登录", fontSize = 15.sp) }
-                }
-            }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            LoginScreen(
+                onClose = { showLogin = false },
+                onLoggedIn = { r ->
+                    saveCloud(r.token, r.email, r.username, r.nickname)
+                    showLogin = false
+                    toast("已登录：${r.email}")
+                },
+                toast = { toast(it) }
+            )
         }
     }
 
