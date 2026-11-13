@@ -10,19 +10,22 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 
 /**
  * 手机端课前提醒（支持 Android 16+ 系统「提升通知」→ HyperOS 超级岛 / 各家灵动岛）
  *
- * 实现要点（不需要 Shizuku / root / 厂商白名单）：
- * - 申请 POST_NOTIFICATIONS（Android 13+ 运行时）
- * - NotificationChannel IMPORTANCE_HIGH
- * - Android 16+ 反射调用 Notification.Builder#setShortCriticalText（芯片/岛短文本）
- *   + setRequestPromotedOngoing(true)（请求提升为持续活动）→ 系统自己渲染成岛
- * - 定时：AlarmManager 每 5 分钟检查一次 + App 在前台时每分钟精确检查
- * - 去重：同一天同一节次只提醒一次
+ * 上岛要点（不需要 Shizuku / root / 厂商白名单）：
+ * - 通知必须是 **持续通知**（setOngoing(true)、不 autoCancel），否则系统只当普通通知
+ * - Android 16+：setShortCriticalText（芯片/岛短文本）+ setRequestPromotedOngoing(true)
+ * - 持续刷新通知（倒计时变化）更像"实时活动"，系统更愿意渲染成岛
+ * - 定时：AlarmManager 每 5 分钟检查 + App 前台每分钟精确检查；同日同节次去重
  */
 object ClassReminder {
     const val CHANNEL_ID = "class_reminder"
@@ -30,6 +33,8 @@ object ClassReminder {
     const val KEY_ENABLED = "phone_remind"
     const val KEY_LAST = "phone_remind_last"
     const val ACTION_CHECK = "com.schedule.demu.REMIND_CHECK"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun isEnabled(ctx: Context): Boolean =
         ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_ENABLED, false)
@@ -46,6 +51,24 @@ object ClassReminder {
         }
     }
 
+    /** 诊断信息：设置页展示，排查上岛能力 */
+    fun diagnose(ctx: Context): String {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val canPost = if (Build.VERSION.SDK_INT >= 36) {
+            runCatching { nm?.canPostPromotedNotifications() ?: false }.getOrDefault(false)
+        } else false
+        val hasShortText = runCatching {
+            Notification.Builder::class.java.getMethod("setShortCriticalText", CharSequence::class.java)
+        }.isSuccess
+        val hasRequest = runCatching {
+            Notification.Builder::class.java.getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
+        }.isSuccess
+        val ch = nm?.getNotificationChannel(CHANNEL_ID)
+        return "SDK ${Build.VERSION.SDK_INT} · 提升通知${if (canPost) "支持" else "不支持"} · " +
+            "API ${if (hasShortText) "✓" else "✗"}${if (hasRequest) "✓" else "✗"} · " +
+            "渠道 ${ch?.let { "ok/${it.importance}" } ?: "未创建"}"
+    }
+
     private fun pending(ctx: Context): PendingIntent =
         PendingIntent.getBroadcast(
             ctx, 0x5C1,
@@ -53,7 +76,6 @@ object ClassReminder {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    /** 每 5 分钟唤醒检查（后台粗粒度；App 前台另有 1 分钟精确检查） */
     fun schedule(ctx: Context) {
         ensureChannel(ctx)
         try {
@@ -85,7 +107,6 @@ object ClassReminder {
         return h * 60 + m
     }
 
-    /** 今天是否上这门课（dow + 具体周次/单双周） */
     private fun courseActiveToday(c: Course, sch: Schedule): Boolean {
         val weeks = c.weeks
         if (weeks != null && weeks.isNotEmpty()) {
@@ -112,7 +133,6 @@ object ClassReminder {
         if (sch.periods.isEmpty()) return
 
         val cal = Calendar.getInstance()
-        // Calendar: 周日=1 ... 周六=7 → 统一为 周一=1 ... 周日=7
         val dowToday = ((cal.get(Calendar.DAY_OF_WEEK) + 5) % 7) + 1
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val before = sch.remind.minutes.coerceIn(0, 60)
@@ -128,7 +148,7 @@ object ClassReminder {
                     val key = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}-${p.id}"
                     if (prefs.getString(KEY_LAST, "") != key) {
                         prefs.edit().putString(KEY_LAST, key).apply()
-                        notify(ctx, course, p, diff, dowToday)
+                        startCountdown(ctx, course, p, diff)
                     }
                 }
             }
@@ -136,8 +156,8 @@ object ClassReminder {
     }
 
     /**
-     * 立即弹一条提醒（设置页「立即提醒」按钮用）：
-     * 优先用课表里真实的一节课构造，课表为空时用示例数据，便于立刻验证上岛效果。
+     * 立即弹一条提醒（设置页「立即提醒」按钮）：
+     * 优先用课表真实课程，课表为空用示例，便于立刻验证上岛。
      */
     fun notifyTest(ctx: Context) {
         val sch = runCatching {
@@ -148,20 +168,36 @@ object ClassReminder {
         val c = sch?.courses?.firstOrNull { pp -> p != null && pp.period == p.id }
             ?: sch?.courses?.firstOrNull()
         if (p != null && c != null) {
-            notify(ctx, c, p, 5, 0)
+            startCountdown(ctx, c, p, 5)
         } else {
-            notify(
+            startCountdown(
                 ctx,
                 Course(1, 1, "语文", "高二(1)班", 0, null, "王老师"),
                 Period(1, "08:00", "08:45"),
-                5, 0
+                5
             )
         }
     }
 
-    private fun notify(ctx: Context, c: Course, p: Period, diffMin: Int, dowToday: Int) {
+    /** 倒计时式「实时活动」：持续刷新短文本，minutes 分钟后自动收起 */
+    fun startCountdown(ctx: Context, c: Course, p: Period, minutes: Int) {
         ensureChannel(ctx)
-        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        val app = ctx.applicationContext
+        val id = 0x5C0 + p.id
+        scope.launch {
+            var left = minutes.coerceAtLeast(1) * 60
+            while (left > 0) {
+                post(app, id, build(app, c, p, left / 60))
+                delay(20_000L)
+                left -= 20
+            }
+            post(app, id, build(app, c, p, 0))
+            delay(60_000L)
+            runCatching { app.getSystemService(NotificationManager::class.java)?.cancel(id) }
+        }
+    }
+
+    private fun build(ctx: Context, c: Course, p: Period, diffMin: Int): Notification {
         val short = when {
             diffMin <= 0 -> "即将开始"
             diffMin == 1 -> "1分钟后"
@@ -172,7 +208,7 @@ object ClassReminder {
             if (p.name.isNotBlank()) add(p.name)
             if (c.location.isNotBlank()) add("@${c.location}")
             if (c.teacher.isNotBlank()) add(c.teacher)
-        }.joinToString(" · ")
+        }.joinToString(" · ").ifBlank { "上课提醒" }
 
         val intent = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -181,36 +217,36 @@ object ClassReminder {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = Notification.Builder(ctx, CHANNEL_ID)
+        val b = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
-            .setContentText(detail.ifBlank { "上课提醒" })
+            .setContentText(detail)
             .setContentIntent(cpi)
-            .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER)
+            .setOngoing(true)          // 持续通知：上岛的前置条件
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
             .setShowWhen(false)
             .setVibrate(longArrayOf(0, 200, 120, 200))
 
-        // Android 16+：芯片/岛短文本 + 请求提升为持续活动（反射调用，失败静默降级普通通知）
         if (Build.VERSION.SDK_INT >= 36) {
-            try {
+            runCatching {
                 Notification.Builder::class.java
                     .getMethod("setShortCriticalText", CharSequence::class.java)
-                    .invoke(builder, short)
-            } catch (_: Throwable) {
+                    .invoke(b, short)
             }
-            try {
+            runCatching {
                 Notification.Builder::class.java
                     .getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
-                    .invoke(builder, true)
-            } catch (_: Throwable) {
+                    .invoke(b, true)
             }
         }
+        return b.build()
+    }
 
+    private fun post(ctx: Context, id: Int, n: Notification) {
         try {
-            nm.notify(0x5C0 + p.id, builder.build())
+            ctx.getSystemService(NotificationManager::class.java)?.notify(id, n)
         } catch (_: SecurityException) {
-            // 未授予通知权限，静默；UI 侧引导用户开启
         }
     }
 }

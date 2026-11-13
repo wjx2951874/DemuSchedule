@@ -1084,6 +1084,17 @@ private fun DemuShell(
                                 toast("已发送一条测试提醒")
                             }
                         )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                ClassReminder.diagnose(context),
+                                fontSize = 10.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            )
+                        }
                         ArrowPreference(
                             title = "本应用通知设置",
                             summary = "检查「提升通知/实况通知」开关（上岛的关键）",
