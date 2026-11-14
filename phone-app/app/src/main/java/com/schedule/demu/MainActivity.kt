@@ -97,6 +97,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Months
@@ -122,6 +123,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         sync = BandSync(this)
         store = ScheduleStore(File(filesDir, "schedule.json"))
+        // 键盘弹出时不 resize Activity 窗口：否则底层页面（账户卡/课表）会被整页顶上去，
+        // 只剩弹窗自己用 imePadding 跟随键盘 —— 这是"页面跳上去"的真正根因。
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         setContent {
             MiuixTheme(controller = remember { ThemeController(ColorSchemeMode.System) }) {
                 DemuApp(sync, store)
@@ -942,14 +946,36 @@ private fun DemuShell(
                             else "未开通会员 · ${cloudEmail}",
                             onClick = { showAccount = true }
                         )
-                        // 管理后台：紧跟在账户卡下面，同一分组内（DemuSteps 同款位置），仅管理员可见
+                        // 管理后台：账户卡内第二行（细分隔线分隔），仅管理员可见
                         if (cloudToken.isNotEmpty() && cloudIsAdmin) {
-                            Spacer(Modifier.height(8.dp))
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                ArrowPreference(
-                                    title = "管理后台",
-                                    summary = "兑换码 · 概览 · 作废",
-                                    onClick = { showAdmin = true }
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .height(0.6.dp)
+                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showAdmin = true }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("管理后台", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        "兑换码 · 概览 · 作废",
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = MiuixIcons.Regular.ChevronForward,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -1466,6 +1492,7 @@ title = "导入课表",
             Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
+                .imePadding()
         ) {
             // 共享账户模块（demu-account-ui）：全屏 Miuix 二级页，表单直铺
             com.demu.account.ui.DemuAccountScreen(

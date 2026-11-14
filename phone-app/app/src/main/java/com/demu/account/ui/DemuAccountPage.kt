@@ -276,8 +276,20 @@ fun DemuAccountPage(
             var busy by remember { mutableStateOf(false) }
             var oldSending by remember { mutableStateOf(false) }
             var newSending by remember { mutableStateOf(false) }
-            var oldSent by remember { mutableStateOf(false) }
-            var newSent by remember { mutableStateOf(false) }
+            var oldLeft by remember { mutableStateOf(0) }
+            var newLeft by remember { mutableStateOf(0) }
+            LaunchedEffect(oldLeft) {
+                while (oldLeft > 0) {
+                    kotlinx.coroutines.delay(1000)
+                    oldLeft -= 1
+                }
+            }
+            LaunchedEffect(newLeft) {
+                while (newLeft > 0) {
+                    kotlinx.coroutines.delay(1000)
+                    newLeft -= 1
+                }
+            }
             var hint by remember { mutableStateOf("换绑后原邮箱立即失效，一个月只能换一次") }
             DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false }) {
                 Column(
@@ -296,9 +308,9 @@ fun DemuAccountPage(
                         label = "当前邮箱验证码",
                         code = oldCode,
                         onCode = { oldCode = it },
-                        actionText = if (oldSent) "已发送" else "获取",
                         sending = oldSending,
-                        actionEnabled = !busy && !oldSending,
+                        countdown = oldLeft,
+                        actionEnabled = !busy,
                         onSend = {
                             oldSending = true
                             scope.launch {
@@ -307,7 +319,7 @@ fun DemuAccountPage(
                                 } catch (e: Exception) {
                                     e.message ?: "发送失败"
                                 }
-                                oldSent = hint.contains("已发送")
+                                if (hint.contains("已发送") || hint.contains("发送")) oldLeft = 60
                                 oldSending = false
                             }
                         },
@@ -326,9 +338,9 @@ fun DemuAccountPage(
                         label = "新邮箱验证码",
                         code = newCode,
                         onCode = { newCode = it },
-                        actionText = if (newSent) "已发送" else "获取",
                         sending = newSending,
-                        actionEnabled = !busy && !newSending && newEmail.isNotBlank(),
+                        countdown = newLeft,
+                        actionEnabled = !busy && newEmail.isNotBlank(),
                         onSend = {
                             val target = newEmail.trim()
                             if (target.isBlank()) {
@@ -341,7 +353,7 @@ fun DemuAccountPage(
                                     } catch (e: Exception) {
                                         e.message ?: "发送失败"
                                     }
-                                    newSent = hint.contains("已发送")
+                                    if (hint.contains("已发送") || hint.contains("发送")) newLeft = 60
                                     newSending = false
                                 }
                             }
@@ -609,7 +621,7 @@ private fun DemuSheetDialog(
                     .fillMaxWidth()
                     .imePadding()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 44.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(DialogDefaults.backgroundColor())
                     .clickable(
@@ -642,8 +654,8 @@ private fun DemuCodeRow(
     label: String,
     code: String,
     onCode: (String) -> Unit,
-    actionText: String,
     sending: Boolean,
+    countdown: Int,
     actionEnabled: Boolean,
     onSend: () -> Unit,
 ) {
@@ -652,12 +664,6 @@ private fun DemuCodeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TextButton(
-            text = if (sending) "发送中" else actionText,
-            onClick = onSend,
-            enabled = actionEnabled && !sending,
-            modifier = Modifier.width(88.dp).height(52.dp),
-        )
         TextField(
             value = code,
             onValueChange = { v -> onCode(v.filter { it.isDigit() }.take(6)) },
@@ -666,6 +672,37 @@ private fun DemuCodeRow(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
         )
+        val canTap = actionEnabled && !sending && countdown <= 0
+        Box(
+            modifier = Modifier
+                .width(104.dp)
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    if (canTap) MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
+                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = canTap,
+                    onClick = onSend,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = when {
+                    sending -> "发送中…"
+                    countdown > 0 -> "${countdown}s"
+                    else -> "获取验证码"
+                },
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (canTap) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                maxLines = 1,
+            )
+        }
     }
 }
 
