@@ -1521,6 +1521,7 @@ title = "导入课表",
                     cloudToken = newToken
                     prefs.edit().putString("cloud_token", newToken).apply()
                     toast(msg)
+                    msg
                 },
                 onUpdateNickname = { name ->
                     cloudScope.launch {
