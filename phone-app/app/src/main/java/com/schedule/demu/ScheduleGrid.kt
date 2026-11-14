@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 左列节次时间，右侧 7 天网格；每门课按名称哈希取色，连续两行显示课程名 + 地点；
  * 空格显示浅色「+」，点任意格子进入编辑弹窗。
  */
+private val gridDayNames = listOf("一", "二", "三", "四", "五", "六", "日")
+
 private data class CourseTone(val bg: Color, val fg: Color)
 
 private val courseTones = listOf(
@@ -131,7 +134,7 @@ fun ScheduleGridCard(
             // ---------- 表头：周一 … 周日 ----------
             Row(modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.width(42.dp))
-                dayNames.forEachIndexed { i, d ->
+                gridDayNames.forEachIndexed { i, d ->
                     Text(
                         text = "周$d",
                         fontSize = 11.sp,
