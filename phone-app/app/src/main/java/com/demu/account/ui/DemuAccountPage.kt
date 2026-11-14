@@ -493,7 +493,13 @@ fun DemuAccountPage(
             var confirmPwd by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
             var sending by remember { mutableStateOf(false) }
-            var sent by remember { mutableStateOf(false) }
+            var left by remember { mutableStateOf(0) }
+            LaunchedEffect(left) {
+                while (left > 0) {
+                    kotlinx.coroutines.delay(1000)
+                    left -= 1
+                }
+            }
             var hint by remember { mutableStateOf("验证码会发到当前绑定邮箱：" + currentEmail.ifBlank { "-" }) }
             DemuSheetDialog(title = "找回密码", onDismiss = { if (!busy) showResetPwd = false }) {
                 Column(
@@ -511,9 +517,9 @@ fun DemuAccountPage(
                         label = "邮箱验证码",
                         code = code,
                         onCode = { code = it },
-                        actionText = if (sent) "已发送" else "获取",
                         sending = sending,
-                        actionEnabled = !busy && !sending && onSendResetCode != null,
+                        countdown = left,
+                        actionEnabled = !busy && onSendResetCode != null,
                         onSend = {
                             sending = true
                             scope.launch {
@@ -522,7 +528,7 @@ fun DemuAccountPage(
                                 } catch (e: Exception) {
                                     e.message ?: "发送失败"
                                 }
-                                sent = hint.contains("已发送")
+                                if (hint.contains("发送")) left = 60
                                 sending = false
                             }
                         },
