@@ -50,10 +50,10 @@ data class StageOption(
 )
 
 val stageOptions = listOf(
-    StageOption("primary", "小学", "6 节 · 每节 40 分钟 · 课间 15 分钟", 40),
-    StageOption("junior", "初中", "7 节 · 每节 45 分钟 · 通常有早读", 45),
-    StageOption("senior", "高中", "8 节 · 每节 45 分钟 · 可加早晚自习", 45),
-    StageOption("college", "大学", "4 个大节 · 每节 90 分钟 · 两节连排", 90),
+    StageOption("primary", "小学", "", 40),
+    StageOption("junior", "初中", "", 45),
+    StageOption("senior", "高中", "", 45),
+    StageOption("college", "大学", "", 45),
 )
 
 fun stageTitle(key: String): String = stageOptions.firstOrNull { it.key == key }?.title ?: "未设置"
@@ -136,14 +136,16 @@ fun stageTemplate(
             }
         }
         "college" -> {
-            fillSlots(8 * 60, 2, 90, 20).forEachIndexed { i, (s, e) ->
+            // 一小节 minutes 分钟，两小节连排成一大节（一大节 = 2 × minutes）
+            val big = minutes * 2
+            fillSlots(8 * 60, 2, big, 20).forEachIndexed { i, (s, e) ->
                 add(s, e, "第${i + 1}大节")
             }
-            fillSlots(14 * 60, 2, 90, 20).forEachIndexed { i, (s, e) ->
+            fillSlots(14 * 60, 2, big, 20).forEachIndexed { i, (s, e) ->
                 add(s, e, "第${i + 3}大节")
             }
             if (evening) {
-                fillSlots(19 * 60, 1, 90, 10).forEach { (s, e) -> add(s, e, "晚课") }
+                fillSlots(19 * 60, 1, big, 10).forEach { (s, e) -> add(s, e, "晚课") }
             }
         }
         else -> {
@@ -254,7 +256,7 @@ fun StagePickerDialog(
     var morning by remember { mutableStateOf(stage != "college") }
     var noon by remember { mutableStateOf(false) }
     var evening by remember { mutableStateOf(stage == "senior") }
-    val preview = stageTemplate(stage, if (stage == "college") 90 else minutes, morning, noon, evening)
+    val preview = stageTemplate(stage, minutes, morning, noon, evening)
 
     SheetOverlay(
         title = "学段与作息",
@@ -282,11 +284,25 @@ fun StagePickerDialog(
         if (stage == "college") {
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "大学按大节排（90 分钟一档，两节连排）",
+                text = "一小节时长（各校不一样，按你们学校的填；两小节连排为一大节）",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(8.dp))
+            MinutesPicker(listOf(40, 45, 50), minutes) { minutes = it }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "作息形态",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            ChipRow {
+                Chip("午自习", noon) { noon = !noon }
+                Chip("晚课", evening) { evening = !evening }
+            }
         } else {
             Spacer(Modifier.height(16.dp))
             Text(
@@ -329,7 +345,7 @@ fun StagePickerDialog(
         TextButton(
             "应用这套作息",
             onClick = {
-                onApply(stage, if (stage == "college") 90 else minutes, morning, noon, evening)
+                onApply(stage, minutes, morning, noon, evening)
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -339,7 +355,7 @@ fun StagePickerDialog(
             onClick = {
                 onOpenTune(
                     stage,
-                    if (stage == "college") 90 else minutes,
+                    minutes,
                     if (morning) 1 else 0,
                     when (stage) {
                         "primary" -> 6
@@ -433,16 +449,18 @@ private fun tuneBuild(cfg: TuneConfig, prev: List<TuneSlot>? = null): List<TuneS
     }
 
     if (cfg.stage == "college") {
+        // 大学：一小节 classMinutes 分钟，两小节连排成一大节
+        val big = cfg.classMinutes * 2
         var cur = keep("第1大节", cfg.classStart)
         val am = (cfg.classCount + 1) / 2
         repeat(am) { i ->
-            slots.add(TuneSlot("第${i + 1}大节", cur, cfg.classMinutes, cfg.defaultGap))
-            cur += cfg.classMinutes + cfg.defaultGap
+            slots.add(TuneSlot("第${i + 1}大节", cur, big, cfg.defaultGap))
+            cur += big + cfg.defaultGap
         }
         cur = keep("第${am + 1}大节", cfg.afternoonStart)
         repeat(cfg.classCount - am) { i ->
-            slots.add(TuneSlot("第${am + i + 1}大节", cur, cfg.classMinutes, cfg.defaultGap))
-            cur += cfg.classMinutes + cfg.defaultGap
+            slots.add(TuneSlot("第${am + i + 1}大节", cur, big, cfg.defaultGap))
+            cur += big + cfg.defaultGap
         }
     } else {
         var cur = keep("第1节", cfg.classStart)
@@ -849,7 +867,7 @@ fun PeriodTuneDialog(
         mutableStateOf(
             TuneConfig(
                 stage = stage,
-                classMinutes = if (stage == "college") 90 else initialMinutes,
+                classMinutes = if (initialMinutes > 0) initialMinutes else 45,
                 classCount = if (stage == "college") maxOf(2, initialClass.coerceAtMost(6)) else initialClass.coerceIn(4, 12),
                 bigReadCount = if (initialMorning > 0 && stage != "college") 1 else 0,
                 noonCount = if (initialNoon > 0) 1 else 0,
@@ -921,9 +939,11 @@ fun PeriodTuneDialog(
                     )
                 }
 
-                // ---------------- 正课 ----------------
-                SectionLabel("正课")
-                Spacer(Modifier.height(4.dp))
+            }
+
+            // ---------------- 正课 ----------------
+            SectionLabel(if (stage == "college") "大节" else "正课")
+            Spacer(Modifier.height(4.dp))
                 TimeRow(
                     label = "第一节上课时间",
                     value = cfg.classStart,
@@ -931,15 +951,19 @@ fun PeriodTuneDialog(
                     onToggle = { openTime = if (openTime == "class") null else "class" },
                     onChange = { apply(cfg.copy(classStart = it)) },
                 )
-                StepperRow("每天节数", "上午 + 下午", cfg.classCount, 4, 12) {
-                    apply(cfg.copy(classCount = it))
-                }
-                Text(
-                    "每节时长",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                )
-                MinutesPicker(listOf(40, 45, 50), cfg.classMinutes) { apply(cfg.copy(classMinutes = it)) }
+            StepperRow(
+                label = if (stage == "college") "每天大节数" else "每天节数",
+                summary = if (stage == "college") "一小节 ${cfg.classMinutes} 分钟，两小节连排" else "上午 + 下午",
+                value = cfg.classCount,
+                min = if (stage == "college") 2 else 4,
+                max = if (stage == "college") 8 else 12,
+            ) { apply(cfg.copy(classCount = it)) }
+            Text(
+                if (stage == "college") "一小节时长（各校不同，按你们学校填）" else "每节时长",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            )
+            MinutesPicker(listOf(40, 45, 50), cfg.classMinutes) { apply(cfg.copy(classMinutes = it)) }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "课间",
@@ -966,6 +990,7 @@ fun PeriodTuneDialog(
                     onChange = { apply(cfg.copy(afternoonStart = it)) },
                 )
 
+            if (stage != "college") {
                 // ---------------- 大课间 ----------------
                 SectionLabel("上午大课间")
                 ChipRow {

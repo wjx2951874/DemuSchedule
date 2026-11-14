@@ -1013,7 +1013,7 @@ private fun DemuShell(
                         Text(
                             text = if (schedule.stage.isBlank())
                                 "未设置 · 小学 / 初中 / 高中 / 大学"
-                            else "${stageTitle(schedule.stage)} · 每节 ${if (schedule.stage == "college") 90 else prefs.getInt("stage_minutes", 45)} 分钟 · ${schedule.periods.size} 个时段",
+                            else "${stageTitle(schedule.stage)} · 每节 ${prefs.getInt("stage_minutes", 45)} 分钟 · ${schedule.periods.size} 个时段",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                         )
