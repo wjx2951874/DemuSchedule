@@ -233,7 +233,8 @@ fun DemuAccountScreen(
         val scroll = MiuixScrollBehavior()
         if (!embedded) {
             TopAppBar(
-                title = "",
+                title = "Demu 账户",
+                largeTitle = "Demu 账户",
                 scrollBehavior = scroll,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
@@ -258,14 +259,7 @@ fun DemuAccountScreen(
                     .padding(top = 8.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "Demu 账户",
-                    fontSize = 30.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(6.dp))
 
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
