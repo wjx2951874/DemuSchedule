@@ -358,77 +358,85 @@ fun StagePickerDialog(
 }
 
 // ----------------------------------------------------------------------------
-// 自定义作息：改节数 + 滚轮改时间（不输入，只滚）
+// 自定义作息：小早读/早读分开、课间与大课间可调、逐行改时间与时长（全部滚轮）
 // ----------------------------------------------------------------------------
 
-private data class TuneSlot(val name: String, val start: Int, val minutes: Int) {
+private data class TuneSlot(
+    val name: String,
+    val start: Int,
+    val minutes: Int,
+    val gapAfter: Int = 10,
+) {
     val end: Int get() = start + minutes
 }
 
-private fun tuneLabel(name: String, index: Int): String = name
-
 /**
  * 生成自定义作息：
- * 早读（每节 20 分钟）、正课（跨午休自动跳 12:00–14:00）、午自习 40 分钟、晚自习（每节 minutes）。
- * 大学按大节 90 分钟，上午 2 个 + 下午 2 个。
+ * 小早读 15 分钟 → 早读 20 分钟 → 正课（跨午休跳 12:00–14:00，可插大课间）→ 午自习 → 晚自习。
+ * prev 存在时按名称沿用用户已经调过的起始时间。
  */
 private fun tuneBuild(
     stage: String,
     minutes: Int,
     classCount: Int,
-    morningCount: Int,
-    noonCount: Int,
+    smallRead: Boolean,
+    bigRead: Boolean,
+    noon: Boolean,
     eveningCount: Int,
+    defaultGap: Int,
+    bigGapAfter: Int,
+    bigGap: Int,
     prev: List<TuneSlot>? = null,
 ): List<TuneSlot> {
     val slots = mutableListOf<TuneSlot>()
-    fun keepStart(name: String, fallback: Int): Int =
+    fun keep(name: String, fallback: Int): Int =
         prev?.firstOrNull { it.name == name }?.start ?: fallback
 
-    val gap = if (stage == "primary") 15 else 10
-    var cur = 0
-
-    if (morningCount > 0) {
-        cur = keepStart("早读1", 7 * 60 + 30)
-        repeat(morningCount) { i ->
-            val name = if (morningCount == 1) "早读" else "早读${i + 1}"
-            slots.add(TuneSlot(name, cur, 20))
-            cur += 20 + 5
-        }
+    var cur = 7 * 60 + 20
+    if (smallRead) {
+        slots.add(TuneSlot("小早读", keep("小早读", cur), 15, 5))
+        cur += 15 + 5
+    }
+    if (bigRead) {
+        if (!smallRead) cur = maxOf(cur, 7 * 60 + 35)
+        slots.add(TuneSlot("早读", keep("早读", cur), 20, 5))
+        cur += 20 + 5
     }
 
     if (stage == "college") {
-        cur = keepStart("上午大节1", 8 * 60)
+        cur = keep("第1大节", 8 * 60)
         val am = (classCount + 1) / 2
         val pm = classCount - am
         repeat(am) { i ->
-            slots.add(TuneSlot("第${i + 1}大节", cur, 90))
-            cur += 90 + 20
+            slots.add(TuneSlot("第${i + 1}大节", cur, 90, bigGap))
+            cur += 90 + bigGap
         }
-        cur = keepStart("下午大节1", 14 * 60)
+        cur = keep("第${am + 1}大节", 14 * 60)
         repeat(pm) { i ->
-            slots.add(TuneSlot("第${am + i + 1}大节", cur, 90))
-            cur += 90 + 20
+            slots.add(TuneSlot("第${am + i + 1}大节", cur, 90, bigGap))
+            cur += 90 + bigGap
         }
     } else {
-        val classStart = keepStart("第1节", if (stage == "primary") 8 * 60 + 20 else 8 * 60)
-        cur = classStart
+        val base = if (stage == "primary") 8 * 60 + 20 else 8 * 60
+        cur = maxOf(cur, keep("第1节", base))
         repeat(classCount) { i ->
             if (cur in 12 * 60 until 14 * 60) cur = 14 * 60
-            slots.add(TuneSlot("第${i + 1}节", cur, minutes))
+            val gap = if (bigGapAfter > 0 && i + 1 == bigGapAfter) bigGap else defaultGap
+            slots.add(TuneSlot("第${i + 1}节", cur, minutes, gap))
             cur += minutes + gap
         }
     }
 
-    if (noonCount > 0) {
-        slots.add(TuneSlot("午自习", keepStart("午自习", 12 * 60 + 30), 40))
+    if (noon) {
+        slots.add(TuneSlot("午自习", keep("午自习", 12 * 60 + 30), 40, defaultGap))
     }
     if (eveningCount > 0) {
-        cur = keepStart("晚自习1", 19 * 60)
+        cur = keep("晚自习1", maxOf(cur, 19 * 60))
         repeat(eveningCount) { i ->
             val name = if (eveningCount == 1) "晚自习" else "晚自习${i + 1}"
-            slots.add(TuneSlot(name, cur, if (stage == "college") 90 else minutes))
-            cur += (if (stage == "college") 90 else minutes) + 10
+            val mins = if (stage == "college") 90 else minutes
+            slots.add(TuneSlot(name, cur, mins, 10))
+            cur += mins + 10
         }
     }
     return slots.sortedBy { it.start }
@@ -436,6 +444,14 @@ private fun tuneBuild(
 
 private fun tuneToPeriods(slots: List<TuneSlot>): MutableList<Period> =
     slots.mapIndexed { i, s -> Period(i + 1, fmtMinute(s.start), fmtMinute(s.end), s.name) }.toMutableList()
+
+/** 从第 from 行开始，按上一行结束 + 课间顺延 */
+private fun resequence(list: MutableList<TuneSlot>, from: Int) {
+    for (j in (from + 1) until list.size) {
+        val prev = list[j - 1]
+        list[j] = list[j].copy(start = prev.end + prev.gapAfter)
+    }
+}
 
 @Composable
 private fun SectionLabel(text: String) {
@@ -514,8 +530,146 @@ private fun StepperRow(
     }
 }
 
+/** 一行：时段名 + 起止时间，点开改时间/时长/课间 */
+@Composable
+private fun TuneRow(
+    slot: TuneSlot,
+    index: Int,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onStartChange: (Int) -> Unit,
+    onMinutesChange: (Int) -> Unit,
+    onGapChange: (Int) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val primary = MiuixTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (open) primary.copy(alpha = 0.09f) else androidx.compose.ui.graphics.Color.Transparent
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onToggle,
+                )
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = slot.name,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.width(78.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${fmtMinute(slot.start)} – ${fmtMinute(slot.end)}",
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (open) "收起" else "调整",
+                fontSize = 12.sp,
+                color = primary,
+            )
+        }
+        if (open) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NumberPicker(
+                    value = slot.start / 60,
+                    onValueChange = { h -> onStartChange(slot.start + (h - slot.start / 60) * 60) },
+                    range = 0..23,
+                    label = { "%02d".format(it) },
+                    modifier = Modifier.weight(1f),
+                    itemHeight = 34.dp,
+                )
+                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                NumberPicker(
+                    value = (slot.start % 60) / 5,
+                    onValueChange = { m -> onStartChange(slot.start + (m * 5) - (slot.start % 60)) },
+                    range = 0..11,
+                    label = { "%02d".format(it * 5) },
+                    modifier = Modifier.weight(1f),
+                    itemHeight = 34.dp,
+                )
+            }
+            Text(
+                "本节时长",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+            Row(
+                modifier = Modifier.padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(15, 20, 30, 40, 45).forEach { m ->
+                    Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(50, 60, 90).forEach { m ->
+                    Chip("$m", slot.minutes == m) { onMinutesChange(m) }
+                }
+                Spacer(Modifier.width(2.dp))
+            }
+            Text(
+                "课后课间",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            Row(
+                modifier = Modifier.padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(0, 5, 10, 15, 20, 30).forEach { g ->
+                    Chip("$g 分", slot.gapAfter == g) { onGapChange(g) }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    "删除这一行",
+                    onClick = onDelete,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    "改好了",
+                    onClick = onToggle,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
 /**
- * 自定义作息面板：节数步进 + 时长胶囊 + 时间行（点开用滚轮改，不做输入框）。
+ * 自定义作息面板：小早读/早读分开、课间与大课间、逐行滚轮改时间与时长（不做输入框）。
  */
 @Composable
 fun PeriodTuneDialog(
@@ -529,44 +683,98 @@ fun PeriodTuneDialog(
     onDismiss: () -> Unit,
 ) {
     var minutes by remember { mutableStateOf(if (stage == "college") 90 else initialMinutes) }
-    var morning by remember { mutableStateOf(initialMorning) }
+    var smallRead by remember { mutableStateOf(false) }
+    var bigRead by remember { mutableStateOf(initialMorning > 0) }
     var classCount by remember {
         mutableStateOf(
             if (stage == "college") maxOf(2, initialClass.coerceAtMost(6))
             else initialClass.coerceIn(4, 12)
         )
     }
-    var noon by remember { mutableStateOf(initialNoon) }
+    var noon by remember { mutableStateOf(initialNoon > 0) }
     var evening by remember { mutableStateOf(initialEvening) }
-    var slots by remember { mutableStateOf(tuneBuild(stage, minutes, classCount, morning, noon, evening)) }
+    var defaultGap by remember { mutableStateOf(10) }
+    var bigGapAfter by remember { mutableStateOf(0) }
+    var bigGap by remember { mutableStateOf(20) }
+    var slots by remember {
+        mutableStateOf(
+            tuneBuild(stage, minutes, classCount, smallRead, bigRead, noon, evening, defaultGap, bigGapAfter, bigGap)
+        )
+    }
     var editIndex by remember { mutableStateOf<Int?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
 
     fun rebuild() {
-        slots = tuneBuild(stage, minutes, classCount, morning, noon, evening, slots)
+        slots = tuneBuild(
+            stage, minutes, classCount, smallRead, bigRead, noon, evening,
+            defaultGap, bigGapAfter, bigGap, slots
+        )
         if (editIndex != null && editIndex!! >= slots.size) editIndex = null
     }
 
     SheetOverlay(
         title = "自定义作息",
-        summary = "按你们学校实际调节数与时间；点任意一行可以滚轮改时间",
+        summary = "小早读/早读分开，课间和大课间也能单独设；每一行都能滚轮改",
         onDismiss = onDismiss,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 460.dp)
+                .heightIn(max = 470.dp)
                 .verticalScroll(scroll),
         ) {
+            SectionLabel("早读")
+            if (stage != "college") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("小早读 15 分钟", smallRead) { smallRead = !smallRead; rebuild() }
+                    Chip("早读 20 分钟", bigRead) { bigRead = !bigRead; rebuild() }
+                }
+            } else {
+                Text(
+                    "大学没有早读，可在时间列表里手动加一节",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
+            }
+
             SectionLabel("节数")
-            StepperRow("早读", "每节 20 分钟，可 0 节", morning, 0, 3) { morning = it; rebuild() }
             StepperRow("正课", if (stage == "college") "大节，90 分钟" else "上午 + 下午", classCount, 4, if (stage == "college") 6 else 12) {
                 classCount = it; rebuild()
             }
-            StepperRow("午自习", "放在中午 12:30 后", noon, 0, 1) { noon = it; rebuild() }
-            StepperRow("晚自习", "晚读 18:20 起，晚自习 19:00 起", evening, 0, 4) { evening = it; rebuild() }
+            StepperRow("晚自习", "可排到深夜，也能单独改每节时长", evening, 0, 5) {
+                evening = it; rebuild()
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("午自习", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                Chip(if (noon) "有" else "无", noon) { noon = !noon; rebuild() }
+            }
 
             if (stage != "college") {
+                SectionLabel("默认课间")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("10 分钟", defaultGap == 10) { defaultGap = 10; rebuild() }
+                    Chip("15 分钟", defaultGap == 15) { defaultGap = 15; rebuild() }
+                }
+                SectionLabel("大课间")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("没有", bigGapAfter == 0) { bigGapAfter = 0; rebuild() }
+                    Chip("第 2 节后", bigGapAfter == 2) { bigGapAfter = 2; rebuild() }
+                    Chip("第 3 节后", bigGapAfter == 3) { bigGapAfter = 3; rebuild() }
+                }
+                if (bigGapAfter > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(20, 25, 30).forEach { g ->
+                            Chip("$g 分钟", bigGap == g) { bigGap = g; rebuild() }
+                        }
+                    }
+                }
                 SectionLabel("每节课时长")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("40 分钟", minutes == 40) { minutes = 40; rebuild() }
@@ -575,90 +783,52 @@ fun PeriodTuneDialog(
                 }
             }
 
-            SectionLabel("时间")
+            SectionLabel("时间（点任意一行调整）")
             slots.forEachIndexed { i, s ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (editIndex == i) MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
-                            else androidx.compose.ui.graphics.Color.Transparent
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { editIndex = if (editIndex == i) null else i }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = s.name,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.width(76.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${fmtMinute(s.start)} – ${fmtMinute(s.end)}",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = if (editIndex == i) "收起" else "改",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.primary,
-                    )
-                }
-                if (editIndex == i) {
-                    val hour = s.start / 60
-                    val minuteTick = (s.start % 60) / 5
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NumberPicker(
-                            value = hour,
-                            onValueChange = { h ->
-                                val delta = (h - hour) * 60
-                                val list = slots.toMutableList()
-                                list[i] = list[i].copy(start = list[i].start + delta)
-                                slots = list
-                            },
-                            range = 0..23,
-                            label = { "%02d".format(it) },
-                            modifier = Modifier.weight(1f),
-                            itemHeight = 36.dp,
-                        )
-                        Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                        NumberPicker(
-                            value = minuteTick,
-                            onValueChange = { m ->
-                                val delta = (m * 5) - (slots[i].start % 60)
-                                val list = slots.toMutableList()
-                                list[i] = list[i].copy(start = list[i].start + delta)
-                                slots = list
-                            },
-                            range = 0..11,
-                            label = { "%02d".format(it * 5) },
-                            modifier = Modifier.weight(1f),
-                            itemHeight = 36.dp,
-                        )
-                    }
-                    TextButton(
-                        "这行改好了",
-                        onClick = { editIndex = null },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                TuneRow(
+                    slot = s,
+                    index = i,
+                    open = editIndex == i,
+                    onToggle = { editIndex = if (editIndex == i) null else i },
+                    onStartChange = { ns ->
+                        val list = slots.toMutableList()
+                        list[i] = list[i].copy(start = ns)
+                        resequence(list, i)
+                        slots = list
+                    },
+                    onMinutesChange = { m ->
+                        val list = slots.toMutableList()
+                        list[i] = list[i].copy(minutes = m)
+                        resequence(list, i)
+                        slots = list
+                    },
+                    onGapChange = { g ->
+                        val list = slots.toMutableList()
+                        list[i] = list[i].copy(gapAfter = g)
+                        resequence(list, i)
+                        slots = list
+                    },
+                    onDelete = {
+                        val list = slots.toMutableList()
+                        list.removeAt(i)
+                        if (i > 0) resequence(list, i - 1) else if (list.isNotEmpty()) resequence(list, 0)
+                        slots = list
+                        editIndex = null
+                    },
+                )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                "＋ 在最后加一节（40 分钟）",
+                onClick = {
+                    val last = slots.lastOrNull()
+                    val start = (last?.end ?: (19 * 60)) + (last?.gapAfter ?: 10)
+                    slots = slots + TuneSlot("自定义时段", start, 40, 10)
+                    editIndex = slots.lastIndex
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
         }
 
         Spacer(Modifier.height(8.dp))
