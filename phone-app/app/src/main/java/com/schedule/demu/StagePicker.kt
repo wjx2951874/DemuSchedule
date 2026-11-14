@@ -259,13 +259,7 @@ fun StagePickerDialog(
         )
         Spacer(Modifier.height(12.dp))
         TextButton(
-            "就用这套（之后还能改）",
-            onClick = { onApply(stage, minutes, morning, false, evening) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(10.dp))
-        TextButton(
-            "自定义作息：节数 / 时长 / 早读 / 大课间 / 晚自习",
+            "下一步：设置早读 / 上课时间 / 晚自习",
             onClick = {
                 onOpenTune(
                     stage,
@@ -276,6 +270,12 @@ fun StagePickerDialog(
                     defaultEveningOf(stage),
                 )
             },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            "直接用这套推荐作息",
+            onClick = { onApply(stage, minutes, morning, false, evening) },
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
