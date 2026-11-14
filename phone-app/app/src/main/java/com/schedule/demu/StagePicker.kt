@@ -358,7 +358,7 @@ fun StagePickerDialog(
 }
 
 // ----------------------------------------------------------------------------
-// 自定义作息：小早读/早读分开、课间与大课间可调、逐行改时间与时长（全部滚轮）
+// 自定义作息：早读/正课/午自习/晚自习各自独立的时长与课间，逐行可改、可增删
 // ----------------------------------------------------------------------------
 
 private data class TuneSlot(
@@ -370,73 +370,76 @@ private data class TuneSlot(
     val end: Int get() = start + minutes
 }
 
+private data class TuneConfig(
+    val stage: String = "senior",
+    val classMinutes: Int = 45,
+    val classCount: Int = 8,
+    val smallRead: Boolean = false,
+    val bigRead: Boolean = true,
+    val noon: Boolean = false,
+    val noonMinutes: Int = 40,
+    val eveningCount: Int = 0,
+    val eveningMinutes: Int = 45,
+    val eveningGap: Int = 10,
+    val defaultGap: Int = 10,
+    val bigGapAfter: Int = 0,
+    val bigGap: Int = 20,
+    val afternoonStart: Int = 14 * 60,
+)
+
 /**
- * 生成自定义作息：
- * 小早读 15 分钟 → 早读 20 分钟 → 正课（跨午休跳 12:00–14:00，可插大课间）→ 午自习 → 晚自习。
+ * 按配置生成时段：每个区块（早读 / 正课 / 午自习 / 晚自习）都有自己的时长与课间。
  * prev 存在时按名称沿用用户已经调过的起始时间。
  */
-private fun tuneBuild(
-    stage: String,
-    minutes: Int,
-    classCount: Int,
-    smallRead: Boolean,
-    bigRead: Boolean,
-    noon: Boolean,
-    eveningCount: Int,
-    defaultGap: Int,
-    bigGapAfter: Int,
-    bigGap: Int,
-    prev: List<TuneSlot>? = null,
-): List<TuneSlot> {
+private fun tuneBuild(cfg: TuneConfig, prev: List<TuneSlot>? = null): List<TuneSlot> {
     val slots = mutableListOf<TuneSlot>()
     fun keep(name: String, fallback: Int): Int =
         prev?.firstOrNull { it.name == name }?.start ?: fallback
 
     var cur = 7 * 60 + 20
-    if (smallRead) {
+    if (cfg.smallRead) {
         slots.add(TuneSlot("小早读", keep("小早读", cur), 15, 5))
         cur += 15 + 5
     }
-    if (bigRead) {
-        if (!smallRead) cur = maxOf(cur, 7 * 60 + 35)
+    if (cfg.bigRead) {
+        if (!cfg.smallRead) cur = maxOf(cur, 7 * 60 + 35)
         slots.add(TuneSlot("早读", keep("早读", cur), 20, 5))
         cur += 20 + 5
     }
 
-    if (stage == "college") {
+    if (cfg.stage == "college") {
         cur = keep("第1大节", 8 * 60)
-        val am = (classCount + 1) / 2
-        val pm = classCount - am
+        val am = (cfg.classCount + 1) / 2
+        val pm = cfg.classCount - am
         repeat(am) { i ->
-            slots.add(TuneSlot("第${i + 1}大节", cur, 90, bigGap))
-            cur += 90 + bigGap
+            slots.add(TuneSlot("第${i + 1}大节", cur, 90, cfg.bigGap))
+            cur += 90 + cfg.bigGap
         }
-        cur = keep("第${am + 1}大节", 14 * 60)
+        cur = keep("第${am + 1}大节", cfg.afternoonStart)
         repeat(pm) { i ->
-            slots.add(TuneSlot("第${am + i + 1}大节", cur, 90, bigGap))
-            cur += 90 + bigGap
+            slots.add(TuneSlot("第${am + i + 1}大节", cur, 90, cfg.bigGap))
+            cur += 90 + cfg.bigGap
         }
     } else {
-        val base = if (stage == "primary") 8 * 60 + 20 else 8 * 60
+        val base = if (cfg.stage == "primary") 8 * 60 + 20 else 8 * 60
         cur = maxOf(cur, keep("第1节", base))
-        repeat(classCount) { i ->
-            if (cur in 12 * 60 until 14 * 60) cur = 14 * 60
-            val gap = if (bigGapAfter > 0 && i + 1 == bigGapAfter) bigGap else defaultGap
-            slots.add(TuneSlot("第${i + 1}节", cur, minutes, gap))
-            cur += minutes + gap
+        repeat(cfg.classCount) { i ->
+            if (cur in 12 * 60 until cfg.afternoonStart) cur = cfg.afternoonStart
+            val gap = if (cfg.bigGapAfter > 0 && i + 1 == cfg.bigGapAfter) cfg.bigGap else cfg.defaultGap
+            slots.add(TuneSlot("第${i + 1}节", cur, cfg.classMinutes, gap))
+            cur += cfg.classMinutes + gap
         }
     }
 
-    if (noon) {
-        slots.add(TuneSlot("午自习", keep("午自习", 12 * 60 + 30), 40, defaultGap))
+    if (cfg.noon) {
+        slots.add(TuneSlot("午自习", keep("午自习", 12 * 60 + 30), cfg.noonMinutes, cfg.defaultGap))
     }
-    if (eveningCount > 0) {
+    if (cfg.eveningCount > 0) {
         cur = keep("晚自习1", maxOf(cur, 19 * 60))
-        repeat(eveningCount) { i ->
-            val name = if (eveningCount == 1) "晚自习" else "晚自习${i + 1}"
-            val mins = if (stage == "college") 90 else minutes
-            slots.add(TuneSlot(name, cur, mins, 10))
-            cur += mins + 10
+        repeat(cfg.eveningCount) { i ->
+            val name = if (cfg.eveningCount == 1) "晚自习" else "晚自习${i + 1}"
+            slots.add(TuneSlot(name, cur, cfg.eveningMinutes, cfg.eveningGap))
+            cur += cfg.eveningMinutes + cfg.eveningGap
         }
     }
     return slots.sortedBy { it.start }
@@ -530,11 +533,24 @@ private fun StepperRow(
     }
 }
 
+@Composable
+private fun ChipsRow(
+    values: List<Int>,
+    current: Int,
+    suffix: String = " 分",
+    onPick: (Int) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        values.forEach { v ->
+            Chip("$v$suffix", current == v) { onPick(v) }
+        }
+    }
+}
+
 /** 一行：时段名 + 起止时间，点开改时间/时长/课间 */
 @Composable
 private fun TuneRow(
     slot: TuneSlot,
-    index: Int,
     open: Boolean,
     onToggle: () -> Unit,
     onStartChange: (Int) -> Unit,
@@ -619,7 +635,7 @@ private fun TuneRow(
                 modifier = Modifier.padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                listOf(15, 20, 30, 40, 45).forEach { m ->
+                listOf(15, 20, 25, 30).forEach { m ->
                     Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
                 }
             }
@@ -628,10 +644,9 @@ private fun TuneRow(
                 modifier = Modifier.padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                listOf(50, 60, 90).forEach { m ->
-                    Chip("$m", slot.minutes == m) { onMinutesChange(m) }
+                listOf(40, 45, 50, 90).forEach { m ->
+                    Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
                 }
-                Spacer(Modifier.width(2.dp))
             }
             Text(
                 "课后课间",
@@ -653,23 +668,17 @@ private fun TuneRow(
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(
-                    "删除这一行",
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    "改好了",
-                    onClick = onToggle,
-                    modifier = Modifier.weight(1f),
-                )
+                TextButton("删除这一行", onClick = onDelete, modifier = Modifier.weight(1f))
+                TextButton("改好了", onClick = onToggle, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 /**
- * 自定义作息面板：小早读/早读分开、课间与大课间、逐行滚轮改时间与时长（不做输入框）。
+ * 自定义作息面板。
+ * 早读 / 正课 / 午自习 / 晚自习 是四个独立区块，各自有节数、时长、课间；
+ * 所有时间都用滚轮改，不用键盘输入。列表里还能单独删行、加行。
  */
 @Composable
 fun PeriodTuneDialog(
@@ -682,39 +691,33 @@ fun PeriodTuneDialog(
     onApply: (List<Period>, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var minutes by remember { mutableStateOf(if (stage == "college") 90 else initialMinutes) }
-    var smallRead by remember { mutableStateOf(false) }
-    var bigRead by remember { mutableStateOf(initialMorning > 0) }
-    var classCount by remember {
+    var cfg by remember {
         mutableStateOf(
-            if (stage == "college") maxOf(2, initialClass.coerceAtMost(6))
-            else initialClass.coerceIn(4, 12)
+            TuneConfig(
+                stage = stage,
+                classMinutes = if (stage == "college") 90 else initialMinutes,
+                classCount = if (stage == "college") maxOf(2, initialClass.coerceAtMost(6)) else initialClass.coerceIn(4, 12),
+                smallRead = false,
+                bigRead = initialMorning > 0 && stage != "college",
+                noon = initialNoon > 0,
+                eveningCount = initialEvening,
+                eveningMinutes = if (stage == "college") 90 else initialMinutes,
+            )
         )
     }
-    var noon by remember { mutableStateOf(initialNoon > 0) }
-    var evening by remember { mutableStateOf(initialEvening) }
-    var defaultGap by remember { mutableStateOf(10) }
-    var bigGapAfter by remember { mutableStateOf(0) }
-    var bigGap by remember { mutableStateOf(20) }
-    var slots by remember {
-        mutableStateOf(
-            tuneBuild(stage, minutes, classCount, smallRead, bigRead, noon, evening, defaultGap, bigGapAfter, bigGap)
-        )
-    }
+    var slots by remember { mutableStateOf(tuneBuild(cfg)) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
 
-    fun rebuild() {
-        slots = tuneBuild(
-            stage, minutes, classCount, smallRead, bigRead, noon, evening,
-            defaultGap, bigGapAfter, bigGap, slots
-        )
+    fun apply(newCfg: TuneConfig) {
+        cfg = newCfg
+        slots = tuneBuild(newCfg, slots)
         if (editIndex != null && editIndex!! >= slots.size) editIndex = null
     }
 
     SheetOverlay(
         title = "自定义作息",
-        summary = "小早读/早读分开，课间和大课间也能单独设；每一行都能滚轮改",
+        summary = "早读 / 正课 / 午自习 / 晚自习 各自设时长和课间；时间全部滚轮改",
         onDismiss = onDismiss,
     ) {
         Column(
@@ -723,71 +726,98 @@ fun PeriodTuneDialog(
                 .heightIn(max = 470.dp)
                 .verticalScroll(scroll),
         ) {
-            SectionLabel("早读")
             if (stage != "college") {
+                SectionLabel("早读")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("小早读 15 分钟", smallRead) { smallRead = !smallRead; rebuild() }
-                    Chip("早读 20 分钟", bigRead) { bigRead = !bigRead; rebuild() }
+                    Chip("小早读 15 分", cfg.smallRead) { apply(cfg.copy(smallRead = !cfg.smallRead)) }
+                    Chip("早读 20 分", cfg.bigRead) { apply(cfg.copy(bigRead = !cfg.bigRead)) }
                 }
-            } else {
+
+                SectionLabel("正课")
+                StepperRow("每天节数", "上午 + 下午", cfg.classCount, 4, 12) {
+                    apply(cfg.copy(classCount = it))
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "大学没有早读，可在时间列表里手动加一节",
+                    "每节时长",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-            }
-
-            SectionLabel("节数")
-            StepperRow("正课", if (stage == "college") "大节，90 分钟" else "上午 + 下午", classCount, 4, if (stage == "college") 6 else 12) {
-                classCount = it; rebuild()
-            }
-            StepperRow("晚自习", "可排到深夜，也能单独改每节时长", evening, 0, 5) {
-                evening = it; rebuild()
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("午自习", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.weight(1f))
-                Chip(if (noon) "有" else "无", noon) { noon = !noon; rebuild() }
-            }
-
-            if (stage != "college") {
-                SectionLabel("默认课间")
+                ChipsRow(listOf(40, 45, 50), cfg.classMinutes) { apply(cfg.copy(classMinutes = it)) }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "课间",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
+                ChipsRow(listOf(10, 15), cfg.defaultGap) { apply(cfg.copy(defaultGap = it)) }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "大课间",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("10 分钟", defaultGap == 10) { defaultGap = 10; rebuild() }
-                    Chip("15 分钟", defaultGap == 15) { defaultGap = 15; rebuild() }
+                    Chip("没有", cfg.bigGapAfter == 0) { apply(cfg.copy(bigGapAfter = 0)) }
+                    Chip("第 2 节后", cfg.bigGapAfter == 2) { apply(cfg.copy(bigGapAfter = 2)) }
+                    Chip("第 3 节后", cfg.bigGapAfter == 3) { apply(cfg.copy(bigGapAfter = 3)) }
                 }
-                SectionLabel("大课间")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("没有", bigGapAfter == 0) { bigGapAfter = 0; rebuild() }
-                    Chip("第 2 节后", bigGapAfter == 2) { bigGapAfter = 2; rebuild() }
-                    Chip("第 3 节后", bigGapAfter == 3) { bigGapAfter = 3; rebuild() }
-                }
-                if (bigGapAfter > 0) {
+                if (cfg.bigGapAfter > 0) {
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(20, 25, 30).forEach { g ->
-                            Chip("$g 分钟", bigGap == g) { bigGap = g; rebuild() }
-                        }
+                    ChipsRow(listOf(20, 25, 30), cfg.bigGap) { apply(cfg.copy(bigGap = it)) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "下午第一节",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(13 * 60 + 30, 14 * 60, 14 * 60 + 30).forEach { t ->
+                        Chip(fmtMinute(t), cfg.afternoonStart == t) { apply(cfg.copy(afternoonStart = t)) }
                     }
                 }
-                SectionLabel("每节课时长")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("40 分钟", minutes == 40) { minutes = 40; rebuild() }
-                    Chip("45 分钟", minutes == 45) { minutes = 45; rebuild() }
-                    Chip("50 分钟", minutes == 50) { minutes = 50; rebuild() }
-                }
+            }
+
+            SectionLabel("午自习")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("没有", !cfg.noon) { apply(cfg.copy(noon = false)) }
+                Chip("有", cfg.noon) { apply(cfg.copy(noon = true)) }
+            }
+            if (cfg.noon) {
+                Spacer(Modifier.height(8.dp))
+                ChipsRow(listOf(30, 40, 45), cfg.noonMinutes) { apply(cfg.copy(noonMinutes = it)) }
+            }
+
+            SectionLabel("晚自习")
+            StepperRow(
+                "每天节数",
+                "晚自习可以比正课短、课间也更短",
+                cfg.eveningCount, 0, 5,
+            ) { apply(cfg.copy(eveningCount = it)) }
+            if (cfg.eveningCount > 0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "每节时长",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
+                ChipsRow(listOf(25, 30, 40, 45, 50), cfg.eveningMinutes) { apply(cfg.copy(eveningMinutes = it)) }
+            }
+            if (cfg.eveningCount > 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "课间",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                )
+                ChipsRow(listOf(0, 5, 10, 15), cfg.eveningGap) { apply(cfg.copy(eveningGap = it)) }
             }
 
             SectionLabel("时间（点任意一行调整）")
             slots.forEachIndexed { i, s ->
                 TuneRow(
                     slot = s,
-                    index = i,
                     open = editIndex == i,
                     onToggle = { editIndex = if (editIndex == i) null else i },
                     onStartChange = { ns ->
@@ -841,7 +871,7 @@ fun PeriodTuneDialog(
         Spacer(Modifier.height(10.dp))
         TextButton(
             "应用这套作息",
-            onClick = { onApply(tuneToPeriods(slots), minutes) },
+            onClick = { onApply(tuneToPeriods(slots), cfg.classMinutes) },
             modifier = Modifier.fillMaxWidth(),
         )
     }
