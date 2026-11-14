@@ -82,7 +82,6 @@ fun courseVisibleIn(course: Course, week: Int?, weekType: Int): Boolean {
     }
 }
 
-@Composable
 /** 节次列显示名：早读/小早读/午自习/晚自习用名字，普通正课仍用序号 */
 fun periodShortName(p: Period): String {
     val n = p.name.trim()
@@ -92,6 +91,7 @@ fun periodShortName(p: Period): String {
     return if (n.length <= 4) n else n.take(4)
 }
 
+@Composable
 fun ScheduleGridCard(
     schedule: Schedule,
     viewWeek: Int?,
