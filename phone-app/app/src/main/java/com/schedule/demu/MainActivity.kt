@@ -1516,6 +1516,12 @@ title = "导入课表",
                         vipExpire = cloudVipExpire,
                     )
                 },
+                onChangePassword = { oldPwd, newPwd ->
+                    val (newToken, msg) = CloudApi.changePassword(cloudToken, oldPwd, newPwd)
+                    cloudToken = newToken
+                    prefs.edit().putString("cloud_token", newToken).apply()
+                    toast(msg)
+                },
                 onUpdateNickname = { name ->
                     cloudScope.launch {
                         try {

@@ -227,6 +227,20 @@ object CloudApi {
             )
         }
 
+    /** 修改密码：成功后旧 token 全部失效，返回新 token（需替换本地保存的 token） */
+    suspend fun changePassword(token: String, oldPassword: String, newPassword: String): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("oldPassword", oldPassword)
+                .put("newPassword", newPassword)
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/change-password", body.toString(), token)
+            throwIfError(c, t)
+            val o = JSONObject(t)
+            val newToken = o.optString("token", "")
+            if (newToken.isBlank()) throw CloudException("服务器未返回新凭证，请重新登录")
+            newToken to o.optString("message", "密码已更新")
+        }
+
     // ---------- 业务（DemuCloud，Bearer JWT） ----------
     suspend fun bizMe(token: String): Pair<JSONObject, Boolean> = withContext(Dispatchers.IO) {
         // 返回 (user 对象, 是否 VIP)
