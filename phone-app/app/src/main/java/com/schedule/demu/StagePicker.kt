@@ -34,6 +34,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.unit.Dp
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.NumberPicker
 
 /** 学段定义：决定推荐的节次数、每节时长与作息形态 */
@@ -603,26 +608,23 @@ private fun TuneRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NumberPicker(
-                    value = slot.start / 60,
-                    onValueChange = { h -> onStartChange(slot.start + (h - slot.start / 60) * 60) },
-                    range = 0..23,
+                WheelColumn(
+                    values = (0..23).toList(),
+                    selected = slot.start / 60,
                     label = { "%02d".format(it) },
+                    onSelect = { h -> onStartChange(slot.start + (h - slot.start / 60) * 60) },
                     modifier = Modifier.weight(1f),
-                    itemHeight = 34.dp,
                 )
-                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                NumberPicker(
-                    value = (slot.start % 60) / 5,
-                    onValueChange = { m -> onStartChange(slot.start + (m * 5) - (slot.start % 60)) },
-                    range = 0..11,
+                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+                WheelColumn(
+                    values = (0..11).toList(),
+                    selected = (slot.start % 60) / 5,
                     label = { "%02d".format(it * 5) },
+                    onSelect = { m -> onStartChange(slot.start + (m * 5) - (slot.start % 60)) },
                     modifier = Modifier.weight(1f),
-                    itemHeight = 34.dp,
                 )
             }
             Text(
@@ -705,6 +707,8 @@ fun PeriodTuneDialog(
             )
         )
     }
+    var customGapOpen by remember { mutableStateOf(false) }
+    val bigGapText = androidx.compose.foundation.text.input.rememberTextFieldState("")
     var slots by remember { mutableStateOf(tuneBuild(cfg)) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
@@ -764,7 +768,39 @@ fun PeriodTuneDialog(
                 }
                 if (cfg.bigGapAfter > 0) {
                     Spacer(Modifier.height(8.dp))
-                    ChipsRow(listOf(20, 25, 30), cfg.bigGap) { apply(cfg.copy(bigGap = it)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(20, 25, 30).forEach { g ->
+                            Chip("$g 分", cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(50, 55, 60).forEach { g ->
+                            Chip("$g 分", cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
+                        }
+                        Chip("自定义", customGapOpen) { customGapOpen = !customGapOpen }
+                    }
+                    if (customGapOpen) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextField(
+                                state = bigGapText,
+                                label = "大课间分钟数",
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(
+                                "确定",
+                                onClick = {
+                                    val v = (bigGapText.text.toString().toIntOrNull() ?: 0).coerceIn(0, 180)
+                                    if (v > 0) {
+                                        apply(cfg.copy(bigGap = v))
+                                        customGapOpen = false
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -873,6 +909,97 @@ fun PeriodTuneDialog(
             "应用这套作息",
             onClick = { onApply(tuneToPeriods(slots), cfg.classMinutes) },
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * 小米风的滚轮：5 行可见，中间一行主色淡底高亮 + 字号放大，上下用背景色渐变淡出，
+ * 松手吸附到整行（snap fling），循环滚动。比默认数字列表更像原生选择器。
+ */
+@Composable
+private fun WheelColumn(
+    values: List<Int>,
+    selected: Int,
+    label: (Int) -> String,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    itemHeight: androidx.compose.ui.unit.Dp = 36.dp,
+    visible: Int = 5,
+) {
+    val primary = MiuixTheme.colorScheme.primary
+    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    val count = values.size
+    val loops = if (count > 1) ((visible * 10 / count) + 3).coerceAtLeast(3) else 1
+    val allItems = remember(values, loops) { List(count * loops) { values[it % count] } }
+    val seed = remember(values) { values.indexOf(selected).let { if (it < 0) 0 else it } }
+    val state = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = (count * loops / 2 + seed - visible / 2).coerceAtLeast(0)
+    )
+    val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state)
+    val centerIndex by remember {
+        androidx.compose.runtime.derivedStateOf {
+            val info = state.layoutInfo
+            if (info.visibleItemsInfo.isEmpty()) 0
+            else {
+                val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - center) }?.index ?: 0
+            }
+        }
+    }
+    LaunchedEffect(state.isScrollInProgress) {
+        if (!state.isScrollInProgress) {
+            val v = allItems.getOrNull(centerIndex) ?: return@LaunchedEffect
+            if (v != selected) onSelect(v)
+        }
+    }
+    Box(modifier = modifier.height(itemHeight * visible.toFloat())) {
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(itemHeight)
+                .padding(horizontal = 6.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(primary.copy(alpha = 0.12f))
+        )
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = state,
+            flingBehavior = fling,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = itemHeight * (visible / 2).toFloat()),
+        ) {
+            items(allItems.size) { i ->
+                val isCenter = i == centerIndex
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label(allItems[i]),
+                        fontSize = if (isCenter) 17.sp else 13.sp,
+                        fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isCenter) primary
+                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.42f),
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(itemHeight)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f))))
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(itemHeight)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg)))
         )
     }
 }
