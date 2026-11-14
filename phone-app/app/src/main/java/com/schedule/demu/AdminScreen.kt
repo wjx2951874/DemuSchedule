@@ -56,6 +56,7 @@ fun AdminScreen(
     token: String,
     onBack: () -> Unit,
     onMessage: (String) -> Unit,
+    onAuthExpired: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val bar = MiuixScrollBehavior()
@@ -78,6 +79,8 @@ fun AdminScreen(
             try {
                 overview = CloudApi.adminOverview(token)
                 codes = CloudApi.adminCodes(token, status)
+            } catch (e: CloudAuthExpired) {
+                onAuthExpired()
             } catch (e: Exception) {
                 onMessage(e.message ?: "加载失败")
             }
@@ -169,6 +172,8 @@ fun AdminScreen(
                                     generated = made.joinToString("\n")
                                     onMessage("已生成 ${made.size} 个兑换码")
                                     reload()
+                                } catch (e: CloudAuthExpired) {
+                                    onAuthExpired()
                                 } catch (e: Exception) {
                                     onMessage(e.message ?: "生成失败")
                                 }
@@ -280,6 +285,8 @@ fun AdminScreen(
                                                     CloudApi.adminSetCodeDisabled(token, listOf(c.code), !c.disabled)
                                                     onMessage(if (c.disabled) "已恢复" else "已作废")
                                                     reload()
+                                                } catch (e: CloudAuthExpired) {
+                                                    onAuthExpired()
                                                 } catch (e: Exception) {
                                                     onMessage(e.message ?: "操作失败")
                                                 }

@@ -86,13 +86,23 @@ async function authAdmin(request, env) {
   const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!token) return { error: fail('未登录', 401) };
   try {
-    const r = await fetch(AUTH_BASE + '/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
-    if (!r.ok) return { error: fail('登录已过期，请重新登录', 401) };
+    // 认证服务偶发冷启动超时，重试一次；只有真正 401 才算登录过期，5xx/网络错误不能踢人下线
+    let r = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      r = await fetch(AUTH_BASE + '/api/auth/me', {
+        headers: { Authorization: 'Bearer ' + token },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (r.status < 500) break;
+    }
+    if (r.status === 401) return { error: fail('登录已过期，请重新登录', 401) };
+    if (r.status === 403) return { error: fail('账户权限不足', 403) };
+    if (!r.ok) return { error: fail('认证服务暂时不可用（HTTP ' + r.status + '），请稍后再试', 502) };
     const me = await r.json();
     if (!me || me.is_admin !== true) return { error: fail('需要管理员权限', 403) };
     return { user: { id: me.id, email: me.email || '', username: me.username || '', nickname: me.nickname || '' } };
   } catch (e) {
-    return { error: fail('认证服务不可用：' + e.message, 502) };
+    return { error: fail('认证服务暂时不可用（' + (e && e.message ? e.message : '网络异常') + '），请稍后再试', 502) };
   }
 }
 

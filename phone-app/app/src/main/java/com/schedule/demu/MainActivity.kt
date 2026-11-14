@@ -467,13 +467,25 @@ private fun DemuShell(
         }
     }
 
-    fun clearCloud() {
+    fun clearCloud(silent: Boolean = false) {
         cloudToken = ""; cloudEmail = ""; cloudUsername = ""; cloudNickname = ""
-        cloudAvatar = ""; cloudCreatedAt = ""
+        cloudAvatar = ""; cloudCreatedAt = ""; cloudIsAdmin = false
         cloudVip = false; cloudVipExpire = 0L
         prefs.edit().remove("cloud_token").remove("cloud_email").remove("cloud_username")
-            .remove("cloud_nickname").remove("cloud_vip").remove("cloud_vip_expire").apply()
-        toast("已退出登录")
+            .remove("cloud_nickname").remove("cloud_avatar").remove("cloud_created_at")
+            .remove("cloud_vip").remove("cloud_vip_expire")
+            .putBoolean("cloud_is_admin", false).apply()
+        if (!silent) toast("已退出登录")
+    }
+
+    /** 凭证失效：本地立即退出登录态，关掉所有依赖账户的页面，直接回登录页 */
+    fun sessionExpired() {
+        clearCloud(silent = true)
+        showAdmin = false
+        showAccount = false
+        showActivate = false
+        toast("登录已过期，请重新登录")
+        showLogin = true
     }
     val semesterStartState = remember(schedule.semesterStart) { TextFieldState(schedule.semesterStart ?: "") }
 
@@ -1640,7 +1652,8 @@ title = "导入课表",
             AdminScreen(
                 token = cloudToken,
                 onBack = { showAdmin = false },
-                onMessage = { toast(it) }
+                onMessage = { toast(it) },
+                onAuthExpired = { sessionExpired() }
             )
         }
     }

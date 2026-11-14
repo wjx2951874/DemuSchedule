@@ -22,6 +22,9 @@ import java.net.URL
 
 class CloudException(message: String) : Exception(message)
 
+/** 凭证失效（401）：调用方应清掉本地登录态并回到登录页 */
+class CloudAuthExpired(message: String) : CloudException(message)
+
 data class CloudLogin(
     val token: String,
     val email: String,
@@ -100,6 +103,7 @@ object CloudApi {
             else null
         } catch (_: Exception) { null }
         if (code in 200..299) return
+        if (code == 401) throw CloudAuthExpired(msg ?: "登录已过期，请重新登录")
         throw CloudException(msg ?: "请求失败（HTTP $code）")
     }
 
