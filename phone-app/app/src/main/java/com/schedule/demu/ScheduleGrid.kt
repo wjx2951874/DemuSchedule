@@ -83,6 +83,15 @@ fun courseVisibleIn(course: Course, week: Int?, weekType: Int): Boolean {
 }
 
 @Composable
+/** 节次列显示名：早读/小早读/午自习/晚自习用名字，普通正课仍用序号 */
+fun periodShortName(p: Period): String {
+    val n = p.name.trim()
+    if (n.isEmpty()) return p.id.toString()
+    if (n.startsWith("第") && n.endsWith("节")) return p.id.toString()
+    if (n.startsWith("第") && n.endsWith("大节")) return "大${p.id}"
+    return if (n.length <= 4) n else n.take(4)
+}
+
 fun ScheduleGridCard(
     schedule: Schedule,
     viewWeek: Int?,
@@ -176,13 +185,16 @@ fun ScheduleGridCard(
                 ) {
                     // 节次列
                     Column(
-                        modifier = Modifier.width(42.dp),
+                        modifier = Modifier.width(48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = p.id.toString(),
-                            fontSize = 13.sp,
+                            text = periodShortName(p),
+                            fontSize = if (p.name.isNotBlank()) 11.5.sp else 13.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
                         )
                         Text(
                             text = p.start,
