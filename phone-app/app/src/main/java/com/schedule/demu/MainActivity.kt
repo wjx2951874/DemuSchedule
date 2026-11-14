@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -394,6 +395,10 @@ private fun DemuShell(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var showAdmin by remember { mutableStateOf(false) }
+    var showScheduleSettings by remember { mutableStateOf(false) }
+    var viewWeek by remember {
+        mutableStateOf(schedule.semesterStart?.let { runCatching { AbWeek.currentWeek(it) }.getOrNull() })
+    }
     val cloudScope = rememberCoroutineScope()
 
     // 启动时刷新账户资料：头像/昵称/注册时间从 /api/auth/me 拉一次（本地只做缓存）
@@ -804,142 +809,42 @@ private fun DemuShell(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            // ---------- 单双周（AB 周） ----------
-            SmallTitle("单双周（AB 周）")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(14.dp)) {
-                val weekModes = listOf("auto" to "自动", "a" to "强制单周", "b" to "强制双周")
-                TabRow(
-                    tabs = weekModes.map { it.second },
-                    selectedTabIndex = weekModes.indexOfFirst { it.first == weekMode }.coerceAtLeast(0),
-                    height = 32.dp,
-                    onTabSelected = { idx ->
-                        weekMode = weekModes[idx].first
-                        prefs.edit().putString("week_mode", weekMode).apply()
-                        save(schedule.copy())
-                    }
-                )
-                Spacer(Modifier.height(10.dp))
-                TextField(
-                    state = semesterStartState,
-                    label = "学期起始日（周一，格式 2026-02-23）",
-                    insideMargin = DpSize(12.dp, 6.dp),
+            // ---------- 课表（周视图网格，参照主流开源课表） ----------
+            ScheduleGridCard(
+                schedule = schedule,
+                viewWeek = viewWeek,
+                onWeekPrev = {
+                    val base = viewWeek ?: schedule.curWeek
+                    if (base == null) toast("先设置学期起始日") else if (base <= 1) toast("已经是第一周") else viewWeek = base - 1
+                },
+                onWeekNext = {
+                    val base = viewWeek ?: schedule.curWeek
+                    if (base == null) toast("先设置学期起始日") else viewWeek = base + 1
+                },
+                onSettings = { showScheduleSettings = true },
+                onEditCell = { d, p -> editCell = Pair(d, p) }
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    "节次时间", onClick = { showPeriods = true },
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                     textStyle = MiuixTheme.textStyles.body2,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton("设为本周一", onClick = {
-                        val c = Calendar.getInstance()
-                        c.add(Calendar.DAY_OF_YEAR, -(c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
-                        semesterStartState.setTextAndPlaceCursorAtEnd(AbWeek.format(c))
-                    }, modifier = Modifier.weight(1f))
-                    TextButton("清除", onClick = {
-                        semesterStartState.setTextAndPlaceCursorAtEnd("")
-                    }, modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = {
-                            val v = semesterStartState.text.toString().trim()
-                            val ss = if (v.isEmpty()) null else if (Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(v) && AbWeek.parse(v) != null) v else {
-                                toast("日期格式应为 yyyy-MM-dd"); return@Button
-                            }
-                            save(schedule.copy(semesterStart = ss))
-                            statusText = if (ss != null) {
-                                val w = AbWeek.currentWeek(ss)
-                                "已设置学期起始日，当前第 ${w} 周（${if (AbWeek.weekTypeOf(w) == 1) "单周" else "双周"}）"
-                            } else "已清除学期起始日"
-                        },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("应用") }
-                }
-                schedule.curWeek?.let { w ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "当前教学周：第 $w 周 · ${if (schedule.curWeekType == 1) "单周" else if (schedule.curWeekType == 2) "双周" else "每周"}",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onBackgroundVariant
-                    )
-                }
+                TextButton(
+                    "清空课程", onClick = { showClear = true },
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    textStyle = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    "课表设置", onClick = { showScheduleSettings = true },
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    textStyle = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.weight(1f)
+                )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            // ---------- 课程表（按天录入） ----------
-            SmallTitle("课程表（按天录入）")
-            Card(cornerRadius = 28.dp, insideMargin = PaddingValues(14.dp)) {
-                var selDay by remember { mutableStateOf(1) }
-                TabRow(
-                    tabs = dayNames.map { "周$it" },
-                    selectedTabIndex = selDay - 1,
-                    height = 32.dp,
-                    onTabSelected = { idx ->
-                        save(schedule) // 切换天前保存当前天（开启自动同步则顺手推送）
-                        selDay = idx + 1
-                    }
-                )
-                Spacer(Modifier.height(10.dp))
-                schedule.periods.sortedBy { it.id }.forEach { p ->
-                    val c = schedule.courses.firstOrNull { it.dow == selDay && it.period == p.id }
-                    val nameState = remember(selDay, p.id) { TextFieldState(c?.name ?: "") }
-                    // 防抖：停止输入 600ms 才保存，避免逐字符写盘/逐字符推送手环
-                    LaunchedEffect(nameState) {
-                        snapshotFlow { nameState.text.toString() }
-                            .distinctUntilChanged()
-                            .collectLatest { n ->
-                                delay(600)
-                                setCourseName(selDay, p.id, n)
-                            }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { editCell = Pair(selDay, p.id) }
-                    ) {
-                        Column(Modifier.width(96.dp)) {
-                            Text(periodLabel(p), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${p.start}-${p.end}",
-                                fontSize = 10.sp,
-                                color = MiuixTheme.colorScheme.onBackgroundVariant
-                            )
-                        }
-                        TextField(
-                            state = nameState,
-                            label = if (c != null && c.teacher.isNotEmpty()) "教师：${c.teacher}" else "课程名",
-                            insideMargin = DpSize(12.dp, 4.dp),
-                            textStyle = MiuixTheme.textStyles.body2,
-                            modifier = Modifier
-                                .weight(1f)
-                                .onFocusChanged { if (!it.isFocused) save(schedule) }
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-                Text(
-                    "行内直接输课程名自动保存；点左侧时段可设置时间/教师/地点/单双周",
-                    fontSize = 11.sp,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        "节次时间", onClick = { showPeriods = true },
-                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                        textStyle = MiuixTheme.textStyles.body2,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        "清空课程", onClick = { showClear = true },
-                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                        textStyle = MiuixTheme.textStyles.body2,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
 
             // ---------- 导入导出 ----------
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1482,7 +1387,7 @@ title = "导入课表",
     // ---------- 统一返回键：二级/三级页逐级返回，不退出桌面 ----------
     BackHandler(
         enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
-            showPeriods || showClear || showImportMenu || editCell != null
+            showPeriods || showClear || showImportMenu || editCell != null || showScheduleSettings
     ) {
         when {
             showLogoutConfirm -> showLogoutConfirm = false
@@ -1490,6 +1395,7 @@ title = "导入课表",
             showLogin -> showLogin = false
             showAccount -> showAccount = false
             showAdmin -> showAdmin = false
+            showScheduleSettings -> showScheduleSettings = false
             showPeriods -> showPeriods = false
             showClear -> showClear = false
             showImportMenu -> showImportMenu = false
@@ -1642,40 +1548,25 @@ title = "导入课表",
         val nameState = remember(dow, period) { TextFieldState(existing?.name ?: "") }
         val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
         val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
-        val periodObj = schedule.periods.firstOrNull { it.id == period }
-        val startState = remember(dow, period) { TextFieldState(periodObj?.start ?: "08:00") }
-        val endState = remember(dow, period) { TextFieldState(periodObj?.end ?: "08:45") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
+        val focusRequester = remember(dow, period) { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(dow, period) {
+            kotlinx.coroutines.delay(120)
+            runCatching { focusRequester.requestFocus() }
+        }
 
         SheetOverlay(
-title = "$pLabel · 周${dayNames[dow - 1]}",
+title = "周${dayNames[dow - 1]} · $pLabel",
     onDismiss = { editCell = null }
 ) {
             Column {
                 TextField(
                     state = nameState,
                     label = "课程名称",
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "时间",
-                        fontSize = 13.sp,
-                        modifier = Modifier.width(48.dp)
-                    )
-                    TextField(
-                        state = startState,
-                        label = "开始",
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextField(
-                        state = endState,
-                        label = "结束",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = locState,
@@ -1721,16 +1612,7 @@ title = "$pLabel · 周${dayNames[dow - 1]}",
                                 newCourses.add(
                                     Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim())
                                 )
-                                // 同时更新该节次的时间（点击即可设置课程时间）
-                                val newPeriods = schedule.periods
-                                    .map { p ->
-                                        if (p.id == period) p.copy(
-                                            start = startState.text.toString().trim().ifEmpty { p.start },
-                                            end = endState.text.toString().trim().ifEmpty { p.end }
-                                        ) else p
-                                    }
-                                    .toMutableList()
-                                save(schedule.copy(courses = newCourses, periods = newPeriods))
+                                save(schedule.copy(courses = newCourses))
                                 editCell = null
                             }
                         },
@@ -1740,6 +1622,28 @@ title = "$pLabel · 周${dayNames[dow - 1]}",
                 }
             }
         }
+    }
+
+    // ---------- 课表设置弹窗（单双周 / 学期起始日） ----------
+    if (showScheduleSettings) {
+        ScheduleSettingsDialog(
+            schedule = schedule,
+            weekMode = weekMode,
+            onWeekMode = { m ->
+                weekMode = m
+                prefs.edit().putString("week_mode", m).apply()
+                save(schedule.copy())
+            },
+            onSemesterStart = { ss ->
+                save(schedule.copy(semesterStart = ss))
+                viewWeek = ss?.let { runCatching { AbWeek.currentWeek(it) }.getOrNull() }
+                toast(if (ss != null) "已设置学期起始日" else "已清除学期起始日")
+            },
+            startState = semesterStartState,
+            onOpenPeriods = { showPeriods = true },
+            onDismiss = { showScheduleSettings = false },
+            toast = ::toast
+        )
     }
 
     // ---------- 节次时间弹窗 ----------
