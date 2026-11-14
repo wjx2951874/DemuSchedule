@@ -46,22 +46,29 @@ function projectOf(v) {
 // ---------- JWT 认证（远程验证，不持密钥） ----------
 // 从 Authorization: Bearer <JWT> 解析 token，转发 DemuAccount /api/auth/me 验证
 // 通过返回 { id, email, username, nickname }；失败返回 null
-async function authUser(request, env) {
+async function verifyUser(request, env) {
   const h = request.headers.get('Authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-  if (!token) return null;
+  if (!token) return { unauth: true };
   try {
-    const r = await fetch(AUTH_BASE + '/api/auth/me', {
-      method: 'GET',
-      headers: { 'Authorization': 'Bearer ' + token },
-    });
-    if (!r.ok) return null;
+    // 认证服务偶发冷启动/抖动：重试一次；5xx 与网络错误一律报“不可用”，绝不当作未登录
+    let r = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      r = await fetch(AUTH_BASE + '/api/auth/me', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (r.status < 500) break;
+    }
+    if (r.status === 401 || r.status === 403) return { unauth: true };
+    if (!r.ok) return { unavailable: true };
     const u = await r.json();
-    if (!u || typeof u.id !== 'number') return null;
-    return { id: u.id, email: u.email || '', username: u.username || '', nickname: u.nickname || '' };
+    if (!u || typeof u.id !== 'number') return { unauth: true };
+    return { user: { id: u.id, email: u.email || '', username: u.username || '', nickname: u.nickname || '' } };
   } catch (e) {
-    console.log('authUser remote verify failed:', e.message);
-    return null;
+    console.log('auth verify failed:', e && e.message);
+    return { unavailable: true };
   }
 }
 
@@ -331,8 +338,10 @@ export default {
 
       // ---- 当前用户/会员状态（按项目） ----
       if (path === '/api/me' && method === 'GET') {
-        const user = await authUser(request, env);
-        if (!user) return fail('未登录', 401);
+        const a = await verifyUser(request, env);
+        if (a.unavailable) return fail('服务暂时不可用，请稍后再试', 503);
+        if (!a.user) return fail('未登录', 401);
+        const user = a.user;
         const project = projectOf(url.searchParams.get('project'));
         const vip = await vipOf(env, user.id, project);
         return ok({ user: publicUser(user), project, vip });
@@ -340,8 +349,10 @@ export default {
 
       // ---- 课表：取（Demu 业务，固定 project=demu） ----
       if (path === '/api/schedule' && method === 'GET') {
-        const user = await authUser(request, env);
-        if (!user) return fail('未登录', 401);
+        const a = await verifyUser(request, env);
+        if (a.unavailable) return fail('服务暂时不可用，请稍后再试', 503);
+        if (!a.user) return fail('未登录', 401);
+        const user = a.user;
         const row = await env.demu_db.prepare('SELECT data, updated_at FROM schedules WHERE user_id = ?').bind(user.id).first();
         if (!row) return ok({ data: null, updatedAt: 0 });
         let parsed = null;
@@ -351,8 +362,10 @@ export default {
 
       // ---- 课表：存（VIP 专属，按项目校验） ----
       if (path === '/api/schedule' && method === 'PUT') {
-        const user = await authUser(request, env);
-        if (!user) return fail('未登录', 401);
+        const a = await verifyUser(request, env);
+        if (a.unavailable) return fail('服务暂时不可用，请稍后再试', 503);
+        if (!a.user) return fail('未登录', 401);
+        const user = a.user;
         if (!(await vipOf(env, user.id, 'demu'))) return fail('云端同步是会员功能，请先激活会员', 403);
         const b = await readBody(request);
         if (b.data === undefined || b.data === null) return fail('缺少 data');
@@ -366,8 +379,10 @@ export default {
 
       // ---- 兑换码（一次性），/api/redeem 与 /api/activate 等价 ----
       if ((path === '/api/redeem' || path === '/api/activate') && method === 'POST') {
-        const user = await authUser(request, env);
-        if (!user) return fail('未登录', 401);
+        const a = await verifyUser(request, env);
+        if (a.unavailable) return fail('服务暂时不可用，请稍后再试', 503);
+        if (!a.user) return fail('未登录', 401);
+        const user = a.user;
         const b = await readBody(request);
         const project = projectOf(b.project);
         const r = await redeemCode(env, user, b.code, project);

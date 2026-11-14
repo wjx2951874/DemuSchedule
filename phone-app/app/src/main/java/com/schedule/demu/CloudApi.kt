@@ -104,7 +104,13 @@ object CloudApi {
             else if (o.has("error")) o.getString("error")
             else null
         } catch (_: Exception) { null }
-        if (code == 401) throw CloudAuthExpired(msg ?: "登录已过期，请重新登录")
+        if (code == 401) {
+            // 只有明确的凭证失效才退登；其它 401（比如后台权限）按普通错误提示
+            val credentialIssue = msg == null ||
+                listOf("未登录", "登录已过期", "无效凭证", "用户不存在").any { msg.contains(it) }
+            if (credentialIssue) throw CloudAuthExpired(msg ?: "登录已过期，请重新登录")
+            throw CloudException(msg ?: "请求失败（HTTP 401）")
+        }
         throw CloudException(msg ?: "请求失败（HTTP $code）")
     }
 

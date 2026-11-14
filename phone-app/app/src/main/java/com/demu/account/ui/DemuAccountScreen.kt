@@ -258,15 +258,14 @@ fun DemuAccountScreen(
                     .padding(top = 8.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    text = subtitle,
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                    text = "Demu 账户",
+                    fontSize = 30.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(22.dp))
 
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
