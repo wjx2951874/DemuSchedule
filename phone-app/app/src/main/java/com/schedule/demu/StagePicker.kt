@@ -297,6 +297,9 @@ private data class TuneSlot(
     val end: Int get() = start + minutes
 }
 
+/** 一次“选时间”请求：标题、当前值、落定后怎么写回去 */
+private data class TimeEdit(val label: String, val value: Int, val onPick: (Int) -> Unit)
+
 private data class TuneConfig(
     val stage: String = "senior",
     // 小早读
@@ -658,92 +661,69 @@ private fun WheelTimePicker(
 
 /** 一行时间：点开后展开滚轮，上面有取消/确认，点确认才生效 */
 @Composable
-private fun TimeRow(
-    label: String,
-    value: Int,
-    opened: Boolean,
-    onOpen: () -> Unit,
-    onConfirm: (Int) -> Unit,
-    onCancel: () -> Unit,
-) {
+private fun TimeSlotRow(label: String, value: Int, onOpen: () -> Unit) {
     val primary = MiuixTheme.colorScheme.primary
-    var draft by remember(value, opened) { mutableStateOf(value) }
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (opened) primary.copy(alpha = 0.08f)
-                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onOpen,
             )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+        Spacer(Modifier.weight(1f))
+        Text(fmtMinute(value), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(8.dp))
+        Text("选择", fontSize = 11.sp, color = primary.copy(alpha = 0.75f))
+    }
+}
+
+/** 覆盖在面板之上的时间选择层：独占手势，滚轮不会把下面的页面一起拖走 */
+@Composable
+private fun TimeEditSheet(
+    edit: TimeEdit,
+    onConfirm: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var draft by remember(edit) { mutableStateOf(edit.value) }
+    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { if (!opened) onOpen() }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-            Spacer(Modifier.weight(1f))
+            Text(edit.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(
-                fmtMinute(if (opened) draft else value),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (opened) primary else MiuixTheme.colorScheme.onSurface,
+                fmtMinute(draft),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.primary,
             )
-            if (!opened) {
-                Spacer(Modifier.width(8.dp))
-                Text("滚轮改", fontSize = 11.sp, color = primary.copy(alpha = 0.75f))
-            }
+            Spacer(Modifier.width(12.dp))
         }
-        if (opened) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 8.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "上下滑动选择",
-                    fontSize = 11.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "取消",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onCancel,
-                        )
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "确认",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(primary.copy(alpha = 0.12f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onConfirm(draft) },
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-            WheelTimePicker(draft) { draft = it }
+        Spacer(Modifier.height(6.dp))
+        WheelTimePicker(draft) { draft = it }
+        Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TextButton("取消", onClick = onCancel, modifier = Modifier.weight(1f))
+            TextButton("确认", onClick = { onConfirm(draft) }, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -754,7 +734,7 @@ private fun TuneRow(
     slot: TuneSlot,
     open: Boolean,
     onToggle: () -> Unit,
-    onStartChange: (Int) -> Unit,
+    onPickStart: () -> Unit,
     onMinutesChange: (Int) -> Unit,
     onGapChange: (Int) -> Unit,
     onDelete: () -> Unit,
@@ -801,14 +781,14 @@ private fun TuneRow(
             )
         }
         if (open) {
-            WheelTimePicker(slot.start) { onStartChange(it) }
+            TimeSlotRow("开始时间", slot.start) { onPickStart() }
             Text(
                 "本节时长",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )
-            MinutesPicker(listOf(15, 20, 30, 40, 45), slot.minutes) { onMinutesChange(it) }
+            MinutesPicker(listOf(20, 30, 40, 45, 50, 55, 60), slot.minutes) { onMinutesChange(it) }
             Text(
                 "课后课间",
                 fontSize = 12.sp,
@@ -865,7 +845,7 @@ fun PeriodTuneDialog(
     }
     var slots by remember { mutableStateOf(tuneBuild(cfg)) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
-    var openTime by remember { mutableStateOf<String?>(null) }
+    var edit by remember { mutableStateOf<TimeEdit?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
 
     fun apply(newCfg: TuneConfig) {
@@ -879,11 +859,12 @@ fun PeriodTuneDialog(
         summary = "小早读/早读分开；正课起始时间、上午与下午大课间都能单独设",
         onDismiss = onDismiss,
     ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 480.dp)
-                .verticalScroll(scroll),
+                .verticalScroll(scroll, enabled = edit == null),
         ) {
             if (stage != "college") {
                 // ---------------- 早读 ----------------
@@ -897,14 +878,9 @@ fun PeriodTuneDialog(
                         apply(cfg.copy(smallReadCount = it))
                     }
                     Spacer(Modifier.height(6.dp))
-                    TimeRow(
-                    label = "小早读开始",
-                    value = cfg.smallReadStart,
-                    opened = openTime == "small",
-                    onOpen = { openTime = "small" },
-                    onConfirm = { apply(cfg.copy(smallReadStart = it)); openTime = null },
-                    onCancel = { openTime = null },
-                )
+                    TimeSlotRow("小早读开始", cfg.smallReadStart) {
+                    edit = TimeEdit("小早读开始", cfg.smallReadStart) { apply(cfg.copy(smallReadStart = it)) }
+                }
                 }
 
                 SectionLabel("早读")
@@ -917,14 +893,9 @@ fun PeriodTuneDialog(
                         apply(cfg.copy(bigReadCount = it))
                     }
                     Spacer(Modifier.height(6.dp))
-                    TimeRow(
-                    label = "早读开始",
-                    value = cfg.bigReadStart,
-                    opened = openTime == "big",
-                    onOpen = { openTime = "big" },
-                    onConfirm = { apply(cfg.copy(bigReadStart = it)); openTime = null },
-                    onCancel = { openTime = null },
-                )
+                    TimeSlotRow("早读开始", cfg.bigReadStart) {
+                    edit = TimeEdit("早读开始", cfg.bigReadStart) { apply(cfg.copy(bigReadStart = it)) }
+                }
                 }
 
             }
@@ -932,14 +903,9 @@ fun PeriodTuneDialog(
             // ---------------- 正课 ----------------
             SectionLabel(if (stage == "college") "大节" else "正课")
             Spacer(Modifier.height(4.dp))
-                TimeRow(
-                    label = "第一节上课时间",
-                    value = cfg.classStart,
-                    opened = openTime == "class",
-                    onOpen = { openTime = "class" },
-                    onConfirm = { apply(cfg.copy(classStart = it)); openTime = null },
-                    onCancel = { openTime = null },
-                )
+                TimeSlotRow("第一节上课时间", cfg.classStart) {
+                    edit = TimeEdit("第一节上课时间", cfg.classStart) { apply(cfg.copy(classStart = it)) }
+                }
             StepperRow(
                 label = if (stage == "college") "每天大节数" else "每天节数",
                 summary = if (stage == "college") "一小节 ${cfg.classMinutes} 分钟，两小节连排" else "上午 + 下午",
@@ -971,14 +937,9 @@ fun PeriodTuneDialog(
                         Chip(fmtMinute(t), cfg.afternoonStart == t) { apply(cfg.copy(afternoonStart = t)) }
                     }
                 }
-                TimeRow(
-                    label = "下午第一节时间",
-                    value = cfg.afternoonStart,
-                    opened = openTime == "pm",
-                    onOpen = { openTime = "pm" },
-                    onConfirm = { apply(cfg.copy(afternoonStart = it)); openTime = null },
-                    onCancel = { openTime = null },
-                )
+                TimeSlotRow("下午第一节时间", cfg.afternoonStart) {
+                    edit = TimeEdit("下午第一节时间", cfg.afternoonStart) { apply(cfg.copy(afternoonStart = it)) }
+                }
 
             if (stage != "college") {
                 // ---------------- 大课间 ----------------
@@ -1020,7 +981,7 @@ fun PeriodTuneDialog(
 
             // ---------------- 晚自习 ----------------
             SectionLabel("晚自习")
-            StepperRow("每天节数", "晚自习可以比正课短、课间也更短", cfg.eveningCount, 0, 5) {
+            StepperRow("每天节数", "各节时长可以不同：先在下方时间明细里逐节改", cfg.eveningCount, 0, 5) {
                 apply(cfg.copy(eveningCount = it))
             }
             if (cfg.eveningCount > 0) {
@@ -1030,7 +991,7 @@ fun PeriodTuneDialog(
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                MinutesPicker(listOf(25, 30, 40, 45), cfg.eveningMinutes) { apply(cfg.copy(eveningMinutes = it)) }
+                MinutesPicker(listOf(25, 30, 40, 45, 50, 55, 60), cfg.eveningMinutes) { apply(cfg.copy(eveningMinutes = it)) }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "课间",
@@ -1039,14 +1000,9 @@ fun PeriodTuneDialog(
                 )
                 MinutesPicker(listOf(0, 5, 10, 15), cfg.eveningGap) { apply(cfg.copy(eveningGap = it)) }
                 Spacer(Modifier.height(6.dp))
-                TimeRow(
-                    label = "晚自习开始",
-                    value = cfg.eveningStart,
-                    opened = openTime == "evening",
-                    onOpen = { openTime = "evening" },
-                    onConfirm = { apply(cfg.copy(eveningStart = it)); openTime = null },
-                    onCancel = { openTime = null },
-                )
+                TimeSlotRow("晚自习开始", cfg.eveningStart) {
+                    edit = TimeEdit("晚自习开始", cfg.eveningStart) { apply(cfg.copy(eveningStart = it)) }
+                }
             }
 
             // ---------------- 明细 ----------------
@@ -1056,11 +1012,13 @@ fun PeriodTuneDialog(
                     slot = s,
                     open = editIndex == i,
                     onToggle = { editIndex = if (editIndex == i) null else i },
-                    onStartChange = { ns ->
-                        val list = slots.toMutableList()
-                        list[i] = list[i].copy(start = ns)
-                        resequence(list, i)
-                        slots = list
+                    onPickStart = {
+                        edit = TimeEdit("${s.name} 开始时间", s.start) { ns ->
+                            val list = slots.toMutableList()
+                            list[i] = list[i].copy(start = ns)
+                            resequence(list, i)
+                            slots = list
+                        }
                     },
                     onMinutesChange = { m ->
                         val list = slots.toMutableList()
@@ -1110,6 +1068,16 @@ fun PeriodTuneDialog(
             onClick = { onApply(tuneToPeriods(slots), cfg.classMinutes) },
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(6.dp))
+    }
+        edit?.let { e ->
+            TimeEditSheet(
+                edit = e,
+                onConfirm = { v -> e.onPick(v); edit = null },
+                onCancel = { edit = null },
+            )
+        }
+        }
     }
 }
 

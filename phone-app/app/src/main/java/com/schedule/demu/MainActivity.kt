@@ -1389,7 +1389,7 @@ private fun DemuShell(
     else listOf(PAGE_TODAY, PAGE_COURSE, PAGE_SETTINGS)
     val tabTitles = pageOrder.map {
         when (it) {
-            PAGE_TODAY -> "今日"
+            PAGE_TODAY -> "日程"
             PAGE_COURSE -> "课表"
             PAGE_DEVICE -> "设备"
             else -> "设置"
@@ -1405,7 +1405,7 @@ private fun DemuShell(
     }
     val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
     fun pageTitle(p: Int) = when (p) {
-        PAGE_TODAY -> "今日"
+        PAGE_TODAY -> "日程"
                     PAGE_COURSE -> "课表"
         PAGE_DEVICE -> "设备"
         else -> "设置"
