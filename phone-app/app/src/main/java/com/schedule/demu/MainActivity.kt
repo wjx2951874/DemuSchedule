@@ -405,6 +405,13 @@ private fun DemuShell(
     var showAdmin by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
     var showStagePicker by remember { mutableStateOf(false) }
+    var showTune by remember { mutableStateOf(false) }
+    var tuneStage by remember { mutableStateOf("senior") }
+    var tuneMinutes by remember { mutableStateOf(45) }
+    var tuneMorning by remember { mutableStateOf(1) }
+    var tuneClass by remember { mutableStateOf(8) }
+    var tuneNoon by remember { mutableStateOf(0) }
+    var tuneEvening by remember { mutableStateOf(3) }
     var todayOffset by remember { mutableStateOf(0) }
     var hideWeekend by remember { mutableStateOf(prefs.getBoolean("hide_weekend", false)) }
     var showOtherWeek by remember { mutableStateOf(prefs.getBoolean("show_other_week", true)) }
@@ -1508,7 +1515,7 @@ title = "导入课表",
     BackHandler(
         enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
             showPeriods || showClear || showImportMenu || editCell != null || showScheduleSettings ||
-            showStagePicker
+            showStagePicker || showTune
     ) {
         when {
             showLogoutConfirm -> showLogoutConfirm = false
@@ -1516,6 +1523,7 @@ title = "导入课表",
             showLogin -> showLogin = false
             showAccount -> showAccount = false
             showAdmin -> showAdmin = false
+            showTune -> showTune = false
             showStagePicker -> { showStagePicker = false; prefs.edit().putBoolean("stage_onboarded", true).apply() }
             showScheduleSettings -> showScheduleSettings = false
             showPeriods -> showPeriods = false
@@ -1844,7 +1852,52 @@ title = "周${dayNames[dow - 1]} · $pLabel",
             onDismiss = {
                 showStagePicker = false
                 prefs.edit().putBoolean("stage_onboarded", true).apply()
+            },
+            onOpenTune = { st, m, mo, cl, no, ev ->
+                tuneStage = st
+                tuneMinutes = m
+                tuneMorning = mo
+                tuneClass = cl
+                tuneNoon = no
+                tuneEvening = ev
+                showStagePicker = false
+                prefs.edit().putBoolean("stage_onboarded", true).apply()
+                showTune = true
             }
+        )
+    }
+
+    // ---------- 自定义作息（节数 + 滚轮时间） ----------
+    if (showTune) {
+        PeriodTuneDialog(
+            stage = tuneStage,
+            initialMinutes = tuneMinutes,
+            initialMorning = tuneMorning,
+            initialClass = tuneClass,
+            initialNoon = tuneNoon,
+            initialEvening = tuneEvening,
+            onApply = { periods, minutes ->
+                val maxId = periods.maxOfOrNull { it.id } ?: 0
+                val kept = schedule.courses.filter { it.period <= maxId }.toMutableList()
+                val dropped = schedule.courses.size - kept.size
+                prefs.edit().putString("stage_key", tuneStage).putInt("stage_minutes", minutes)
+                    .putBoolean("stage_onboarded", true).apply()
+                save(schedule.copy(stage = tuneStage, periods = periods.toMutableList(), courses = kept))
+                showTune = false
+                toast(
+                    if (dropped > 0)
+                        "已应用自定义作息（${periods.size} 个时段），移除 $dropped 门超出节次的课程"
+                    else "已应用自定义作息 · ${periods.size} 个时段"
+                )
+                if (cloudToken.isNotEmpty()) {
+                    cloudScope.launch {
+                        runCatching { CloudApi.schedulePut(cloudToken, schedule.toJson().toString()) }
+                            .onSuccess { toast("作息已同步到账户") }
+                            .onFailure { toast("同步失败：${it.message ?: "网络错误"}") }
+                    }
+                }
+            },
+            onDismiss = { showTune = false }
         )
     }
 
