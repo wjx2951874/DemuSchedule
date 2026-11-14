@@ -181,29 +181,30 @@ private fun StageCard(
             )
             .padding(horizontal = 14.dp, vertical = 13.dp)
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = option.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) primary else MiuixTheme.colorScheme.onSurface,
-                )
-                if (selected) {
-                    Spacer(Modifier.weight(1f))
-                    Text("✓", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primary)
-                }
-            }
-            Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = option.summary,
-                fontSize = 11.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                text = option.title,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) primary else MiuixTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.weight(1f))
+            if (selected) {
+                Text("✓", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primary)
+            }
         }
     }
+}
+
+/** 胶囊行：宽度不够自动换行，不会被裁掉 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
 }
 
 @Composable
@@ -573,10 +574,7 @@ private fun MinutesPicker(
     var customOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     val inValues = current in values || (current == 0 && zeroLabel != null)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ChipRow {
         values.forEach { v ->
             Chip(
                 label = if (v == 0 && zeroLabel != null) zeroLabel else "$v 分",
@@ -802,7 +800,7 @@ private fun TuneRow(
             )
             MinutesPicker(listOf(15, 20, 30, 45), slot.minutes) { onMinutesChange(it) }
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipRow {
                 listOf(40, 50, 90).forEach { m ->
                     Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
                 }
@@ -813,7 +811,7 @@ private fun TuneRow(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipRow {
                 listOf(0, 5, 10, 15, 20).forEach { g ->
                     Chip("$g 分", slot.gapAfter == g) { onGapChange(g) }
                 }
@@ -955,7 +953,7 @@ fun PeriodTuneDialog(
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     listOf(13 * 60 + 30, 14 * 60, 14 * 60 + 30).forEach { t ->
                         Chip(fmtMinute(t), cfg.afternoonStart == t) { apply(cfg.copy(afternoonStart = t)) }
                     }
@@ -970,7 +968,7 @@ fun PeriodTuneDialog(
 
                 // ---------------- 大课间 ----------------
                 SectionLabel("上午大课间")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     Chip("没有", cfg.amBigGapAfter == 0) { apply(cfg.copy(amBigGapAfter = 0)) }
                     listOf(1, 2, 3).forEach { n ->
                         Chip("第 $n 节后", cfg.amBigGapAfter == n) { apply(cfg.copy(amBigGapAfter = n)) }
@@ -982,7 +980,7 @@ fun PeriodTuneDialog(
                 }
 
                 SectionLabel("下午大课间")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChipRow {
                     Chip("没有", cfg.pmBigGapAfter == 0) { apply(cfg.copy(pmBigGapAfter = 0)) }
                     listOf(1, 2, 3).forEach { n ->
                         Chip("第 $n 节后", cfg.pmBigGapAfter == n) { apply(cfg.copy(pmBigGapAfter = n)) }
@@ -996,7 +994,7 @@ fun PeriodTuneDialog(
 
             // ---------------- 午自习 ----------------
             SectionLabel("午自习")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChipRow {
                 Chip("没有", cfg.noonCount == 0) { apply(cfg.copy(noonCount = 0)) }
                 Chip("有", cfg.noonCount > 0) { apply(cfg.copy(noonCount = 1)) }
             }
