@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -292,53 +291,11 @@ fun DemuAccountPage(
                 }
             }
             var hint by remember { mutableStateOf("换绑后原邮箱立即失效，一个月只能换一次") }
-            var toast by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-            LaunchedEffect(toast) {
-                if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
-            }
-            DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false },
-                toast = toast,
-                footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TextButton(
-                            text = "取消",
-                            onClick = { if (!busy) showEmailChange = false },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = if (busy) "提交中…" else "确认换绑",
-                            onClick = {
-                                busy = true
-                                scope.launch {
-                                    try {
-                                        val fresh = onChangeEmail?.invoke(
-                                            oldCode.trim(), newCode.trim(), newEmail.trim()
-                                        )
-                                        if (fresh != null) {
-                                            emailOverride = fresh.email
-                                            toast = "邮箱已换绑" to false
-                                            kotlinx.coroutines.delay(900)
-                                            showEmailChange = false
-                                        }
-                                    } catch (e: Exception) {
-                                        toast = (e.message ?: "换绑失败") to true
-                                    }
-                                    busy = false
-                                }
-                            },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            enabled = !busy && oldCode.length >= 4 && newCode.length >= 4 && newEmail.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }) {
+            DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false }) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -402,7 +359,36 @@ fun DemuAccountPage(
                             }
                         },
                     )
-                    
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showEmailChange = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "确认换绑",
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val fresh = onChangeEmail?.invoke(
+                                            oldCode.trim(), newCode.trim(), newEmail.trim()
+                                        )
+                                        if (fresh != null) {
+                                            emailOverride = fresh.email
+                                            showEmailChange = false
+                                        }
+                                    } catch (e: Exception) {
+                                        hint = e.message ?: "换绑失败"
+                                    }
+                                    busy = false
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && oldCode.length >= 4 && newCode.length >= 4 && newEmail.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -413,56 +399,18 @@ fun DemuAccountPage(
             var newPwd by remember { mutableStateOf("") }
             var confirmPwd by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
-            var toast by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-            LaunchedEffect(toast) {
-                if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
-            }
-            DemuSheetDialog(title = "修改密码", onDismiss = { if (!busy) showPwdChange = false },
-                toast = toast,
-                footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TextButton(
-                            text = "取消",
-                            onClick = { if (!busy) showPwdChange = false },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = if (busy) "提交中…" else "保存",
-                            onClick = {
-                                when {
-                                    newPwd.length < 6 -> toast = "新密码至少 6 位" to true
-                                    newPwd != confirmPwd -> toast = "两次输入的新密码不一致" to true
-                                    else -> {
-                                        busy = true
-                                        scope.launch {
-                                            try {
-                                                onChangePassword?.invoke(oldPwd, newPwd)
-                                                toast = "密码已修改" to false
-                                                kotlinx.coroutines.delay(900)
-                                                showPwdChange = false
-                                            } catch (e: Exception) {
-                                                toast = (e.message ?: "修改失败") to true
-                                            }
-                                            busy = false
-                                        }
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            enabled = !busy && oldPwd.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }) {
+            var hint by remember { mutableStateOf("") }
+            DemuSheetDialog(title = "修改密码", onDismiss = { if (!busy) showPwdChange = false }) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (hint.isNotBlank()) {
+                        Text(hint, style = MiuixTheme.textStyles.body2, color = DialogDefaults.summaryColor())
+                    }
                     TextField(
                         value = oldPwd,
                         onValueChange = { oldPwd = it },
@@ -503,7 +451,37 @@ fun DemuAccountPage(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showPwdChange = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "保存",
+                            onClick = {
+                                when {
+                                    newPwd.length < 6 -> hint = "新密码至少 6 位"
+                                    newPwd != confirmPwd -> hint = "两次输入的新密码不一致"
+                                    else -> {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                onChangePassword?.invoke(oldPwd, newPwd)
+                                                showPwdChange = false
+                                            } catch (e: Exception) {
+                                                hint = e.message ?: "修改失败"
+                                            }
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && oldPwd.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -523,56 +501,11 @@ fun DemuAccountPage(
                 }
             }
             var hint by remember { mutableStateOf("验证码会发到当前绑定邮箱：" + currentEmail.ifBlank { "-" }) }
-            var toast by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-            LaunchedEffect(toast) {
-                if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
-            }
-            DemuSheetDialog(title = "找回密码", onDismiss = { if (!busy) showResetPwd = false },
-                toast = toast,
-                footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TextButton(
-                            text = "取消",
-                            onClick = { if (!busy) showResetPwd = false },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = if (busy) "提交中…" else "重置密码",
-                            onClick = {
-                                when {
-                                    code.length < 4 -> toast = "请填写邮箱验证码" to true
-                                    newPwd.length < 6 -> toast = "新密码至少 6 位" to true
-                                    newPwd != confirmPwd -> toast = "两次输入的新密码不一致" to true
-                                    else -> {
-                                        busy = true
-                                        scope.launch {
-                                            try {
-                                                val msg = onResetPassword?.invoke(code.trim(), newPwd)
-                                                if (!msg.isNullOrBlank()) emailOverride = currentEmail
-                                                toast = "密码已重置" to false
-                                                kotlinx.coroutines.delay(900)
-                                                showResetPwd = false
-                                            } catch (e: Exception) {
-                                                toast = (e.message ?: "重置失败") to true
-                                            }
-                                            busy = false
-                                        }
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            enabled = !busy && code.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }) {
+            DemuSheetDialog(title = "找回密码", onDismiss = { if (!busy) showResetPwd = false }) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -616,7 +549,39 @@ fun DemuAccountPage(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showResetPwd = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "重置密码",
+                            onClick = {
+                                when {
+                                    code.length < 4 -> hint = "请填写邮箱验证码"
+                                    newPwd.length < 6 -> hint = "新密码至少 6 位"
+                                    newPwd != confirmPwd -> hint = "两次输入的新密码不一致"
+                                    else -> {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val msg = onResetPassword?.invoke(code.trim(), newPwd)
+                                                showResetPwd = false
+                                                if (!msg.isNullOrBlank()) emailOverride = currentEmail
+                                            } catch (e: Exception) {
+                                                hint = e.message ?: "重置失败"
+                                            }
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && code.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -625,24 +590,18 @@ fun DemuAccountPage(
 
 
 /**
- * 底部输入弹窗 —— 真正的全屏 `Dialog` 窗口（不是 Miuix OverlayDialog 的 Popup）：
+ * 底部输入弹窗 —— 用真正的全屏 `Dialog` 窗口（不是 Miuix OverlayDialog 的 Popup）：
  *
- * - `usePlatformDefaultWidth=false` + `decorFitsSystemWindows=false`：窗口铺满全屏，不做系统栏适配，
- *   IME inset 完整传到 Compose。
- * - 面板底边只由 `imePadding()` 决定：键盘没弹=贴屏幕底，键盘弹出=贴键盘上沿。
+ * - `usePlatformDefaultWidth=false` + `decorFitsSystemWindows=false`：Dialog 窗口铺满全屏，
+ *   自己不做系统栏适配，于是 IME inset 能完整传到 Compose。
+ * - 面板底边只由 `imePadding()` 一处决定：键盘没弹=贴屏幕底，键盘弹出=贴键盘上沿。
  *   不做「系统上推 + imePadding」两套位移，所以不会出现「先弹上去、过一会儿又掉下来」的跳动。
- * - 面板高度上限 = 屏幕高 - 当前键盘高 - 44dp：字段再多也不会把弹窗顶出屏幕；
- *   字段区自己滚动，`footer` 里的按钮固定在面板底部，键盘弹出时永远看得见。
- * - 视觉仍按官方 DialogDefaults：纯白底、32dp 圆角、24dp 内距、左右 16dp 外距。
+ * - 视觉仍按官方 DialogDefaults：纯白底、32dp 圆角、24dp 内距、左右 12dp 外距。
  */
 @Composable
 private fun DemuSheetDialog(
     title: String,
     onDismiss: () -> Unit,
-    /** 固定底部按钮区：不参与滚动 */
-    footer: (@Composable () -> Unit)? = null,
-    /** 弹窗内轻提示：(文案, 是否错误)。不走顶部灰字那一行，直接在面板上浮一个胶囊 */
-    toast: Pair<String, Boolean>? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.ui.window.Dialog(
@@ -652,10 +611,9 @@ private fun DemuSheetDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
                 .background(Color.Black.copy(alpha = 0.42f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -664,85 +622,32 @@ private fun DemuSheetDialog(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            // imePadding 已经把这个 Box 的可用高度按键盘缩过一遍，
-            // 所以直接读 constraints.maxHeight 就是「键盘上沿到屏幕顶」的真实剩余高度。
-            // 之前手动读 WindowInsets.ime 再减一次，Dialog 窗口拿不到 insets 时算出全屏高，
-            // 面板就会被键盘顶出屏幕（表现为弹窗整体上移、标题被裁）。
-            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 44.dp
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 44.dp)
-                    .heightIn(max = panelMaxHeight.coerceAtLeast(180.dp))
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(DialogDefaults.backgroundColor())
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) {},
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                    ) { content() }
-                    if (footer != null) {
-                        Spacer(Modifier.height(8.dp))
-                        footer()
-                    }
-                }
-                // 轻提示浮在面板顶部：不占布局、不会把字段推下去
-                if (toast != null) {
-                    SheetToast(
-                        text = toast.first,
-                        error = toast.second,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 66.dp, start = 16.dp, end = 16.dp),
-                    )
-                }
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                content()
             }
         }
-    }
-}
-
-/** 弹窗里的轻提示胶囊：错误红底、成功深灰底，白字，2 秒自动消失（由调用方计时）。 */
-@Composable
-private fun SheetToast(text: String, error: Boolean, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                if (error) MiuixTheme.colorScheme.error.copy(alpha = 0.94f)
-                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-            )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            color = Color.White,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
     }
 }
 
