@@ -33,6 +33,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -43,7 +44,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 private val gridDayNames = listOf("一", "二", "三", "四", "五", "六", "日")
 
-private data class CourseTone(val bg: Color, val fg: Color)
+data class CourseTone(val bg: Color, val fg: Color)
 
 private val courseTones = listOf(
     CourseTone(Color(0xFFE6EFFE), Color(0xFF1A52B8)),
@@ -56,8 +57,12 @@ private val courseTones = listOf(
     CourseTone(Color(0xFFEFF1F7), Color(0xFF3B4358))
 )
 
-private fun toneOf(name: String): CourseTone =
-    courseTones[((name.hashCode() % courseTones.size) + courseTones.size) % courseTones.size]
+fun courseToneOf(name: String, color: Int?): CourseTone {
+    val idx = color ?: name.hashCode()
+    return courseTones[((idx % courseTones.size) + courseTones.size) % courseTones.size]
+}
+
+fun courseToneCount(): Int = courseTones.size
 
 /** 判断课程在指定教学周是否可见（weeks 优先，其次 week 三态） */
 fun courseVisibleIn(course: Course, week: Int?, weekType: Int): Boolean {
@@ -75,6 +80,8 @@ fun courseVisibleIn(course: Course, week: Int?, weekType: Int): Boolean {
 fun ScheduleGridCard(
     schedule: Schedule,
     viewWeek: Int?,
+    hideWeekend: Boolean = false,
+    showOtherWeek: Boolean = true,
     onWeekPrev: () -> Unit,
     onWeekNext: () -> Unit,
     onSettings: () -> Unit,
@@ -82,6 +89,11 @@ fun ScheduleGridCard(
 ) {
     val weekType = if (viewWeek != null) AbWeek.weekTypeOf(viewWeek) else schedule.curWeekType
     val sorted = schedule.periods.sortedBy { it.id }
+    // 智能隐藏周末：本周六、日都没有课时只画周一到周五
+    val weekendHasCourse = schedule.courses.any {
+        it.dow >= 6 && courseVisibleIn(it, viewWeek, weekType)
+    }
+    val dows = if (hideWeekend && !weekendHasCourse) (1..5) else (1..7)
     val radius = 12.dp
 
     Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
@@ -134,7 +146,7 @@ fun ScheduleGridCard(
             // ---------- 表头：周一 … 周日 ----------
             Row(modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.width(42.dp))
-                gridDayNames.forEachIndexed { i, d ->
+                gridDayNames.take(dows.count()).forEachIndexed { i, d ->
                     Text(
                         text = "周$d",
                         fontSize = 11.sp,
@@ -179,12 +191,13 @@ fun ScheduleGridCard(
                             maxLines = 1,
                         )
                     }
-                    (1..7).forEach { dow ->
+                    dows.forEach { dow ->
                         val c = schedule.courses.firstOrNull {
-                            it.dow == dow && it.period == p.id && courseVisibleIn(it, viewWeek, weekType)
+                            it.dow == dow && it.period == p.id &&
+                                (showOtherWeek || courseVisibleIn(it, viewWeek, weekType))
                         }
                         val emptyTone = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.035f)
-                        val tone = c?.let { toneOf(it.name) }
+                        val tone = c?.let { courseToneOf(it.name, it.color) }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -245,6 +258,10 @@ fun ScheduleSettingsDialog(
     onWeekMode: (String) -> Unit,
     onSemesterStart: (String?) -> Unit,
     startState: TextFieldState,
+    hideWeekend: Boolean,
+    onHideWeekend: (Boolean) -> Unit,
+    showOtherWeek: Boolean,
+    onShowOtherWeek: (Boolean) -> Unit,
     onOpenPeriods: () -> Unit,
     onDismiss: () -> Unit,
     toast: (String) -> Unit,
@@ -296,6 +313,30 @@ fun ScheduleSettingsDialog(
                 colors = ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("保存") }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("智能隐藏周末", fontSize = 14.sp)
+                    Text(
+                        "周末没有课时只显示周一到周五",
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    )
+                }
+                Switch(checked = hideWeekend, onCheckedChange = onHideWeekend)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("显示非本周课程", fontSize = 14.sp)
+                    Text(
+                        "关闭后只显示当前周次生效的课程",
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    )
+                }
+                Switch(checked = showOtherWeek, onCheckedChange = onShowOtherWeek)
+            }
             Spacer(Modifier.height(10.dp))
             TextButton(
                 "节次时间与课程时段",
@@ -303,5 +344,214 @@ fun ScheduleSettingsDialog(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+/** 今日页：当天课程按上午/下午/晚上分组，标注未开始 / 正在上课 / 已结束，可前后翻天 */
+@Composable
+fun TodayTabContent(
+    schedule: Schedule,
+    dayOffset: Int,
+    onDayChange: (Int) -> Unit,
+    onEditCourse: (Int, Int) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val cal = remember(dayOffset) {
+        java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, dayOffset) }
+    }
+    val dow = ((cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7) + 1
+    val week = schedule.semesterStart?.let { runCatching { AbWeek.currentWeek(it, cal) }.getOrNull() }
+    val weekType = week?.let { AbWeek.weekTypeOf(it) } ?: schedule.curWeekType
+    val dayCourses = schedule.courses
+        .filter { it.dow == dow && courseVisibleIn(it, week, weekType) }
+        .sortedBy { it.period }
+
+    val nowMin = remember(dayOffset) {
+        val c = java.util.Calendar.getInstance()
+        c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+    }
+    fun toMin(t: String): Int? = runCatching {
+        val p = t.split(":")
+        p[0].toInt() * 60 + p[1].toInt()
+    }.getOrNull()
+
+    fun stateOf(p: Period): String? {
+        if (dayOffset != 0) return if (dayOffset < 0) "已结束" else "未开始"
+        val s0 = toMin(p.start) ?: return null
+        val e0 = toMin(p.end) ?: return null
+        return when {
+            nowMin < s0 -> "未开始"
+            nowMin in s0 until e0 -> "正在上课"
+            else -> "已结束"
+        }
+    }
+
+    Column {
+        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    "‹",
+                    onClick = { onDayChange(dayOffset - 1) },
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = when (dayOffset) {
+                            0 -> "今天"
+                            -1 -> "昨天"
+                            1 -> "明天"
+                            else -> "${cal.get(java.util.Calendar.MONTH) + 1} 月 ${cal.get(java.util.Calendar.DAY_OF_MONTH)} 日"
+                        },
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = buildString {
+                            append("周${gridDayNames[dow - 1]}")
+                            append(" · ")
+                            append("${cal.get(java.util.Calendar.MONTH) + 1}月${cal.get(java.util.Calendar.DAY_OF_MONTH)}日")
+                            if (week != null && week > 0) append(" · 第 $week 周")
+                        },
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    )
+                }
+                TextButton(
+                    "›",
+                    onClick = { onDayChange(dayOffset + 1) },
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                )
+                if (dayOffset != 0) {
+                    TextButton(
+                        "今天",
+                        onClick = { onDayChange(0) },
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        textStyle = MiuixTheme.textStyles.body2,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
+        if (dayCourses.isEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("今天没有课", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (week == null) "先在课表设置里填学期起始日，才能按周过滤" else "点右侧「课表」可以安排课程",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    )
+                }
+            }
+            return@Column
+        }
+
+        val groups = listOf("上午" to (0 until 12), "下午" to (12 until 18), "晚上" to (18..24))
+        groups.forEach { (label, hours) ->
+            val items = dayCourses.filter { c ->
+                val p = schedule.periods.firstOrNull { it.id == c.period } ?: return@filter false
+                (toMin(p.start) ?: 0) / 60 in hours
+            }
+            if (items.isEmpty()) return@forEach
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    items.forEach { c ->
+                        val p = schedule.periods.firstOrNull { it.id == c.period } ?: return@forEach
+                        val tone = courseToneOf(c.name, c.color)
+                        val st = stateOf(p)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { onEditCourse(c.dow, c.period) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.width(46.dp)) {
+                                Text(p.start, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    p.end,
+                                    fontSize = 10.sp,
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(tone.bg, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Column {
+                                    Text(
+                                        text = if (c.name.isBlank()) "特殊课程" else c.name,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = tone.fg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val sub = listOfNotNull(
+                                        c.location.takeIf { it.isNotBlank() },
+                                        c.teacher.takeIf { it.isNotBlank() },
+                                        p.name.takeIf { it.isNotBlank() } ?: "第${p.id}节",
+                                    ).joinToString(" · ")
+                                    if (sub.isNotEmpty()) {
+                                        Text(
+                                            text = sub,
+                                            fontSize = 11.sp,
+                                            color = tone.fg.copy(alpha = 0.7f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            if (st != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = st,
+                                    fontSize = 11.sp,
+                                    color = when (st) {
+                                        "正在上课" -> MiuixTheme.colorScheme.primary
+                                        else -> MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        TextButton(
+            "课表与节次设置",
+            onClick = onOpenSettings,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

@@ -29,7 +29,8 @@ data class Course(
     val location: String,
     val week: Int,         // 0=每周 1=单周 2=双周（weeks 为空时生效）
     val weeks: List<Int>? = null,  // 具体周次列表，优先于 week
-    val teacher: String = ""       // 任课教师（可选）
+    val teacher: String = "",      // 任课教师（可选）
+    val color: Int? = null         // 自定义颜色索引（null = 按课程名哈希取色）
 )
 
 data class RemindConfig(
@@ -63,6 +64,7 @@ data class Schedule(
                 .put("location", cc.location)
                 .put("week", cc.week)
             if (cc.teacher.isNotEmpty()) jo.put("teacher", cc.teacher)
+            if (cc.color != null) jo.put("color", cc.color)
             if (cc.weeks != null) {
                 val wa = JSONArray()
                 cc.weeks.distinct().sorted().forEach { wa.put(it) }
@@ -145,7 +147,8 @@ data class Schedule(
                             cc.optString("location", ""),
                             cc.optInt("week", 0),
                             weeks,
-                            cc.optString("teacher", "")
+                            cc.optString("teacher", ""),
+                            if (cc.has("color")) cc.optInt("color") else null
                         )
                     )
                 }
@@ -270,4 +273,45 @@ object CourseColors {
     } catch (e: Exception) {
         0xFF5B8DEF.toInt()
     }
+}
+
+/** 导出 ICS（每门课一个 VEVENT，单双周用 INTERVAL/WKST 近似，周次列表逐周展开） */
+fun toIcs(s: Schedule): String {
+    val anchor = s.semesterStart?.let { AbWeek.parse(it) } ?: run {
+        val c = Calendar.getInstance()
+        c.add(Calendar.DAY_OF_YEAR, -((c.get(Calendar.DAY_OF_WEEK) + 5) % 7))
+        c
+    }
+    val totalWeeks = 20
+    val sb = StringBuilder()
+    sb.append("BEGIN:VCALENDAR\r\n")
+    sb.append("VERSION:2.0\r\n")
+    sb.append("PRODID:-//DemuSchedule//Demu 课程表//CN\r\n")
+    sb.append("CALSCALE:GREGORIAN\r\n")
+    sb.append("METHOD:PUBLISH\r\n")
+    s.courses.filter { it.name.isNotBlank() }.forEachIndexed { idx, c ->
+        val p = s.periods.firstOrNull { it.id == c.period } ?: return@forEachIndexed
+        val weeksList: List<Int> = c.weeks?.takeIf { it.isNotEmpty() } ?: when (c.week) {
+            1 -> (1..totalWeeks).filter { it % 2 == 1 }
+            2 -> (1..totalWeeks).filter { it % 2 == 0 }
+            else -> (1..totalWeeks).toList()
+        }
+        weeksList.sorted().forEach { wk ->
+            val day = anchor.clone() as Calendar
+            day.add(Calendar.DAY_OF_YEAR, (wk - 1) * 7 + (c.dow - 1))
+            val ds = String.format(Locale.US, "%04d%02d%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH))
+            val hm = p.start.replace(":", "").padEnd(4, '0') + "00"
+            val he = p.end.replace(":", "").padEnd(4, '0') + "00"
+            sb.append("BEGIN:VEVENT\r\n")
+            sb.append("UID:demu-$idx-$wk-${c.dow}-${c.period}@handemu.com\r\n")
+            sb.append("SUMMARY:").append(c.name.replace("\n", " ")).append("\r\n")
+            if (c.location.isNotBlank()) sb.append("LOCATION:").append(c.location).append("\r\n")
+            if (c.teacher.isNotBlank()) sb.append("DESCRIPTION:").append("教师：").append(c.teacher).append("\r\n")
+            sb.append("DTSTART;TZID=Asia/Shanghai:").append(ds).append("T").append(hm).append("\r\n")
+            sb.append("DTEND;TZID=Asia/Shanghai:").append(ds).append("T").append(he).append("\r\n")
+            sb.append("END:VEVENT\r\n")
+        }
+    }
+    sb.append("END:VCALENDAR\r\n")
+    return sb.toString()
 }

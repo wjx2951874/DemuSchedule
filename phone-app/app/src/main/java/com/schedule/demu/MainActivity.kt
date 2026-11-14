@@ -96,6 +96,8 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Months
 import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Settings
@@ -223,6 +225,7 @@ object DemuScroll {
 private const val PAGE_COURSE = 0
 private const val PAGE_DEVICE = 1
 private const val PAGE_SETTINGS = 2
+private const val PAGE_TODAY = 3
 
 @Composable
 fun DemuApp(sync: BandSync, store: ScheduleStore) {
@@ -396,6 +399,9 @@ private fun DemuShell(
     var showAccount by remember { mutableStateOf(false) }
     var showAdmin by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
+    var todayOffset by remember { mutableStateOf(0) }
+    var hideWeekend by remember { mutableStateOf(prefs.getBoolean("hide_weekend", false)) }
+    var showOtherWeek by remember { mutableStateOf(prefs.getBoolean("show_other_week", true)) }
     var viewWeek by remember {
         mutableStateOf(schedule.semesterStart?.let { runCatching { AbWeek.currentWeek(it) }.getOrNull() })
     }
@@ -610,6 +616,15 @@ private fun DemuShell(
         context.startActivity(Intent.createChooser(send, "导出课程表 JSON"))
     }
 
+    fun exportIcs(s: Schedule) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/calendar"
+            putExtra(Intent.EXTRA_SUBJECT, "Demu课程表 ICS")
+            putExtra(Intent.EXTRA_TEXT, toIcs(s))
+        }
+        context.startActivity(Intent.createChooser(send, "导出课程表 ICS"))
+    }
+
     // 头像：系统相册选图 → 压缩成 data URL（worker 上限 200KB）→ 上传
     val avatarLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -798,6 +813,29 @@ private fun DemuShell(
 
     // ================= 课程表 Tab =================
     @Composable
+    fun TodayTab(innerPadding: PaddingValues) {
+        val scrollState = rememberScrollState()
+        LaunchedEffect(scrollState) {
+            snapshotFlow { scrollState.value }.collect { DemuScroll.tick++ }
+        }
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            TodayTabContent(
+                schedule = schedule,
+                dayOffset = todayOffset,
+                onDayChange = { todayOffset = it },
+                onEditCourse = { d, p -> editCell = Pair(d, p) },
+                onOpenSettings = { showScheduleSettings = true },
+            )
+            Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
+        }
+    }
+
+    @Composable
     fun ScheduleTab(innerPadding: PaddingValues) {
         val scrollState = rememberScrollState()
         LaunchedEffect(scrollState) {
@@ -813,6 +851,8 @@ private fun DemuShell(
             ScheduleGridCard(
                 schedule = schedule,
                 viewWeek = viewWeek,
+                hideWeekend = hideWeekend,
+                showOtherWeek = showOtherWeek,
                 onWeekPrev = {
                     val base = viewWeek ?: schedule.curWeek
                     if (base == null) toast("先设置学期起始日") else if (base <= 1) toast("已经是第一周") else viewWeek = base - 1
@@ -850,6 +890,7 @@ private fun DemuShell(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton("导入课表", onClick = { showImportMenu = true }, modifier = Modifier.weight(1f))
                 TextButton("导出 JSON", onClick = { exportJson(schedule) }, modifier = Modifier.weight(1f))
+                TextButton("导出 ICS", onClick = { exportIcs(schedule) }, modifier = Modifier.weight(1f))
             }
             Text(
                 "支持导入：JSON（本应用备份）/ ICS（WakeUp、超级课程表等导出）/ WakeUp / CSES（奶酪课程表、ClassIsland）",
@@ -1261,14 +1302,28 @@ private fun DemuShell(
     }
 
     // 页面标识（selectedTab 存页面 id，导航显示顺序按 wearSync 动态调整）
-    val pageOrder = if (wearSync) listOf(PAGE_COURSE, PAGE_DEVICE, PAGE_SETTINGS)
-    else listOf(PAGE_COURSE, PAGE_SETTINGS)
-    val tabTitles = pageOrder.map { if (it == PAGE_COURSE) "课程表" else if (it == PAGE_DEVICE) "设备" else "设置" }
-    val tabIcons = pageOrder.map { if (it == PAGE_COURSE) MiuixIcons.Regular.Months
-        else if (it == PAGE_DEVICE) MiuixIcons.Regular.SearchDevice else MiuixIcons.Regular.Settings }
+    val pageOrder = if (wearSync) listOf(PAGE_TODAY, PAGE_COURSE, PAGE_DEVICE, PAGE_SETTINGS)
+    else listOf(PAGE_TODAY, PAGE_COURSE, PAGE_SETTINGS)
+    val tabTitles = pageOrder.map {
+        when (it) {
+            PAGE_TODAY -> "今日"
+            PAGE_COURSE -> "课表"
+            PAGE_DEVICE -> "设备"
+            else -> "设置"
+        }
+    }
+    val tabIcons = pageOrder.map {
+        when (it) {
+            PAGE_TODAY -> MiuixIcons.Regular.Home
+            PAGE_COURSE -> MiuixIcons.Regular.GridView
+            PAGE_DEVICE -> MiuixIcons.Regular.SearchDevice
+            else -> MiuixIcons.Regular.Settings
+        }
+    }
     val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
     fun pageTitle(p: Int) = when (p) {
-        PAGE_COURSE -> "课程表"
+        PAGE_TODAY -> "今日"
+                    PAGE_COURSE -> "课表"
         PAGE_DEVICE -> "设备"
         else -> "设置"
     }
@@ -1325,6 +1380,7 @@ private fun DemuShell(
                     .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
             ) {
                 when (selectedTab) {
+                    PAGE_TODAY -> TodayTab(innerPadding)
                     PAGE_COURSE -> ScheduleTab(innerPadding)
                     PAGE_DEVICE -> DeviceTab(innerPadding)
                     PAGE_SETTINGS -> SettingsTab(innerPadding)
@@ -1549,6 +1605,7 @@ title = "导入课表",
         val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
         val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
+        var colorIdx by remember(dow, period) { mutableStateOf(existing?.color) }
         val focusRequester = remember(dow, period) { androidx.compose.ui.focus.FocusRequester() }
         LaunchedEffect(dow, period) {
             kotlinx.coroutines.delay(120)
@@ -1585,7 +1642,41 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                     selectedTabIndex = weekType.coerceIn(0, 2),
                     onTabSelected = { weekType = it }
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    repeat(courseToneCount()) { i ->
+                        val tone = courseToneOf("", i)
+                        val on = colorIdx == i
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(tone.bg)
+                                .clickable { colorIdx = if (on) null else i },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (on) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(tone.fg)
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "课程颜色（不选则按课程名自动配色）",
+                    fontSize = 11.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                )
+                Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (existing != null) {
                         TextButton("删除", onClick = {
@@ -1610,7 +1701,7 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                                     .filterNot { it.dow == dow && it.period == period }
                                     .toMutableList()
                                 newCourses.add(
-                                    Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim())
+                                    Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim(), colorIdx)
                                 )
                                 save(schedule.copy(courses = newCourses))
                                 editCell = null
@@ -1640,6 +1731,16 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                 toast(if (ss != null) "已设置学期起始日" else "已清除学期起始日")
             },
             startState = semesterStartState,
+            hideWeekend = hideWeekend,
+            onHideWeekend = { on ->
+                hideWeekend = on
+                prefs.edit().putBoolean("hide_weekend", on).apply()
+            },
+            showOtherWeek = showOtherWeek,
+            onShowOtherWeek = { on ->
+                showOtherWeek = on
+                prefs.edit().putBoolean("show_other_week", on).apply()
+            },
             onOpenPeriods = { showPeriods = true },
             onDismiss = { showScheduleSettings = false },
             toast = ::toast
