@@ -87,74 +87,36 @@ fun stageTemplate(
     noon: Boolean,
     evening: Boolean,
 ): MutableList<Period> {
-    val ps = mutableListOf<Period>()
-    var id = 0
-    fun add(s: Int, e: Int, name: String) {
-        id += 1
-        ps.add(Period(id, fmtMinute(s), fmtMinute(e), name))
+    val cfg = when (stage) {
+        "primary" -> TuneConfig(
+            stage = "primary", classMinutes = minutes, classCount = 6, defaultGap = 15,
+            classStart = 8 * 60 + 20, afternoonStart = 14 * 60,
+            bigReadCount = if (morning) 1 else 0, bigReadMinutes = 20, bigReadStart = 7 * 60 + 40,
+            noonCount = if (noon) 1 else 0, noonMinutes = 40,
+            eveningCount = 0,
+        )
+        "junior" -> TuneConfig(
+            stage = "junior", classMinutes = minutes, classCount = 7, defaultGap = 10,
+            classStart = 8 * 60, afternoonStart = 14 * 60,
+            bigReadCount = if (morning) 1 else 0, bigReadMinutes = 20, bigReadStart = 7 * 60 + 30,
+            noonCount = if (noon) 1 else 0, noonMinutes = 40,
+            eveningCount = if (evening) 2 else 0, eveningMinutes = minutes, eveningStart = 19 * 60,
+        )
+        "senior" -> TuneConfig(
+            stage = "senior", classMinutes = minutes, classCount = 8, defaultGap = 10,
+            classStart = 8 * 60, afternoonStart = 14 * 60,
+            bigReadCount = if (morning) 1 else 0, bigReadMinutes = 20, bigReadStart = 7 * 60 + 30,
+            noonCount = if (noon) 1 else 0, noonMinutes = 40,
+            eveningCount = if (evening) 3 else 0, eveningMinutes = minutes, eveningStart = 19 * 60,
+        )
+        else -> TuneConfig(
+            stage = "college", classMinutes = minutes, classCount = 4, defaultGap = 20,
+            classStart = 8 * 60, afternoonStart = 14 * 60,
+            noonCount = if (noon) 1 else 0, noonMinutes = 40,
+            eveningCount = if (evening) 1 else 0, eveningMinutes = minutes, eveningStart = 19 * 60,
+        )
     }
-    when (stage) {
-        "primary" -> {
-            if (morning) add(7 * 60 + 40, 8 * 60 + 0, "早读")
-            fillSlots(8 * 60 + 20, 6, minutes, 15).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 1}节")
-            }
-            if (noon) add(12 * 60 + 40, 13 * 60 + 20, "午休")
-            if (evening) {
-                fillSlots(16 * 60, 2, minutes, 15).forEachIndexed { i, (s, e) ->
-                    add(s, e, "课后服务${i + 1}")
-                }
-            }
-        }
-        "junior" -> {
-            if (morning) add(7 * 60 + 30, 7 * 60 + 50, "早读")
-            fillSlots(8 * 60, 7, minutes, 10).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 1}节")
-            }
-            if (noon) add(12 * 60 + 30, 13 * 60 + 10, "午自习")
-            if (evening) {
-                add(18 * 60 + 20, 18 * 60 + 40, "晚读")
-                fillSlots(19 * 60, 2, minutes, 10).forEachIndexed { i, (s, e) ->
-                    add(s, e, "晚自习${i + 1}")
-                }
-            }
-        }
-        "senior" -> {
-            if (morning) add(7 * 60 + 30, 7 * 60 + 50, "早读")
-            fillSlots(8 * 60, 4, minutes, 10).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 1}节")
-            }
-            if (noon) add(12 * 60 + 30, 13 * 60 + 10, "午自习")
-            fillSlots(14 * 60, 4, minutes, 10).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 5}节")
-            }
-            if (evening) {
-                add(18 * 60 + 20, 18 * 60 + 40, "晚读")
-                fillSlots(19 * 60, 3, minutes, 10).forEachIndexed { i, (s, e) ->
-                    add(s, e, "晚自习${i + 1}")
-                }
-            }
-        }
-        "college" -> {
-            // 一小节 minutes 分钟，两小节连排成一大节（一大节 = 2 × minutes）
-            val big = minutes * 2
-            fillSlots(8 * 60, 2, big, 20).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 1}大节")
-            }
-            fillSlots(14 * 60, 2, big, 20).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 3}大节")
-            }
-            if (evening) {
-                fillSlots(19 * 60, 1, big, 10).forEach { (s, e) -> add(s, e, "晚课") }
-            }
-        }
-        else -> {
-            fillSlots(8 * 60, 8, minutes, 10).forEachIndexed { i, (s, e) ->
-                add(s, e, "第${i + 1}节")
-            }
-        }
-    }
-    return ps
+    return tuneToPeriods(tuneBuild(cfg))
 }
 
 @Composable
@@ -312,13 +274,7 @@ fun StagePickerDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("40 分钟", minutes == 40) { minutes = 40 }
-                Chip("45 分钟", minutes == 45) { minutes = 45 }
-                if (minutes != 40 && minutes != 45) {
-                    Chip("$minutes 分钟", true) { }
-                }
-            }
+            MinutesPicker(listOf(40, 45, 50), minutes) { minutes = it }
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "作息形态",
@@ -668,21 +624,101 @@ private fun MinutesPicker(
     }
 }
 
-/** 一行时间：显示当前时间，点开用滚轮改 */
+/** 小米风时间选择：两列滚轮 + 跨行高亮 + 上下淡出；确认后才提交 */
+@Composable
+private fun WheelTimePicker(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    val primary = MiuixTheme.colorScheme.primary
+    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    var hour by remember(value) { mutableStateOf(value / 60) }
+    var minute by remember(value) { mutableStateOf((value % 60) / 5) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(primary.copy(alpha = 0.08f))
+        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            WheelColumn(
+                values = (0..23).toList(),
+                selected = hour,
+                label = { "%02d".format(it) },
+                onSelect = { v -> hour = v; onValueChange(hour * 60 + minute * 5) },
+                modifier = Modifier.weight(1f),
+                chrome = false,
+            )
+            Text(
+                ":",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+            WheelColumn(
+                values = (0..11).toList(),
+                selected = minute,
+                label = { "%02d".format(it * 5) },
+                onSelect = { v -> minute = v; onValueChange(hour * 60 + minute * 5) },
+                modifier = Modifier.weight(1f),
+                chrome = false,
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(46.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(bg, bg.copy(alpha = 0f))
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(46.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(bg.copy(alpha = 0f), bg)
+                    )
+                )
+        )
+    }
+}
+
+/** 一行时间：点开后展开滚轮，上面有取消/确认，点确认才生效 */
 @Composable
 private fun TimeRow(
     label: String,
     value: Int,
     opened: Boolean,
-    onToggle: () -> Unit,
-    onChange: (Int) -> Unit,
+    onOpen: () -> Unit,
+    onConfirm: (Int) -> Unit,
+    onCancel: () -> Unit,
 ) {
+    val primary = MiuixTheme.colorScheme.primary
+    var draft by remember(value, opened) { mutableStateOf(value) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(
-                if (opened) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                if (opened) primary.copy(alpha = 0.08f)
                 else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f)
             )
     ) {
@@ -692,45 +728,67 @@ private fun TimeRow(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onToggle,
-                )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) { if (!opened) onOpen() }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.65f))
             Spacer(Modifier.weight(1f))
             Text(
-                fmtMinute(value),
-                fontSize = 14.sp,
+                fmtMinute(if (opened) draft else value),
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (opened) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                color = if (opened) primary else MiuixTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.width(6.dp))
-            Text("滚轮改", fontSize = 11.sp, color = MiuixTheme.colorScheme.primary.copy(alpha = 0.75f))
+            if (!opened) {
+                Spacer(Modifier.width(8.dp))
+                Text("滚轮改", fontSize = 11.sp, color = primary.copy(alpha = 0.75f))
+            }
         }
         if (opened) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                    .padding(start = 12.dp, end = 8.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                WheelColumn(
-                    values = (0..23).toList(),
-                    selected = value / 60,
-                    label = { "%02d".format(it) },
-                    onSelect = { h -> onChange(value + (h - value / 60) * 60) },
+                Text(
+                    "上下滑动选择",
+                    fontSize = 11.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     modifier = Modifier.weight(1f),
                 )
-                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
-                WheelColumn(
-                    values = (0..11).toList(),
-                    selected = (value % 60) / 5,
-                    label = { "%02d".format(it * 5) },
-                    onSelect = { m -> onChange(value + (m * 5) - (value % 60)) },
-                    modifier = Modifier.weight(1f),
+                Text(
+                    "取消",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onCancel,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "确认",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(primary.copy(alpha = 0.12f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onConfirm(draft) },
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
+            WheelTimePicker(draft) { draft = it }
         }
     }
 }
@@ -788,28 +846,7 @@ private fun TuneRow(
             )
         }
         if (open) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WheelColumn(
-                    values = (0..23).toList(),
-                    selected = slot.start / 60,
-                    label = { "%02d".format(it) },
-                    onSelect = { h -> onStartChange(slot.start + (h - slot.start / 60) * 60) },
-                    modifier = Modifier.weight(1f),
-                )
-                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
-                WheelColumn(
-                    values = (0..11).toList(),
-                    selected = (slot.start % 60) / 5,
-                    label = { "%02d".format(it * 5) },
-                    onSelect = { m -> onStartChange(slot.start + (m * 5) - (slot.start % 60)) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            WheelTimePicker(slot.start) { onStartChange(it) }
             Text(
                 "本节时长",
                 fontSize = 12.sp,
@@ -912,12 +949,13 @@ fun PeriodTuneDialog(
                     }
                     Spacer(Modifier.height(6.dp))
                     TimeRow(
-                        label = "小早读开始",
-                        value = cfg.smallReadStart,
-                        opened = openTime == "small",
-                        onToggle = { openTime = if (openTime == "small") null else "small" },
-                        onChange = { apply(cfg.copy(smallReadStart = it)) },
-                    )
+                    label = "小早读开始",
+                    value = cfg.smallReadStart,
+                    opened = openTime == "small",
+                    onOpen = { openTime = "small" },
+                    onConfirm = { apply(cfg.copy(smallReadStart = it)); openTime = null },
+                    onCancel = { openTime = null },
+                )
                 }
 
                 SectionLabel("早读")
@@ -931,12 +969,13 @@ fun PeriodTuneDialog(
                     }
                     Spacer(Modifier.height(6.dp))
                     TimeRow(
-                        label = "早读开始",
-                        value = cfg.bigReadStart,
-                        opened = openTime == "big",
-                        onToggle = { openTime = if (openTime == "big") null else "big" },
-                        onChange = { apply(cfg.copy(bigReadStart = it)) },
-                    )
+                    label = "早读开始",
+                    value = cfg.bigReadStart,
+                    opened = openTime == "big",
+                    onOpen = { openTime = "big" },
+                    onConfirm = { apply(cfg.copy(bigReadStart = it)); openTime = null },
+                    onCancel = { openTime = null },
+                )
                 }
 
             }
@@ -948,8 +987,9 @@ fun PeriodTuneDialog(
                     label = "第一节上课时间",
                     value = cfg.classStart,
                     opened = openTime == "class",
-                    onToggle = { openTime = if (openTime == "class") null else "class" },
-                    onChange = { apply(cfg.copy(classStart = it)) },
+                    onOpen = { openTime = "class" },
+                    onConfirm = { apply(cfg.copy(classStart = it)); openTime = null },
+                    onCancel = { openTime = null },
                 )
             StepperRow(
                 label = if (stage == "college") "每天大节数" else "每天节数",
@@ -986,8 +1026,9 @@ fun PeriodTuneDialog(
                     label = "下午第一节时间",
                     value = cfg.afternoonStart,
                     opened = openTime == "pm",
-                    onToggle = { openTime = if (openTime == "pm") null else "pm" },
-                    onChange = { apply(cfg.copy(afternoonStart = it)) },
+                    onOpen = { openTime = "pm" },
+                    onConfirm = { apply(cfg.copy(afternoonStart = it)); openTime = null },
+                    onCancel = { openTime = null },
                 )
 
             if (stage != "college") {
@@ -1053,8 +1094,9 @@ fun PeriodTuneDialog(
                     label = "晚自习开始",
                     value = cfg.eveningStart,
                     opened = openTime == "evening",
-                    onToggle = { openTime = if (openTime == "evening") null else "evening" },
-                    onChange = { apply(cfg.copy(eveningStart = it)) },
+                    onOpen = { openTime = "evening" },
+                    onConfirm = { apply(cfg.copy(eveningStart = it)); openTime = null },
+                    onCancel = { openTime = null },
                 )
             }
 
@@ -1133,8 +1175,9 @@ private fun WheelColumn(
     label: (Int) -> String,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    itemHeight: androidx.compose.ui.unit.Dp = 36.dp,
+    itemHeight: androidx.compose.ui.unit.Dp = 40.dp,
     visible: Int = 5,
+    chrome: Boolean = true,
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
@@ -1147,14 +1190,7 @@ private fun WheelColumn(
     )
     val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state)
     val centerIndex by remember {
-        androidx.compose.runtime.derivedStateOf {
-            val info = state.layoutInfo
-            if (info.visibleItemsInfo.isEmpty()) 0
-            else {
-                val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
-                info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - center) }?.index ?: 0
-            }
-        }
+        androidx.compose.runtime.derivedStateOf { state.firstVisibleItemIndex + visible / 2 }
     }
     LaunchedEffect(state.isScrollInProgress) {
         if (!state.isScrollInProgress) {
@@ -1163,15 +1199,17 @@ private fun WheelColumn(
         }
     }
     Box(modifier = modifier.height(itemHeight * visible.toFloat())) {
-        Box(
-            Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .height(itemHeight)
-                .padding(horizontal = 6.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(primary.copy(alpha = 0.12f))
-        )
+        if (chrome) {
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .height(itemHeight)
+                    .padding(horizontal = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(primary.copy(alpha = 0.08f))
+            )
+        }
         androidx.compose.foundation.lazy.LazyColumn(
             state = state,
             flingBehavior = fling,
@@ -1188,27 +1226,37 @@ private fun WheelColumn(
                 ) {
                     Text(
                         text = label(allItems[i]),
-                        fontSize = if (isCenter) 17.sp else 13.sp,
+                        fontSize = if (isCenter) 18.sp else 13.sp,
                         fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isCenter) primary
-                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.42f),
+                        color = if (isCenter) MiuixTheme.colorScheme.onSurface
+                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                     )
                 }
             }
         }
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(itemHeight)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f))))
-        )
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(itemHeight)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg)))
-        )
+        if (chrome) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(bg, bg.copy(alpha = 0f))
+                        )
+                    )
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(bg.copy(alpha = 0f), bg)
+                        )
+                    )
+            )
+        }
     }
 }
