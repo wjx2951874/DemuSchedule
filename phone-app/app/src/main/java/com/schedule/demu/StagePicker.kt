@@ -37,9 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.unit.Dp
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.NumberPicker
 
 /** 学段定义：决定推荐的节次数、每节时长与作息形态 */
@@ -709,7 +707,7 @@ fun PeriodTuneDialog(
         )
     }
     var customGapOpen by remember { mutableStateOf(false) }
-    val bigGapText = androidx.compose.foundation.text.input.rememberTextFieldState("")
+    var bigGapInput by remember { mutableStateOf("") }
     var slots by remember { mutableStateOf(tuneBuild(cfg)) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
@@ -775,31 +773,84 @@ fun PeriodTuneDialog(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         listOf(50, 55, 60).forEach { g ->
-                            Chip("$g 分", cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
+                            Chip("$g 分", !customGapOpen && cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
                         }
-                        Chip("自定义", customGapOpen) { customGapOpen = !customGapOpen }
+                        Chip(
+                            if (customGapOpen || cfg.bigGap !in listOf(20, 25, 30, 50, 55, 60))
+                                "自定义 · ${cfg.bigGap} 分" else "自定义",
+                            customGapOpen,
+                        ) { customGapOpen = !customGapOpen }
                     }
                     if (customGapOpen) {
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextField(
-                                state = bigGapText,
-                                label = "大课间分钟数",
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(
-                                "确定",
-                                onClick = {
-                                    val v = (bigGapText.text.toString().toIntOrNull() ?: 0).coerceIn(0, 180)
-                                    if (v > 0) {
-                                        apply(cfg.copy(bigGap = v))
-                                        customGapOpen = false
+                            BasicTextField(
+                                value = bigGapInput,
+                                onValueChange = { t ->
+                                    bigGapInput = t.filter { it.isDigit() }.take(3)
+                                },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 15.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                ),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+                                decorationBox = { inner ->
+                                    Box(
+                                        Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (bigGapInput.isEmpty()) {
+                                            Text(
+                                                "分钟",
+                                                fontSize = 13.sp,
+                                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                                            )
+                                        }
+                                        inner()
                                     }
                                 },
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .width(64.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        val v = bigGapInput.toIntOrNull() ?: 0
+                                        if (v in 1..180) {
+                                            apply(cfg.copy(bigGap = v))
+                                            customGapOpen = false
+                                            bigGapInput = ""
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "确定",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }
