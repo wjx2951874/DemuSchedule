@@ -196,6 +196,37 @@ object CloudApi {
             )
         }
 
+    /** 换绑邮箱验证码：target="old" 发到当前邮箱，"new" 发到 newEmail */
+    suspend fun sendEmailChangeCode(token: String, target: String, email: String = ""): String =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("target", target)
+            if (email.isNotBlank()) body.put("email", email)
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/change-email/send-code", body.toString(), token)
+            throwIfError(c, t)
+            JSONObject(t).optString("message", "验证码已发送")
+        }
+
+    /** 换绑邮箱：旧邮箱验证码 + 新邮箱验证码，成功后返回最新账户信息（一个月一次） */
+    suspend fun changeEmail(token: String, oldCode: String, newCode: String, newEmail: String): CloudMe =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+                .put("oldCode", oldCode)
+                .put("newCode", newCode)
+                .put("newEmail", newEmail)
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/change-email", body.toString(), token)
+            throwIfError(c, t)
+            val o = JSONObject(t)
+            CloudMe(
+                id = o.optLong("id", 0),
+                email = o.optString("email", ""),
+                username = o.optString("username", ""),
+                nickname = o.optString("nickname", ""),
+                emailVerified = o.optBoolean("email_verified", false),
+                createdAt = o.optString("created_at", ""),
+                avatar = o.optString("avatar", ""),
+            )
+        }
+
     // ---------- 业务（DemuCloud，Bearer JWT） ----------
     suspend fun bizMe(token: String): Pair<JSONObject, Boolean> = withContext(Dispatchers.IO) {
         // 返回 (user 对象, 是否 VIP)

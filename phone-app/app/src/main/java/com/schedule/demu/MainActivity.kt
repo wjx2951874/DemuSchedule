@@ -1499,6 +1499,23 @@ title = "导入课表",
                 onLogout = { showAccount = false; showLogoutConfirm = true },
                 onActivate = { showAccount = false; showActivate = true },
                 onPickAvatar = { avatarLauncher.launch("image/*") },
+                onSendEmailCode = { target, newEmail ->
+                    CloudApi.sendEmailChangeCode(cloudToken, target, newEmail)
+                },
+                onChangeEmail = { oldCode, newCode, newEmail ->
+                    val me = CloudApi.changeEmail(cloudToken, oldCode, newCode, newEmail)
+                    cloudEmail = me.email
+                    prefs.edit().putString("cloud_email", me.email).apply()
+                    com.demu.account.ui.DemuProfile(
+                        username = cloudUsername,
+                        nickname = cloudNickname,
+                        email = me.email,
+                        avatarUrl = cloudAvatar,
+                        createdAt = cloudCreatedAt,
+                        vip = cloudVip,
+                        vipExpire = cloudVipExpire,
+                    )
+                },
                 onUpdateNickname = { name ->
                     cloudScope.launch {
                         try {
