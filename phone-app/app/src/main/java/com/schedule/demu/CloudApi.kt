@@ -12,7 +12,7 @@ import java.net.URL
  * 云端 API 网络层（DemuCloud + DemuAccount）
  *
  * 认证服务：https://account.handemu.com（注册/登录/验证码，返回 JWT）
- * 业务服务：https://api.handemu.com（me / 课表同步 / 激活码，Bearer JWT）
+ * 业务服务：https://api.handemu.com（me / 课表同步 / 一次性兑换码，Bearer JWT）
  *
  * 说明：
  * - 用 HttpURLConnection 零依赖实现（项目未引入 OkHttp/Retrofit）
@@ -254,7 +254,7 @@ object CloudApi {
 
     suspend fun activate(token: String, code: String): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put("code", code.trim().uppercase()).put("project", "demu")
-        val (c, t) = rawRequest("POST", "$API/api/activate", body.toString(), token)
+        val (c, t) = rawRequest("POST", "$API/api/redeem", body.toString(), token)
         throwIfError(c, t)
         JSONObject(t)
     }

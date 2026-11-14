@@ -42,8 +42,8 @@ import java.util.Locale
 
 /**
  * 会员激活二级页（卡片式，对齐 DemuSteps 登录页的视觉节奏）：
- * 卡外大标题 + 卡片内「当前状态 / 激活码 / 立即激活 / 说明」。
- * 后端 /api/activate 的行为：校验激活码未使用 → 从「当前到期时间与今天较晚者」往后叠加天数 → 写回 users.plan。
+ * 卡外大标题 + 卡片内「当前状态 / 兑换码 / 立即兑换 / 说明」。
+ * 后端 /api/redeem 的行为：校验兑换码未使用 → 从「当前到期时间与今天较晚者」往后叠加天数 → 写回 users.plan。
  */
 @Composable
 fun ActivationScreen(
@@ -134,7 +134,7 @@ fun ActivationScreen(
                         }
 
                         TextField(
-                            label = "激活码（DEMU-XXXX-XXXX）",
+                            label = "兑换码（DEMU-XXXX-XXXX）",
                             state = codeState,
                             enabled = !loading,
                             modifier = Modifier.fillMaxWidth()
@@ -144,7 +144,7 @@ fun ActivationScreen(
                             onClick = {
                                 val code = codeState.text.toString().trim().uppercase()
                                 if (code.isEmpty()) {
-                                    formError = "请输入激活码"
+                                    formError = "请输入兑换码"
                                     return@Button
                                 }
                                 loading = true
@@ -166,11 +166,11 @@ fun ActivationScreen(
                             enabled = !loading,
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (loading) "激活中…" else "立即激活") }
+                        ) { Text(if (loading) "兑换中…" else "立即兑换") }
 
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "激活码一码一次、不可重复使用；输入后立即生效，无需重新登录。",
+                            text = "兑换码一码一次、兑换后立即绑定本账户；时长在当前到期日上叠加，无需重新登录。",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                         )
