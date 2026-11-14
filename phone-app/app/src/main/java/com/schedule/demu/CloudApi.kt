@@ -46,7 +46,7 @@ data class CloudMe(
 object CloudApi {
     private const val AUTH = "https://account.handemu.com"
     private const val API = "https://api.handemu.com"
-    private const val MAX_RETRY = 3
+    private const val MAX_RETRY = 5
 
     // ---------- 底层请求（带重试，主线程外调用） ----------
     private fun rawRequest(method: String, url: String, body: String?, token: String?): Pair<Int, String> {
@@ -65,8 +65,8 @@ object CloudApi {
                     } else {
                         conn.requestMethod = method
                     }
-                    conn.connectTimeout = 10000
-                    conn.readTimeout = 15000
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 12000
                     conn.setRequestProperty("Accept", "application/json")
                     conn.setRequestProperty("Content-Type", "application/json")
                     if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
@@ -80,29 +80,30 @@ object CloudApi {
                         BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
                     } else ""
                     val result = code to text
-                    if (code != 503 && code != 502 && code != 504) return result
+                    // 5xx 与网关超时静默重试；其余（含 4xx）直接返回
+                    if (code < 500) return result
                     last = result
                 } finally {
                     conn.disconnect()
                 }
             } catch (e: Exception) {
-                // 保留真实网络异常类型/原因（HTTP -1 时能看出是 DNS、超时、证书还是无网络权限）
                 last = -1 to ("网络异常（${e.javaClass.simpleName}）：${e.message ?: "无详细信息"}")
             }
-            Thread.sleep(1500)
+            if (attempt < MAX_RETRY) Thread.sleep(1200L * attempt)
         }
         return last ?: (-1 to "网络错误")
     }
 
     private fun throwIfError(code: Int, text: String) {
-        if (text.isBlank()) throw CloudException("服务器无响应（HTTP $code）")
+        if (code in 200..299) return
+        // 网络/网关类失败（已经静默重试过多次）：只给一句人话
+        if (code <= 0 || code >= 500) throw CloudException("网络不太好，稍后会自动重试")
         val msg = try {
             val o = JSONObject(text)
             if (o.has("detail")) o.getString("detail")
             else if (o.has("error")) o.getString("error")
             else null
         } catch (_: Exception) { null }
-        if (code in 200..299) return
         if (code == 401) throw CloudAuthExpired(msg ?: "登录已过期，请重新登录")
         throw CloudException(msg ?: "请求失败（HTTP $code）")
     }
