@@ -597,14 +597,28 @@ private fun WheelTimePicker(
             .fillMaxWidth()
             .height(220.dp)
     ) {
+        // 小米原生时间选择器：中间选中行上下各一条细线，不铺底色
         Box(
             Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
                 .height(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(primary.copy(alpha = 0.08f))
-        )
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+            )
+        }
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1126,9 +1140,22 @@ private fun WheelColumn(
                     .fillMaxWidth()
                     .height(itemHeight)
                     .padding(horizontal = 6.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(primary.copy(alpha = 0.08f))
-            )
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                )
+            }
         }
         androidx.compose.foundation.lazy.LazyColumn(
             state = state,
@@ -1155,7 +1182,7 @@ private fun WheelColumn(
                 ) {
                     Text(
                         text = label(values[i]),
-                        fontSize = if (isCenter) 18.sp else 13.sp,
+                        fontSize = if (isCenter) 17.sp else 14.sp,
                         fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isCenter) MiuixTheme.colorScheme.onSurface
                         else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.32f),
