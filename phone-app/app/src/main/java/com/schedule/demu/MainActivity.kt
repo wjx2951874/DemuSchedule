@@ -382,6 +382,7 @@ private fun DemuShell(
     // ---------- 云端账号（Demu 账户 / DemuCloud） ----------
     var cloudToken by remember { mutableStateOf(prefs.getString("cloud_token", "") ?: "") }
     var cloudEmail by remember { mutableStateOf(prefs.getString("cloud_email", "") ?: "") }
+    var cloudIsAdmin by remember { mutableStateOf(prefs.getBoolean("cloud_is_admin", false)) }
     var cloudUsername by remember { mutableStateOf(prefs.getString("cloud_username", "") ?: "") }
     var cloudNickname by remember { mutableStateOf(prefs.getString("cloud_nickname", "") ?: "") }
     var cloudAvatar by remember { mutableStateOf(prefs.getString("cloud_avatar", "") ?: "") }
@@ -392,6 +393,7 @@ private fun DemuShell(
     var showActivate by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
+    var showAdmin by remember { mutableStateOf(false) }
     val cloudScope = rememberCoroutineScope()
 
     // 启动时刷新账户资料：头像/昵称/注册时间从 /api/auth/me 拉一次（本地只做缓存）
@@ -400,11 +402,13 @@ private fun DemuShell(
         runCatching { CloudApi.me(cloudToken) }.onSuccess { me ->
             cloudAvatar = me.avatar
             cloudCreatedAt = me.createdAt
+            cloudIsAdmin = me.isAdmin
             if (me.nickname.isNotBlank()) cloudNickname = me.nickname
             prefs.edit()
                 .putString("cloud_avatar", me.avatar)
                 .putString("cloud_created_at", me.createdAt)
                 .putString("cloud_nickname", cloudNickname)
+                .putBoolean("cloud_is_admin", me.isAdmin)
                 .apply()
         }
     }
@@ -991,6 +995,17 @@ private fun DemuShell(
                             else "未开通会员 · ${cloudEmail}",
                             onClick = { showAccount = true }
                         )
+                        // 管理后台：紧跟在账户卡下面，同一分组内（DemuSteps 同款位置），仅管理员可见
+                        if (cloudToken.isNotEmpty() && cloudIsAdmin) {
+                            Spacer(Modifier.height(8.dp))
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                ArrowPreference(
+                                    title = "管理后台",
+                                    summary = "兑换码 · 概览 · 作废",
+                                    onClick = { showAdmin = true }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1466,7 +1481,7 @@ title = "导入课表",
 
     // ---------- 统一返回键：二级/三级页逐级返回，不退出桌面 ----------
     BackHandler(
-        enabled = showLogoutConfirm || showActivate || showLogin || showAccount ||
+        enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
             showPeriods || showClear || showImportMenu || editCell != null
     ) {
         when {
@@ -1474,6 +1489,7 @@ title = "导入课表",
             showActivate -> { showActivate = false; showAccount = true }
             showLogin -> showLogin = false
             showAccount -> showAccount = false
+            showAdmin -> showAdmin = false
             showPeriods -> showPeriods = false
             showClear -> showClear = false
             showImportMenu -> showImportMenu = false
@@ -1495,6 +1511,20 @@ title = "导入课表",
                     saveCloud(session.token, session.email, session.username, session.nickname)
                     showLogin = false
                     toast("已登录：${session.email}")
+                    cloudScope.launch {
+                        runCatching { CloudApi.me(session.token) }.onSuccess { me ->
+                            cloudAvatar = me.avatar
+                            cloudCreatedAt = me.createdAt
+                            cloudIsAdmin = me.isAdmin
+                            if (me.nickname.isNotBlank()) cloudNickname = me.nickname
+                            prefs.edit()
+                                .putString("cloud_avatar", me.avatar)
+                                .putString("cloud_created_at", me.createdAt)
+                                .putString("cloud_nickname", cloudNickname)
+                                .putBoolean("cloud_is_admin", me.isAdmin)
+                                .apply()
+                        }
+                    }
                 },
                 onClose = { showLogin = false },
                 subtitle = "一个账户，同步你的课表与手环数据"
@@ -1559,6 +1589,21 @@ title = "导入课表",
                         }
                     }
                 }
+            )
+        }
+    }
+
+    // ---------- 平台管理二级页（仅管理员） ----------
+    if (showAdmin) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            AdminScreen(
+                token = cloudToken,
+                onBack = { showAdmin = false },
+                onMessage = { toast(it) }
             )
         }
     }

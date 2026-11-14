@@ -37,6 +37,7 @@ data class CloudMe(
     val emailVerified: Boolean,
     val createdAt: String,
     val avatar: String = "",
+    val isAdmin: Boolean = false,
 )
 
 object CloudApi {
@@ -173,6 +174,7 @@ object CloudApi {
             emailVerified = o.optBoolean("email_verified", false),
             createdAt = o.optString("created_at", ""),
             avatar = o.optString("avatar").ifBlank { o.optString("avatarUrl") },
+            isAdmin = o.optBoolean("is_admin", false),
         )
     }
 
@@ -239,6 +241,66 @@ object CloudApi {
             val newToken = o.optString("token", "")
             if (newToken.isBlank()) throw CloudException("服务器未返回新凭证，请重新登录")
             newToken to o.optString("message", "密码已更新")
+        }
+
+    // ---------- 管理后台（DemuCloud /api/admin/*，需 is_admin） ----------
+    data class AdminOverview(val total: Int, val unused: Int, val used: Int, val disabled: Int)
+    data class RedeemCode(
+        val code: String,
+        val days: Int,
+        val usedBy: String,
+        val usedAt: Long,
+        val createdAt: Long,
+        val note: String,
+        val disabled: Boolean,
+    )
+
+    suspend fun adminOverview(token: String): AdminOverview = withContext(Dispatchers.IO) {
+        val (c, t) = rawRequest("GET", "$API/api/admin/overview", null, token)
+        throwIfError(c, t)
+        val o = JSONObject(t)
+        AdminOverview(
+            total = o.optInt("total", 0),
+            unused = o.optInt("unused", 0),
+            used = o.optInt("used", 0),
+            disabled = o.optInt("disabled", 0),
+        )
+    }
+
+    suspend fun adminCodes(token: String, status: String = "all", limit: Int = 100): List<RedeemCode> =
+        withContext(Dispatchers.IO) {
+            val (c, t) = rawRequest("GET", "$API/api/admin/codes?status=$status&limit=$limit", null, token)
+            throwIfError(c, t)
+            val arr = JSONObject(t).optJSONArray("codes") ?: return@withContext emptyList()
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                RedeemCode(
+                    code = o.optString("code"),
+                    days = o.optInt("days", 0),
+                    usedBy = o.optString("used_by"),
+                    usedAt = o.optLong("used_at", 0),
+                    createdAt = o.optLong("created_at", 0),
+                    note = o.optString("note"),
+                    disabled = o.optInt("disabled", 0) == 1,
+                )
+            }
+        }
+
+    suspend fun adminGenerateCodes(token: String, count: Int, days: Int, note: String): List<String> =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("count", count).put("days", days).put("note", note)
+            val (c, t) = rawRequest("POST", "$API/api/admin/codes", body.toString(), token)
+            throwIfError(c, t)
+            val arr = JSONObject(t).optJSONArray("codes") ?: return@withContext emptyList()
+            (0 until arr.length()).map { arr.getString(it) }
+        }
+
+    suspend fun adminSetCodeDisabled(token: String, codes: List<String>, disabled: Boolean): Int =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("codes", org.json.JSONArray(codes)).put("disabled", disabled)
+            val (c, t) = rawRequest("POST", "$API/api/admin/codes/status", body.toString(), token)
+            throwIfError(c, t)
+            JSONObject(t).optInt("changed", 0)
         }
 
     // ---------- 业务（DemuCloud，Bearer JWT） ----------
