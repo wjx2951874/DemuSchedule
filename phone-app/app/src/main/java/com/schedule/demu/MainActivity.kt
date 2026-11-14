@@ -681,6 +681,10 @@ private fun DemuShell(
         }
     }
 
+    var showAiImport by remember { mutableStateOf(false) }
+    var aiText by remember { mutableStateOf("") }
+    var aiPreview by remember { mutableStateOf<ImportResult?>(null) }
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -697,6 +701,11 @@ private fun DemuShell(
                     "wakeup" -> applyImport(WakeupImporter.parse(text), "WakeUp")
                     "cses" -> applyImport(CsesImporter.parse(text), "CSES")
                     "ics" -> applyImport(IcsImporter.parse(text, schedule.semesterStart), "ICS")
+                    "ai" -> {
+                        aiText = text
+                        aiPreview = AiImporter.parse(text)
+                        showAiImport = true
+                    }
                     else -> {
                         val s = Schedule.fromJson(text)
                         if (s != null) {
@@ -1499,18 +1508,23 @@ title = "导入课表",
                     "json" to "JSON（Demu / 本应用备份）",
                     "ics" to "ICS（WakeUp、超级课程表等）",
                     "wakeup" to "WakeUp 课程表（备份/口令文件）",
-                    "cses" to "CSES（奶酪课程表、ClassIsland）"
+                    "cses" to "CSES（奶酪课程表、ClassIsland）",
+                    "ai" to "AI 生成的 JSON / CSV（推荐，任意课程和老师都能认）"
                 )
                 formats.forEach { (key, label) ->
                     Button(
                         onClick = {
                             importFormat = key
                             showImportMenu = false
-                            importLauncher.launch(
-                                Intent(Intent.ACTION_GET_CONTENT).apply {
-                                    type = if (key == "json") "application/json" else "*/*"
-                                }
-                            )
+                            if (key == "ai") {
+                                showAiImport = true
+                            } else {
+                                importLauncher.launch(
+                                    Intent(Intent.ACTION_GET_CONTENT).apply {
+                                        type = if (key == "json") "application/json" else "*/*"
+                                    }
+                                )
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(),
                         cornerRadius = 14.dp,
@@ -1523,10 +1537,112 @@ title = "导入课表",
         }
     }
 
+    // ---------- AI 导入（让 AI 按指令生成 JSON，不依赖 OCR） ----------
+    if (showAiImport) {
+        SheetOverlay(
+            title = "AI 导入课表",
+            summary = "把课表图片/截图发给豆包、ChatGPT 等，按指令让它输出 JSON，再贴回这里",
+            onDismiss = { showAiImport = false },
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                        cm.setPrimaryClip(
+                            android.content.ClipData.newPlainText("Demu 课表导入指令", AiImporter.PROMPT)
+                        )
+                        toast("指令已复制，发给 AI 让它按格式整理")
+                    },
+                    colors = ButtonDefaults.buttonColors(),
+                    cornerRadius = 14.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("① 复制指令给 AI", fontSize = 14.sp) }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        importFormat = "ai"
+                        importLauncher.launch(
+                            Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(),
+                    cornerRadius = 14.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("② 选 AI 生成的文件（JSON / CSV）", fontSize = 14.sp) }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 96.dp, max = 150.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                        .padding(10.dp)
+                ) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = aiText,
+                        onValueChange = { aiText = it; aiPreview = null },
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            if (aiText.isEmpty()) {
+                                Text(
+                                    "③ 或把 AI 的回复直接粘贴在这里",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                                )
+                            }
+                            inner()
+                        },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    "识别这段内容",
+                    onClick = { aiPreview = AiImporter.parse(aiText) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                aiPreview?.let { r ->
+                    Text(
+                        r.message,
+                        fontSize = 12.sp,
+                        color = if (r.courses.isEmpty()) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        else MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (r.courses.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            r.courses.take(4).joinToString("、") { "${dayNames.getOrElse(it.dow - 1) { "" }}${it.name}" } +
+                                if (r.courses.size > 4) "…" else "",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            "导入这 ${r.courses.size} 节课",
+                            onClick = {
+                                applyImport(r, "AI")
+                                showAiImport = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // ---------- 统一返回键：二级/三级页逐级返回，不退出桌面 ----------
     BackHandler(
         enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
-            showPeriods || showClear || showImportMenu || editCell != null || showScheduleSettings ||
+            showPeriods || showClear || showImportMenu || showAiImport || editCell != null || showScheduleSettings ||
             showStagePicker || showTune
     ) {
         when {
@@ -1541,6 +1657,7 @@ title = "导入课表",
             showPeriods -> showPeriods = false
             showClear -> showClear = false
             showImportMenu -> showImportMenu = false
+            showAiImport -> showAiImport = false
             editCell != null -> editCell = null
         }
     }
