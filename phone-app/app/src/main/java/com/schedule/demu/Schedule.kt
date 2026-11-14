@@ -46,7 +46,8 @@ data class Schedule(
     var semesterStart: String? = null, // 学期起始日 yyyy-MM-dd（建议为周一）
     var remind: RemindConfig = RemindConfig(),
     val periods: MutableList<Period> = mutableListOf(),
-    val courses: MutableList<Course> = mutableListOf()
+    val courses: MutableList<Course> = mutableListOf(),
+    var stage: String = "",           // 学段：primary/junior/senior/college（空=未设置），随账户云端同步
 ) {
     fun toJson(): JSONObject {
         val p = JSONArray()
@@ -80,6 +81,7 @@ data class Schedule(
             .put("courses", c)
         if (curWeek != null) o.put("curWeek", curWeek)
         if (semesterStart != null) o.put("semesterStart", semesterStart)
+        if (stage.isNotBlank()) o.put("stage", stage)
         o.put("remind", JSONObject().put("enabled", remind.enabled).put("minutes", remind.minutes))
         return o
     }
@@ -166,7 +168,8 @@ data class Schedule(
                     )
                 } ?: RemindConfig(),
                 periods = periods,
-                courses = courses
+                courses = courses,
+                stage = o.optString("stage", "")
             )
         } catch (e: Exception) {
             null

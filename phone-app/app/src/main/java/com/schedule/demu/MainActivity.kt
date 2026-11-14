@@ -404,6 +404,7 @@ private fun DemuShell(
     var showAccount by remember { mutableStateOf(false) }
     var showAdmin by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
+    var showStagePicker by remember { mutableStateOf(false) }
     var todayOffset by remember { mutableStateOf(0) }
     var hideWeekend by remember { mutableStateOf(prefs.getBoolean("hide_weekend", false)) }
     var showOtherWeek by remember { mutableStateOf(prefs.getBoolean("show_other_week", true)) }
@@ -411,6 +412,11 @@ private fun DemuShell(
         mutableStateOf(schedule.semesterStart?.let { runCatching { AbWeek.currentWeek(it) }.getOrNull() })
     }
     val cloudScope = rememberCoroutineScope()
+
+    // 首次启动（或还没选过学段）弹一次学段向导：学段决定了默认节次与作息形态
+    LaunchedEffect(Unit) {
+        if (schedule.stage.isBlank() && !prefs.getBoolean("stage_onboarded", false)) showStagePicker = true
+    }
 
     // 启动时刷新账户资料：头像/昵称/注册时间从 /api/auth/me 拉一次（本地只做缓存）
     LaunchedEffect(Unit) {
@@ -984,6 +990,36 @@ private fun DemuShell(
                 }
             }
 
+            // ---------- 课表：学段决定默认节次与作息形态（随账户云端同步） ----------
+            GroupTitle("课表")
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showStagePicker = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("学段与作息", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (schedule.stage.isBlank())
+                                "未设置 · 小学 / 初中 / 高中 / 大学"
+                            else "${stageTitle(schedule.stage)} · 每节 ${if (schedule.stage == "college") 90 else prefs.getInt("stage_minutes", 45)} 分钟 · ${schedule.periods.size} 个时段",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    Icon(
+                        imageVector = MiuixIcons.Regular.ChevronForward,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
             // ---------- 云端同步（课表备份 / 恢复，仅登录后出现） ----------
             if (cloudToken.isNotEmpty()) {
             GroupTitle("云端同步")
@@ -1471,7 +1507,8 @@ title = "导入课表",
     // ---------- 统一返回键：二级/三级页逐级返回，不退出桌面 ----------
     BackHandler(
         enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
-            showPeriods || showClear || showImportMenu || editCell != null || showScheduleSettings
+            showPeriods || showClear || showImportMenu || editCell != null || showScheduleSettings ||
+            showStagePicker
     ) {
         when {
             showLogoutConfirm -> showLogoutConfirm = false
@@ -1479,6 +1516,7 @@ title = "导入课表",
             showLogin -> showLogin = false
             showAccount -> showAccount = false
             showAdmin -> showAdmin = false
+            showStagePicker -> { showStagePicker = false; prefs.edit().putBoolean("stage_onboarded", true).apply() }
             showScheduleSettings -> showScheduleSettings = false
             showPeriods -> showPeriods = false
             showClear -> showClear = false
@@ -1773,6 +1811,40 @@ title = "周${dayNames[dow - 1]} · $pLabel",
             onOpenPeriods = { showPeriods = true },
             onDismiss = { showScheduleSettings = false },
             toast = ::toast
+        )
+    }
+
+    // ---------- 学段与作息弹窗 ----------
+    if (showStagePicker) {
+        StagePickerDialog(
+            currentStage = schedule.stage,
+            currentMinutes = prefs.getInt("stage_minutes", 45),
+            onApply = { st, minutes, morning, noon, evening ->
+                val newPeriods = stageTemplate(st, minutes, morning, noon, evening)
+                val maxId = newPeriods.maxOfOrNull { it.id } ?: 0
+                val kept = schedule.courses.filter { it.period <= maxId }.toMutableList()
+                val dropped = schedule.courses.size - kept.size
+                prefs.edit().putString("stage_key", st).putInt("stage_minutes", minutes)
+                    .putBoolean("stage_onboarded", true).apply()
+                save(schedule.copy(stage = st, periods = newPeriods, courses = kept))
+                showStagePicker = false
+                toast(
+                    if (dropped > 0)
+                        "已应用${stageTitle(st)}作息（${newPeriods.size} 个时段），移除 $dropped 门超出节次的课程"
+                    else "已应用${stageTitle(st)}作息 · ${newPeriods.size} 个时段"
+                )
+                if (cloudToken.isNotEmpty()) {
+                    cloudScope.launch {
+                        runCatching { CloudApi.schedulePut(cloudToken, schedule.toJson().toString()) }
+                            .onSuccess { toast("学段与作息已同步到账户") }
+                            .onFailure { toast("同步失败：${it.message ?: "网络错误"}") }
+                    }
+                }
+            },
+            onDismiss = {
+                showStagePicker = false
+                prefs.edit().putBoolean("stage_onboarded", true).apply()
+            }
         )
     }
 
