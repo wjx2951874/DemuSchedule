@@ -363,7 +363,7 @@ fun StagePickerDialog(
 }
 
 // ----------------------------------------------------------------------------
-// 自定义作息：早读/正课/午自习/晚自习各自独立的时长与课间，逐行可改、可增删
+// 自定义作息：小早读/早读/正课/午自习/晚自习 各自独立；时间与时长全部可调、可自定义分钟
 // ----------------------------------------------------------------------------
 
 private data class TuneSlot(
@@ -377,70 +377,94 @@ private data class TuneSlot(
 
 private data class TuneConfig(
     val stage: String = "senior",
+    // 小早读
+    val smallReadCount: Int = 0,
+    val smallReadMinutes: Int = 15,
+    val smallReadStart: Int = 7 * 60 + 20,
+    // 早读
+    val bigReadCount: Int = 1,
+    val bigReadMinutes: Int = 20,
+    val bigReadStart: Int = 7 * 60 + 40,
+    // 正课
+    val classStart: Int = 8 * 60,
     val classMinutes: Int = 45,
     val classCount: Int = 8,
-    val smallRead: Boolean = false,
-    val bigRead: Boolean = true,
-    val noon: Boolean = false,
+    val defaultGap: Int = 10,
+    val amBigGapAfter: Int = 0,   // 上午第几节后（0=无）
+    val amBigGap: Int = 20,
+    val pmBigGapAfter: Int = 0,   // 下午第几节后（0=无，按下午第一节算 1）
+    val pmBigGap: Int = 20,
+    val afternoonStart: Int = 14 * 60,
+    // 午自习
+    val noonCount: Int = 0,
     val noonMinutes: Int = 40,
+    // 晚自习
     val eveningCount: Int = 0,
     val eveningMinutes: Int = 45,
     val eveningGap: Int = 10,
-    val defaultGap: Int = 10,
-    val bigGapAfter: Int = 0,
-    val bigGap: Int = 20,
-    val afternoonStart: Int = 14 * 60,
+    val eveningStart: Int = 19 * 60,
 )
 
 /**
- * 按配置生成时段：每个区块（早读 / 正课 / 午自习 / 晚自习）都有自己的时长与课间。
- * prev 存在时按名称沿用用户已经调过的起始时间。
+ * 按配置生成时段表。prev 存在时按名称沿用用户已经调过的时间，
+ * 所以改参数不会冲掉手动微调过的时间。
  */
 private fun tuneBuild(cfg: TuneConfig, prev: List<TuneSlot>? = null): List<TuneSlot> {
     val slots = mutableListOf<TuneSlot>()
     fun keep(name: String, fallback: Int): Int =
         prev?.firstOrNull { it.name == name }?.start ?: fallback
 
-    var cur = 7 * 60 + 20
-    if (cfg.smallRead) {
-        slots.add(TuneSlot("小早读", keep("小早读", cur), 15, 5))
-        cur += 15 + 5
+    if (cfg.smallReadCount > 0) {
+        var cur = keep("小早读1", cfg.smallReadStart)
+        repeat(cfg.smallReadCount) { i ->
+            val name = if (cfg.smallReadCount == 1) "小早读" else "小早读${i + 1}"
+            slots.add(TuneSlot(name, cur, cfg.smallReadMinutes, 5))
+            cur += cfg.smallReadMinutes + 5
+        }
     }
-    if (cfg.bigRead) {
-        if (!cfg.smallRead) cur = maxOf(cur, 7 * 60 + 35)
-        slots.add(TuneSlot("早读", keep("早读", cur), 20, 5))
-        cur += 20 + 5
+    if (cfg.bigReadCount > 0) {
+        var cur = keep("早读1", cfg.bigReadStart)
+        repeat(cfg.bigReadCount) { i ->
+            val name = if (cfg.bigReadCount == 1) "早读" else "早读${i + 1}"
+            slots.add(TuneSlot(name, cur, cfg.bigReadMinutes, 5))
+            cur += cfg.bigReadMinutes + 5
+        }
     }
 
     if (cfg.stage == "college") {
-        cur = keep("第1大节", 8 * 60)
+        var cur = keep("第1大节", cfg.classStart)
         val am = (cfg.classCount + 1) / 2
-        val pm = cfg.classCount - am
         repeat(am) { i ->
-            slots.add(TuneSlot("第${i + 1}大节", cur, 90, cfg.bigGap))
-            cur += 90 + cfg.bigGap
+            slots.add(TuneSlot("第${i + 1}大节", cur, cfg.classMinutes, cfg.defaultGap))
+            cur += cfg.classMinutes + cfg.defaultGap
         }
         cur = keep("第${am + 1}大节", cfg.afternoonStart)
-        repeat(pm) { i ->
-            slots.add(TuneSlot("第${am + i + 1}大节", cur, 90, cfg.bigGap))
-            cur += 90 + cfg.bigGap
+        repeat(cfg.classCount - am) { i ->
+            slots.add(TuneSlot("第${am + i + 1}大节", cur, cfg.classMinutes, cfg.defaultGap))
+            cur += cfg.classMinutes + cfg.defaultGap
         }
     } else {
-        val base = if (cfg.stage == "primary") 8 * 60 + 20 else 8 * 60
-        cur = maxOf(cur, keep("第1节", base))
+        var cur = keep("第1节", cfg.classStart)
+        var pmIndex = 0
         repeat(cfg.classCount) { i ->
             if (cur in 12 * 60 until cfg.afternoonStart) cur = cfg.afternoonStart
-            val gap = if (cfg.bigGapAfter > 0 && i + 1 == cfg.bigGapAfter) cfg.bigGap else cfg.defaultGap
+            val am = cur < cfg.afternoonStart + 60
+            val gap = when {
+                am && cfg.amBigGapAfter > 0 && i + 1 == cfg.amBigGapAfter -> cfg.amBigGap
+                !am && cfg.pmBigGapAfter > 0 && pmIndex + 1 == cfg.pmBigGapAfter -> cfg.pmBigGap
+                else -> cfg.defaultGap
+            }
             slots.add(TuneSlot("第${i + 1}节", cur, cfg.classMinutes, gap))
+            if (!am) pmIndex += 1
             cur += cfg.classMinutes + gap
         }
     }
 
-    if (cfg.noon) {
+    if (cfg.noonCount > 0) {
         slots.add(TuneSlot("午自习", keep("午自习", 12 * 60 + 30), cfg.noonMinutes, cfg.defaultGap))
     }
     if (cfg.eveningCount > 0) {
-        cur = keep("晚自习1", maxOf(cur, 19 * 60))
+        var cur = keep("晚自习1", cfg.eveningStart)
         repeat(cfg.eveningCount) { i ->
             val name = if (cfg.eveningCount == 1) "晚自习" else "晚自习${i + 1}"
             slots.add(TuneSlot(name, cur, cfg.eveningMinutes, cfg.eveningGap))
@@ -473,6 +497,36 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
+private fun Chip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val primary = MiuixTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) primary.copy(alpha = 0.12f)
+                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) primary else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        )
+    }
+}
+
+@Composable
 private fun StepperRow(
     label: String,
     summary: String,
@@ -485,7 +539,7 @@ private fun StepperRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -538,21 +592,164 @@ private fun StepperRow(
     }
 }
 
+/** 分钟选择：固定档位 + 自定义（小输入框，只输数字） */
 @Composable
-private fun ChipsRow(
+private fun MinutesPicker(
     values: List<Int>,
     current: Int,
-    suffix: String = " 分",
     onPick: (Int) -> Unit,
+    zeroLabel: String? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    var customOpen by remember { mutableStateOf(false) }
+    var input by remember { mutableStateOf("") }
+    val inValues = current in values || (current == 0 && zeroLabel != null)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         values.forEach { v ->
-            Chip("$v$suffix", current == v) { onPick(v) }
+            Chip(
+                label = if (v == 0 && zeroLabel != null) zeroLabel else "$v 分",
+                selected = !customOpen && current == v,
+            ) { customOpen = false; onPick(v) }
+        }
+        Chip(
+            if (customOpen || (!inValues && !(current == 0 && zeroLabel != null))) "自定义 · ${current} 分" else "自定义",
+            customOpen,
+        ) { customOpen = !customOpen }
+    }
+    if (customOpen) {
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                value = input,
+                onValueChange = { t -> input = t.filter { it.isDigit() }.take(3) },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 15.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = MiuixTheme.colorScheme.onSurface,
+                ),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                ),
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (input.isEmpty()) {
+                            Text(
+                                "分钟",
+                                fontSize = 13.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .width(64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        val v = input.toIntOrNull() ?: 0
+                        if (v in 0..300) {
+                            onPick(v)
+                            customOpen = false
+                            input = ""
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "确定",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
 
-/** 一行：时段名 + 起止时间，点开改时间/时长/课间 */
+/** 一行时间：显示当前时间，点开用滚轮改 */
+@Composable
+private fun TimeRow(
+    label: String,
+    value: Int,
+    opened: Boolean,
+    onToggle: () -> Unit,
+    onChange: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (opened) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onToggle,
+                )
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            Spacer(Modifier.weight(1f))
+            Text(
+                fmtMinute(value),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (opened) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("滚轮改", fontSize = 11.sp, color = MiuixTheme.colorScheme.primary.copy(alpha = 0.75f))
+        }
+        if (opened) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WheelColumn(
+                    values = (0..23).toList(),
+                    selected = value / 60,
+                    label = { "%02d".format(it) },
+                    onSelect = { h -> onChange(value + (h - value / 60) * 60) },
+                    modifier = Modifier.weight(1f),
+                )
+                Text(":", fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 4.dp))
+                WheelColumn(
+                    values = (0..11).toList(),
+                    selected = (value % 60) / 5,
+                    label = { "%02d".format(it * 5) },
+                    onSelect = { m -> onChange(value + (m * 5) - (value % 60)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 时间列表里的一行：时段名 + 起止时间，点开改时长/课间/时间 */
 @Composable
 private fun TuneRow(
     slot: TuneSlot,
@@ -633,20 +830,10 @@ private fun TuneRow(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(15, 20, 25, 30).forEach { m ->
-                    Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
-                }
-            }
+            MinutesPicker(listOf(15, 20, 30, 45), slot.minutes) { onMinutesChange(it) }
             Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(40, 45, 50, 90).forEach { m ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(40, 50, 90).forEach { m ->
                     Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
                 }
             }
@@ -656,11 +843,8 @@ private fun TuneRow(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             )
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(0, 5, 10, 15, 20, 30).forEach { g ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0, 5, 10, 15, 20).forEach { g ->
                     Chip("$g 分", slot.gapAfter == g) { onGapChange(g) }
                 }
             }
@@ -678,9 +862,9 @@ private fun TuneRow(
 }
 
 /**
- * 自定义作息面板。
- * 早读 / 正课 / 午自习 / 晚自习 是四个独立区块，各自有节数、时长、课间；
- * 所有时间都用滚轮改，不用键盘输入。列表里还能单独删行、加行。
+ * 自定义作息面板：
+ * 小早读 / 早读 / 正课 / 午自习 / 晚自习 五个区块，每个区块有自己的节数、时长、起始时间；
+ * 上午大课间与下午大课间分开设；所有时间滚轮改，所有分钟值都能自定义。
  */
 @Composable
 fun PeriodTuneDialog(
@@ -699,18 +883,17 @@ fun PeriodTuneDialog(
                 stage = stage,
                 classMinutes = if (stage == "college") 90 else initialMinutes,
                 classCount = if (stage == "college") maxOf(2, initialClass.coerceAtMost(6)) else initialClass.coerceIn(4, 12),
-                smallRead = false,
-                bigRead = initialMorning > 0 && stage != "college",
-                noon = initialNoon > 0,
+                bigReadCount = if (initialMorning > 0 && stage != "college") 1 else 0,
+                noonCount = if (initialNoon > 0) 1 else 0,
                 eveningCount = initialEvening,
                 eveningMinutes = if (stage == "college") 90 else initialMinutes,
+                classStart = if (stage == "primary") 8 * 60 + 20 else 8 * 60,
             )
         )
     }
-    var customGapOpen by remember { mutableStateOf(false) }
-    var bigGapInput by remember { mutableStateOf("") }
     var slots by remember { mutableStateOf(tuneBuild(cfg)) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
+    var openTime by remember { mutableStateOf<String?>(null) }
     val scroll = androidx.compose.foundation.rememberScrollState()
 
     fun apply(newCfg: TuneConfig) {
@@ -721,169 +904,142 @@ fun PeriodTuneDialog(
 
     SheetOverlay(
         title = "自定义作息",
-        summary = "早读 / 正课 / 午自习 / 晚自习 各自设时长和课间；时间全部滚轮改",
+        summary = "小早读/早读分开；正课起始时间、上午与下午大课间都能单独设",
         onDismiss = onDismiss,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 470.dp)
+                .heightIn(max = 480.dp)
                 .verticalScroll(scroll),
         ) {
             if (stage != "college") {
-                SectionLabel("早读")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("小早读 15 分", cfg.smallRead) { apply(cfg.copy(smallRead = !cfg.smallRead)) }
-                    Chip("早读 20 分", cfg.bigRead) { apply(cfg.copy(bigRead = !cfg.bigRead)) }
+                // ---------------- 早读 ----------------
+                SectionLabel("小早读")
+                MinutesPicker(listOf(0, 10, 15, 20), cfg.smallReadMinutes, zeroLabel = "没有") { m ->
+                    apply(cfg.copy(smallReadMinutes = m, smallReadCount = if (m == 0) 0 else maxOf(1, cfg.smallReadCount)))
+                }
+                if (cfg.smallReadMinutes > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    StepperRow("小早读节数", "每节 ${cfg.smallReadMinutes} 分钟", cfg.smallReadCount, 1, 3) {
+                        apply(cfg.copy(smallReadCount = it))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    TimeRow(
+                        label = "小早读开始",
+                        value = cfg.smallReadStart,
+                        opened = openTime == "small",
+                        onToggle = { openTime = if (openTime == "small") null else "small" },
+                        onChange = { apply(cfg.copy(smallReadStart = it)) },
+                    )
                 }
 
+                SectionLabel("早读")
+                MinutesPicker(listOf(0, 15, 20, 25), cfg.bigReadMinutes, zeroLabel = "没有") { m ->
+                    apply(cfg.copy(bigReadMinutes = m, bigReadCount = if (m == 0) 0 else maxOf(1, cfg.bigReadCount)))
+                }
+                if (cfg.bigReadMinutes > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    StepperRow("早读节数", "每节 ${cfg.bigReadMinutes} 分钟", cfg.bigReadCount, 1, 3) {
+                        apply(cfg.copy(bigReadCount = it))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    TimeRow(
+                        label = "早读开始",
+                        value = cfg.bigReadStart,
+                        opened = openTime == "big",
+                        onToggle = { openTime = if (openTime == "big") null else "big" },
+                        onChange = { apply(cfg.copy(bigReadStart = it)) },
+                    )
+                }
+
+                // ---------------- 正课 ----------------
                 SectionLabel("正课")
+                Spacer(Modifier.height(4.dp))
+                TimeRow(
+                    label = "第一节上课时间",
+                    value = cfg.classStart,
+                    opened = openTime == "class",
+                    onToggle = { openTime = if (openTime == "class") null else "class" },
+                    onChange = { apply(cfg.copy(classStart = it)) },
+                )
                 StepperRow("每天节数", "上午 + 下午", cfg.classCount, 4, 12) {
                     apply(cfg.copy(classCount = it))
                 }
-                Spacer(Modifier.height(4.dp))
                 Text(
                     "每节时长",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                ChipsRow(listOf(40, 45, 50), cfg.classMinutes) { apply(cfg.copy(classMinutes = it)) }
-                Spacer(Modifier.height(8.dp))
+                MinutesPicker(listOf(40, 45, 50), cfg.classMinutes) { apply(cfg.copy(classMinutes = it)) }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "课间",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                ChipsRow(listOf(10, 15), cfg.defaultGap) { apply(cfg.copy(defaultGap = it)) }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "大课间",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("没有", cfg.bigGapAfter == 0) { apply(cfg.copy(bigGapAfter = 0)) }
-                    Chip("第 2 节后", cfg.bigGapAfter == 2) { apply(cfg.copy(bigGapAfter = 2)) }
-                    Chip("第 3 节后", cfg.bigGapAfter == 3) { apply(cfg.copy(bigGapAfter = 3)) }
-                }
-                if (cfg.bigGapAfter > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(20, 25, 30).forEach { g ->
-                            Chip("$g 分", cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        listOf(50, 55, 60).forEach { g ->
-                            Chip("$g 分", !customGapOpen && cfg.bigGap == g) { apply(cfg.copy(bigGap = g)) }
-                        }
-                        Chip(
-                            if (customGapOpen || cfg.bigGap !in listOf(20, 25, 30, 50, 55, 60))
-                                "自定义 · ${cfg.bigGap} 分" else "自定义",
-                            customGapOpen,
-                        ) { customGapOpen = !customGapOpen }
-                    }
-                    if (customGapOpen) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = bigGapInput,
-                                onValueChange = { t ->
-                                    bigGapInput = t.filter { it.isDigit() }.take(3)
-                                },
-                                singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(
-                                    fontSize = 15.sp,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                ),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                                ),
-                                modifier = Modifier
-                                    .width(96.dp)
-                                    .height(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
-                                decorationBox = { inner ->
-                                    Box(
-                                        Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (bigGapInput.isEmpty()) {
-                                            Text(
-                                                "分钟",
-                                                fontSize = 13.sp,
-                                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                                            )
-                                        }
-                                        inner()
-                                    }
-                                },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .width(64.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) {
-                                        val v = bigGapInput.toIntOrNull() ?: 0
-                                        if (v in 1..180) {
-                                            apply(cfg.copy(bigGap = v))
-                                            customGapOpen = false
-                                            bigGapInput = ""
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "确定",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+                MinutesPicker(listOf(5, 10, 15), cfg.defaultGap) { apply(cfg.copy(defaultGap = it)) }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "下午第一节",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(13 * 60 + 30, 14 * 60, 14 * 60 + 30).forEach { t ->
                         Chip(fmtMinute(t), cfg.afternoonStart == t) { apply(cfg.copy(afternoonStart = t)) }
                     }
                 }
+                TimeRow(
+                    label = "下午第一节时间",
+                    value = cfg.afternoonStart,
+                    opened = openTime == "pm",
+                    onToggle = { openTime = if (openTime == "pm") null else "pm" },
+                    onChange = { apply(cfg.copy(afternoonStart = it)) },
+                )
+
+                // ---------------- 大课间 ----------------
+                SectionLabel("上午大课间")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("没有", cfg.amBigGapAfter == 0) { apply(cfg.copy(amBigGapAfter = 0)) }
+                    listOf(1, 2, 3).forEach { n ->
+                        Chip("第 $n 节后", cfg.amBigGapAfter == n) { apply(cfg.copy(amBigGapAfter = n)) }
+                    }
+                }
+                if (cfg.amBigGapAfter > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    MinutesPicker(listOf(20, 25, 30, 50), cfg.amBigGap) { apply(cfg.copy(amBigGap = it)) }
+                }
+
+                SectionLabel("下午大课间")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("没有", cfg.pmBigGapAfter == 0) { apply(cfg.copy(pmBigGapAfter = 0)) }
+                    listOf(1, 2, 3).forEach { n ->
+                        Chip("第 $n 节后", cfg.pmBigGapAfter == n) { apply(cfg.copy(pmBigGapAfter = n)) }
+                    }
+                }
+                if (cfg.pmBigGapAfter > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    MinutesPicker(listOf(20, 25, 30, 50), cfg.pmBigGap) { apply(cfg.copy(pmBigGap = it)) }
+                }
             }
 
+            // ---------------- 午自习 ----------------
             SectionLabel("午自习")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("没有", !cfg.noon) { apply(cfg.copy(noon = false)) }
-                Chip("有", cfg.noon) { apply(cfg.copy(noon = true)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("没有", cfg.noonCount == 0) { apply(cfg.copy(noonCount = 0)) }
+                Chip("有", cfg.noonCount > 0) { apply(cfg.copy(noonCount = 1)) }
             }
-            if (cfg.noon) {
-                Spacer(Modifier.height(8.dp))
-                ChipsRow(listOf(30, 40, 45), cfg.noonMinutes) { apply(cfg.copy(noonMinutes = it)) }
+            if (cfg.noonCount > 0) {
+                Spacer(Modifier.height(6.dp))
+                MinutesPicker(listOf(30, 40, 45), cfg.noonMinutes) { apply(cfg.copy(noonMinutes = it)) }
             }
 
+            // ---------------- 晚自习 ----------------
             SectionLabel("晚自习")
-            StepperRow(
-                "每天节数",
-                "晚自习可以比正课短、课间也更短",
-                cfg.eveningCount, 0, 5,
-            ) { apply(cfg.copy(eveningCount = it)) }
+            StepperRow("每天节数", "晚自习可以比正课短、课间也更短", cfg.eveningCount, 0, 5) {
+                apply(cfg.copy(eveningCount = it))
+            }
             if (cfg.eveningCount > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -891,19 +1047,26 @@ fun PeriodTuneDialog(
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                ChipsRow(listOf(25, 30, 40, 45, 50), cfg.eveningMinutes) { apply(cfg.copy(eveningMinutes = it)) }
-            }
-            if (cfg.eveningCount > 0) {
-                Spacer(Modifier.height(8.dp))
+                MinutesPicker(listOf(25, 30, 40, 45), cfg.eveningMinutes) { apply(cfg.copy(eveningMinutes = it)) }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "课间",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 )
-                ChipsRow(listOf(0, 5, 10, 15), cfg.eveningGap) { apply(cfg.copy(eveningGap = it)) }
+                MinutesPicker(listOf(0, 5, 10, 15), cfg.eveningGap) { apply(cfg.copy(eveningGap = it)) }
+                Spacer(Modifier.height(6.dp))
+                TimeRow(
+                    label = "晚自习开始",
+                    value = cfg.eveningStart,
+                    opened = openTime == "evening",
+                    onToggle = { openTime = if (openTime == "evening") null else "evening" },
+                    onChange = { apply(cfg.copy(eveningStart = it)) },
+                )
             }
 
-            SectionLabel("时间（点任意一行调整）")
+            // ---------------- 明细 ----------------
+            SectionLabel("时间明细（点任意一行微调）")
             slots.forEachIndexed { i, s ->
                 TuneRow(
                     slot = s,
@@ -938,11 +1101,11 @@ fun PeriodTuneDialog(
             }
             Spacer(Modifier.height(8.dp))
             TextButton(
-                "＋ 在最后加一节（40 分钟）",
+                "＋ 加一节（听力 / 跑操 / 眼保健操都能加）",
                 onClick = {
                     val last = slots.lastOrNull()
                     val start = (last?.end ?: (19 * 60)) + (last?.gapAfter ?: 10)
-                    slots = slots + TuneSlot("自定义时段", start, 40, 10)
+                    slots = slots + TuneSlot("自定义时段", start, 20, 10)
                     editIndex = slots.lastIndex
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -968,7 +1131,7 @@ fun PeriodTuneDialog(
 
 /**
  * 小米风的滚轮：5 行可见，中间一行主色淡底高亮 + 字号放大，上下用背景色渐变淡出，
- * 松手吸附到整行（snap fling），循环滚动。比默认数字列表更像原生选择器。
+ * 松手吸附到整行（snap fling），循环滚动。
  */
 @Composable
 private fun WheelColumn(
