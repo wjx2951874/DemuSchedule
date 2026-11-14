@@ -497,36 +497,6 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun Chip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val primary = MiuixTheme.colorScheme.primary
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) primary.copy(alpha = 0.12f)
-                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = 14.dp, vertical = 7.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) primary else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-        )
-    }
-}
-
-@Composable
 private fun StepperRow(
     label: String,
     summary: String,
@@ -597,8 +567,8 @@ private fun StepperRow(
 private fun MinutesPicker(
     values: List<Int>,
     current: Int,
-    onPick: (Int) -> Unit,
     zeroLabel: String? = null,
+    onPick: (Int) -> Unit,
 ) {
     var customOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
