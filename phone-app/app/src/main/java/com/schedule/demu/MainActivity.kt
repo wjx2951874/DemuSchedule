@@ -831,6 +831,7 @@ private fun DemuShell(
         ) {
             TodayTabContent(
                 schedule = schedule,
+                weekMode = weekMode,
                 dayOffset = todayOffset,
                 onDayChange = { todayOffset = it },
                 onEditCourse = { d, p -> editCell = Pair(d, p) },
