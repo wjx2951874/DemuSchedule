@@ -202,7 +202,7 @@ private fun Chip(
 }
 
 /**
- * 学段与作息选择：学段决定推荐节次；时长与早晚自习可覆盖。
+ * 学段选择：只负责选学段 + 套一套默认作息；所有细节都在「自定义作息」里改。
  * 应用后替换节次表（已排课程保留，超出新节次数量的课程会被裁掉并提示）。
  */
 @Composable
@@ -214,15 +214,21 @@ fun StagePickerDialog(
     onOpenTune: (stage: String, minutes: Int, morningCount: Int, classCount: Int, noonCount: Int, eveningCount: Int) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     var stage by remember { mutableStateOf(currentStage.ifBlank { "senior" }) }
-    var minutes by remember { mutableStateOf(if (currentMinutes > 0) currentMinutes else 45) }
-    var morning by remember { mutableStateOf(stage != "college") }
-    var noon by remember { mutableStateOf(false) }
-    var evening by remember { mutableStateOf(stage == "senior") }
-    val preview = stageTemplate(stage, minutes, morning, noon, evening)
+
+    // 每个学段只有一套默认值，细节全部交给「自定义作息」
+    fun defaultMinutesOf(k: String) = stageOptions.firstOrNull { it.key == k }?.defaultMinutes ?: 45
+    fun defaultEveningOf(k: String) = when (k) { "junior" -> 2; "senior" -> 3; "college" -> 1; else -> 0 }
+    fun defaultClassOf(k: String) = when (k) { "primary" -> 6; "junior" -> 7; "senior" -> 8; else -> 4 }
+    fun hasMorning(k: String) = k != "college"
+
+    val minutes = defaultMinutesOf(stage)
+    val morning = hasMorning(stage)
+    val evening = defaultEveningOf(stage) > 0
+    val preview = stageTemplate(stage, minutes, morning, false, evening)
 
     SheetOverlay(
         title = "学段与作息",
-        summary = "选学段套用推荐节次，之后可在「节次时间」逐节微调",
+        summary = "先挑一个学段，套一套能用的默认作息；不满意就进「自定义作息」自己排",
         onDismiss = onDismiss,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -243,101 +249,43 @@ fun StagePickerDialog(
             }
         }
 
-        if (stage == "college") {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "一小节时长（各校不一样，按你们学校的填；两小节连排为一大节）",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            MinutesPicker(listOf(40, 45, 50), minutes) { minutes = it }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "作息形态",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            ChipRow {
-                Chip("午自习", noon) { noon = !noon }
-                Chip("晚课", evening) { evening = !evening }
-            }
-        } else {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "每节课时长",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            MinutesPicker(listOf(40, 45, 50), minutes) { minutes = it }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "作息形态",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("早读", morning) { morning = !morning }
-                Chip("午自习", noon) { noon = !noon }
-                Chip("晚自习", evening) { evening = !evening }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
-            text = "将生成 ${preview.size} 个时段 · 第一节 ${preview.firstOrNull()?.start ?: "-"}",
+            text = "将生成 ${preview.size} 个时段 · 从 ${preview.firstOrNull()?.start ?: "-"} 到 ${preview.lastOrNull()?.end ?: "-"}",
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         TextButton(
-            "应用这套作息",
-            onClick = {
-                onApply(stage, minutes, morning, noon, evening)
-            },
+            "就用这套（之后还能改）",
+            onClick = { onApply(stage, minutes, morning, false, evening) },
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
         TextButton(
-            "精细配置：改节数、改时间",
+            "自定义作息：节数 / 时长 / 早读 / 大课间 / 晚自习",
             onClick = {
                 onOpenTune(
                     stage,
                     minutes,
                     if (morning) 1 else 0,
-                    when (stage) {
-                        "primary" -> 6
-                        "junior" -> 7
-                        "senior" -> 8
-                        else -> 4
-                    },
-                    if (noon) 1 else 0,
-                    if (evening) when (stage) { "senior" -> 3; "junior" -> 2; "primary" -> 2; else -> 1 } else 0,
+                    defaultClassOf(stage),
+                    0,
+                    defaultEveningOf(stage),
                 )
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            text = "已排的课程会保留在对应节次；超出新节次的课程会被移除",
+            text = "已排的课程会留在对应节次；超出新节次的课程会被移除",
             fontSize = 11.sp,
             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
             modifier = Modifier.fillMaxWidth(),
         )
     }
 }
-
-// ----------------------------------------------------------------------------
-// 自定义作息：小早读/早读/正课/午自习/晚自习 各自独立；时间与时长全部可调、可自定义分钟
-// ----------------------------------------------------------------------------
 
 private data class TuneSlot(
     val name: String,
@@ -556,13 +504,19 @@ private fun MinutesPicker(
             ) { customOpen = false; onPick(v) }
         }
         Chip(
-            if (customOpen || (!inValues && !(current == 0 && zeroLabel != null))) "自定义 · ${current} 分" else "自定义",
+            if (!customOpen && !inValues && !(current == 0 && zeroLabel != null)) "自定义 · ${current} 分" else "自定义",
             customOpen,
-        ) { customOpen = !customOpen }
+        ) {
+            if (!customOpen) input = if (current > 0) current.toString() else ""
+            customOpen = !customOpen
+        }
     }
     if (customOpen) {
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BasicTextField(
                 value = input,
                 onValueChange = { t -> input = t.filter { it.isDigit() }.take(3) },
@@ -853,13 +807,7 @@ private fun TuneRow(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )
-            MinutesPicker(listOf(15, 20, 30, 45), slot.minutes) { onMinutesChange(it) }
-            Spacer(Modifier.height(6.dp))
-            ChipRow {
-                listOf(40, 50, 90).forEach { m ->
-                    Chip("$m 分", slot.minutes == m) { onMinutesChange(m) }
-                }
-            }
+            MinutesPicker(listOf(15, 20, 30, 40, 45), slot.minutes) { onMinutesChange(it) }
             Text(
                 "课后课间",
                 fontSize = 12.sp,
