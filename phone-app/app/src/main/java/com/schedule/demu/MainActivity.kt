@@ -133,51 +133,47 @@ private val timeRe = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
 private fun periodLabel(p: Period): String =
     if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
-/** 全屏覆盖层（替代 Miuix OverlayDialog：那个在当前版本点不出来，DemuSteps 同款做法） */
+/**
+ * 统一弹窗容器 —— 照抄 DemuSteps 的 HyperDialog：
+ * 直接用 Miuix 官方 OverlayDialog，centered=false 走底部贴边滑入（不是居中小卡片）。
+ * 背景/标题字号/正文色/圆角/遮罩/动画/返回手势全部用 DialogDefaults 官方值。
+ */
 @Composable
 fun SheetOverlay(
     title: String,
     summary: String? = null,
     onDismiss: () -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp = 88.dp,
     content: @Composable () -> Unit
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss
-            ),
-        contentAlignment = Alignment.Center
+    top.yukonga.miuix.kmp.overlay.OverlayDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss,
+        outsideMargin = androidx.compose.ui.unit.DpSize(
+            top.yukonga.miuix.kmp.layout.DialogDefaults.outsideMargin.width,
+            bottomInset,
+        ),
+        insideMargin = top.yukonga.miuix.kmp.layout.DialogDefaults.insideMargin,
+        maxWidth = top.yukonga.miuix.kmp.layout.DialogDefaults.MaxWidth,
+        largeScreen = false,
+        cornerRadius = null,
     ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 40.dp)
-                .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null
-                ) {}
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(title, style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Medium)
-                if (summary != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        summary,
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                content()
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body1,
+                    color = top.yukonga.miuix.kmp.layout.DialogDefaults.summaryColor(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
             }
+            content()
         }
     }
 }
@@ -373,6 +369,21 @@ private fun DemuShell(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     val cloudScope = rememberCoroutineScope()
+
+    // 启动时刷新账户资料：头像/昵称/注册时间从 /api/auth/me 拉一次（本地只做缓存）
+    LaunchedEffect(Unit) {
+        if (cloudToken.isBlank()) return@LaunchedEffect
+        runCatching { CloudApi.me(cloudToken) }.onSuccess { me ->
+            cloudAvatar = me.avatar
+            cloudCreatedAt = me.createdAt
+            if (me.nickname.isNotBlank()) cloudNickname = me.nickname
+            prefs.edit()
+                .putString("cloud_avatar", me.avatar)
+                .putString("cloud_created_at", me.createdAt)
+                .putString("cloud_nickname", cloudNickname)
+                .apply()
+        }
+    }
 
     fun saveCloud(token: String, email: String, username: String, nickname: String) {
         cloudToken = token; cloudEmail = email; cloudUsername = username; cloudNickname = nickname
