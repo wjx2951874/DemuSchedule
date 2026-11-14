@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.NumberPicker
 
 /** 学段定义：决定推荐的节次数、每节时长与作息形态 */
@@ -591,13 +592,13 @@ private fun WheelTimePicker(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(220.dp)
     ) {
         Box(
             Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(44.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(primary.copy(alpha = 0.08f))
         )
@@ -1123,29 +1124,33 @@ private fun WheelColumn(
     label: (Int) -> String,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    itemHeight: androidx.compose.ui.unit.Dp = 40.dp,
+    itemHeight: Dp = 44.dp,
     visible: Int = 5,
     chrome: Boolean = true,
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
     val count = values.size
-    val loops = if (count > 1) ((visible * 10 / count) + 3).coerceAtLeast(3) else 1
-    val allItems = remember(values, loops) { List(count * loops) { values[it % count] } }
-    val seed = remember(values) { values.indexOf(selected).let { if (it < 0) 0 else it } }
+    val half = visible / 2
+    val seed = remember(values, selected) {
+        values.indexOf(selected).let { if (it < 0) 0 else it }
+    }
+    val maxFirst = (count - visible).coerceAtLeast(0)
     val state = androidx.compose.foundation.lazy.rememberLazyListState(
-        initialFirstVisibleItemIndex = (count * loops / 2 + seed - visible / 2).coerceAtLeast(0)
+        initialFirstVisibleItemIndex = (seed - half).coerceIn(0, maxFirst)
     )
     val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state)
-    val centerIndex by remember {
-        androidx.compose.runtime.derivedStateOf { state.firstVisibleItemIndex + visible / 2 }
-    }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    // 滚轮停稳后把中心那一行回传（滚动过程中不改值，避免抖动）
     LaunchedEffect(state.isScrollInProgress) {
         if (!state.isScrollInProgress) {
-            val v = allItems.getOrNull(centerIndex) ?: return@LaunchedEffect
+            val idx = (state.firstVisibleItemIndex + half).coerceIn(0, count - 1)
+            val v = values.getOrNull(idx) ?: return@LaunchedEffect
             if (v != selected) onSelect(v)
         }
     }
+
     Box(modifier = modifier.height(itemHeight * visible.toFloat())) {
         if (chrome) {
             Box(
@@ -1162,22 +1167,31 @@ private fun WheelColumn(
             state = state,
             flingBehavior = fling,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = itemHeight * (visible / 2).toFloat()),
         ) {
-            items(allItems.size) { i ->
-                val isCenter = i == centerIndex
+            items(count) { i ->
+                val isCenter = i == (state.firstVisibleItemIndex + half)
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(itemHeight),
+                        .height(itemHeight)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            // 点哪一行就是哪一行，不用滑
+                            scope.launch {
+                                state.animateScrollToItem((i - half).coerceIn(0, maxFirst))
+                            }
+                            onSelect(values[i])
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = label(allItems[i]),
+                        text = label(values[i]),
                         fontSize = if (isCenter) 18.sp else 13.sp,
                         fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isCenter) MiuixTheme.colorScheme.onSurface
-                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.32f),
                     )
                 }
             }
@@ -1187,7 +1201,7 @@ private fun WheelColumn(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(48.dp)
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
                             listOf(bg, bg.copy(alpha = 0f))
@@ -1198,7 +1212,7 @@ private fun WheelColumn(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(48.dp)
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
                             listOf(bg.copy(alpha = 0f), bg)
@@ -1207,4 +1221,4 @@ private fun WheelColumn(
             )
         }
     }
-}
+
