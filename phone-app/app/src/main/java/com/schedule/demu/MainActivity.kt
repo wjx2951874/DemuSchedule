@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -134,46 +135,69 @@ private fun periodLabel(p: Period): String =
     if (p.name.isNotBlank()) p.name else "第${p.id}节"
 
 /**
- * 统一弹窗容器 —— 照抄 DemuSteps 的 HyperDialog：
- * 直接用 Miuix 官方 OverlayDialog，centered=false 走底部贴边滑入（不是居中小卡片）。
- * 背景/标题字号/正文色/圆角/遮罩/动画/返回手势全部用 DialogDefaults 官方值。
+ * 统一弹窗容器（与共享账户页 DemuSheetDialog 同一套实现）：
+ * 全屏 Dialog 窗口 + 单层 imePadding，输入框弹窗不会出现"先上后下"的跳动；
+ * 尺寸按小米原生弹窗：左右外距 16dp、底部离屏幕/键盘 24dp、内距 24dp、圆角 32dp。
  */
 @Composable
 fun SheetOverlay(
     title: String,
     summary: String? = null,
     onDismiss: () -> Unit,
-    bottomInset: androidx.compose.ui.unit.Dp = 88.dp,
     content: @Composable () -> Unit
 ) {
-    top.yukonga.miuix.kmp.overlay.OverlayDialog(
-        show = true,
-        title = title,
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        outsideMargin = androidx.compose.ui.unit.DpSize(
-            top.yukonga.miuix.kmp.layout.DialogDefaults.outsideMargin.width,
-            bottomInset,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
         ),
-        insideMargin = top.yukonga.miuix.kmp.layout.DialogDefaults.insideMargin,
-        maxWidth = top.yukonga.miuix.kmp.layout.DialogDefaults.MaxWidth,
-        largeScreen = false,
-        cornerRadius = null,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.42f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            if (summary != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+                    .background(top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor())
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
-                    text = summary,
-                    style = MiuixTheme.textStyles.body1,
-                    color = top.yukonga.miuix.kmp.layout.DialogDefaults.summaryColor(),
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(12.dp))
+                if (summary != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = summary,
+                        style = MiuixTheme.textStyles.body1,
+                        color = top.yukonga.miuix.kmp.layout.DialogDefaults.summaryColor(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                content()
             }
-            content()
         }
     }
 }
