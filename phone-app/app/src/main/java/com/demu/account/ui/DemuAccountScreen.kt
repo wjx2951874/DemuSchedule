@@ -258,23 +258,15 @@ fun DemuAccountScreen(
                     .padding(top = 8.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(16.dp))
-                // DemuSteps 同款：大标题在卡片外，卡片里只放表单
-                Text(
-                    text = "Demu 账户",
-                    fontSize = 30.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 14.sp,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(18.dp))
 
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
