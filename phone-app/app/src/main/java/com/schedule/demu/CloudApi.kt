@@ -23,7 +23,7 @@ import java.net.URL
 class CloudException(message: String) : Exception(message)
 
 /** 凭证失效（401）：调用方应清掉本地登录态并回到登录页 */
-class CloudAuthExpired(message: String) : CloudException(message)
+class CloudAuthExpired(message: String) : Exception(message)
 
 data class CloudLogin(
     val token: String,
