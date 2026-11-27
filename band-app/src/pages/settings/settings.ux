@@ -1,67 +1,48 @@
 <template>
 	<div class="page">
-		<!-- 顶部：返回 + 标题 -->
-		<div class="top-row">
-			<text class="back-btn" @click="goBack">‹ 返回</text>
-			<text class="title">设置与关于</text>
+		<div class="s-top">
+			<text class="s-back" @click="goBack">‹ 返回</text>
+			<text class="s-title">设置</text>
 		</div>
 
-		<!-- 提醒组 -->
-		<text class="group-title">提醒</text>
-		<div class="group-card">
-			<!-- 课前提醒 -->
-			<div class="set-row" @click="toggleRemind">
-				<text class="cell-label">课前提醒</text>
-				<text class="cell-value {{ remindClass }}">{{ remindLabel }}</text>
-			</div>
+		<div class="s-scroll">
+			<div class="s-body">
+				<text class="s-group">提醒</text>
+				<div class="s-card">
+					<div class="s-row" @click="toggleRemind">
+						<text class="s-label">课前提醒</text>
+						<text class="s-val {{ remindClass }}">{{ remindLabel }}</text>
+					</div>
+					<div class="s-row last" @click="cycleMinutes">
+						<text class="s-label">提前提醒</text>
+						<text class="s-val">{{ remindMinutes }}分钟</text>
+					</div>
+				</div>
 
-			<!-- 提前提醒 -->
-			<div class="set-row last">
-				<text class="cell-label">提前提醒</text>
-				<div class="stepper">
-					<text class="step-btn" @click.stop="decMinutes">－</text>
-					<text class="step-val">{{ remindMinutes }}分</text>
-					<text class="step-btn" @click.stop="incMinutes">＋</text>
+				<text class="s-group">课表</text>
+				<div class="s-card">
+					<div class="s-row" @click="cycleWeekType">
+						<text class="s-label">周型</text>
+						<text class="s-val">{{ weekTypeLabel }}</text>
+					</div>
+					<div class="s-row" @click="uploadToPhone">
+						<text class="s-label">同步手机</text>
+						<text class="s-val">{{ uploadLabel }}</text>
+					</div>
+					<div class="s-row last" @click="goEdit">
+						<text class="s-label">编辑课程</text>
+						<text class="s-val dim">手机端</text>
+					</div>
+				</div>
+
+				<text class="s-group">关于</text>
+				<div class="s-card">
+					<div class="s-row last">
+						<text class="s-label">版本</text>
+						<text class="s-val dim">1.0.8</text>
+					</div>
 				</div>
 			</div>
-		</div>
-
-		<!-- 课表组 -->
-		<text class="group-title">课表</text>
-		<div class="group-card">
-			<!-- 周型 -->
-			<div class="set-row" @click="cycleWeekType">
-				<text class="cell-label">周型</text>
-				<text class="cell-value">{{ weekTypeLabel }}</text>
-			</div>
-
-			<!-- 同步到手机（手环→手机单向推送本地课表） -->
-			<div class="set-row" @click="uploadToPhone">
-				<text class="cell-label">同步到手机</text>
-				<text class="cell-value">{{ uploadLabel }}</text>
-			</div>
-
-			<!-- 编辑课程 -->
-			<div class="set-row last" @click="goEdit">
-				<text class="cell-label">编辑课程</text>
-				<text class="cell-value dim">进入</text>
-			</div>
-		</div>
-
-		<!-- 关于组（微风风格小标签） -->
-		<text class="group-title">关于</text>
-		<div class="about-card">
-			<text class="about-name">Demu课程表</text>
-			<text class="about-tag">v1.0.0 · com.schedule.demu</text>
-			<text class="about-desc">自研开源课程表 · 支持手环9/10/11 · 离线提醒</text>
-			<text class="about-dev">数据仅存本地 · 免费无广告</text>
-		</div>
-
-		<text class="empty-tip">设置仅保存在手环本地，不会被手机同步覆盖</text>
-
-		<!-- 底部：版本小字（微风天气 hint 风格） -->
-		<div class="footer">
-			<text class="footer-text on">v1.0.0 · com.schedule.demu</text>
 		</div>
 	</div>
 </template>
@@ -184,6 +165,14 @@ export default {
 				console.log('remind_minutes set fail', code);
 			}
 		});
+	},
+	// 提前提醒：点一下在 3/5/10/15/20/30 分钟之间循环，省掉手环上难按的加减按钮
+	cycleMinutes() {
+		const steps = [3, 5, 10, 15, 20, 30];
+		let i = steps.indexOf(this.remindMinutes);
+		if (i < 0) i = 1;
+		this.remindMinutes = steps[(i + 1) % steps.length];
+		this.saveMinutes();
 	},
 	cycleWeekType() {
 		const next = this.weekTypeLabel === '自动' ? '1' : this.weekTypeLabel === '单周' ? '2' : '';
