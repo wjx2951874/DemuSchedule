@@ -1,0 +1,26 @@
+<template>
+  <div class="wrap">
+    <text class="big">I192</text>
+  </div>
+</template>
+
+<script>
+export default {
+  data: {}
+}
+</script>
+
+<style>
+.wrap {
+  width: 192px;
+  height: 490px;
+  background-color: #000000;
+  align-items: center;
+  justify-content: center;
+}
+.big {
+  color: #ffffff;
+  font-size: 60px;
+  font-weight: bold;
+}
+</style>
