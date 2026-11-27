@@ -8,17 +8,15 @@ import {
 	pad2
 } from './common/schedule';
 
-// 全局：后台保活 + 离线课前提醒（息屏也能震动）
-// 提醒时间点 = 上课时间 - 提前分钟（schedule.remind.minutes，手机端可设，默认 5）
+// 课前振动提醒。无任何保活：应用不在前台时就静静退场，不占后台、不播音频。
 const TICK_MS = 30000; // 30 秒检查一次
 const REMIND_WINDOW_MS = 45000; // 命中窗口，防止漏检
 
 export default {
 	_timer: null,
 	_reminded: {},
-	_keepalive: 'off',
+	_remindDate: '',
 	onCreate() {
-		// 先不无脑保活：看提醒是否开启，关提醒时零后台耗电
 		this.startTicker();
 		this.checkRemind();
 	},
@@ -27,15 +25,6 @@ export default {
 			clearInterval(this._timer);
 			this._timer = null;
 		}
-		this.stopKeepalive();
-	},
-	// 不再用静音音频保活：部分固件上 audio 服务异常会导致整机重启。
-	// 现在只做振动提醒，页面在前台时提醒照旧；后台提醒交给系统（不做常驻）。
-	startKeepalive() {
-		this._keepalive = 'off';
-	},
-	stopKeepalive() {
-		this._keepalive = 'off';
 	},
 	startTicker() {
 		this._timer = setInterval(() => {
@@ -67,9 +56,6 @@ export default {
 				let enabled = schedule.remind ? schedule.remind.enabled : false;
 				if (ov === '0') enabled = false;
 				else if (ov === '1') enabled = true;
-				// 提醒关 → 停保活（省电）；提醒开 → 拉保活（保证息屏也能震）
-				if (enabled) this.startKeepalive();
-				else this.stopKeepalive();
 				if (!enabled) return;
 				this.doRemind(schedule);
 			}
