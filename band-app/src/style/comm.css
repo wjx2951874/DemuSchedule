@@ -1310,7 +1310,7 @@
   padding: 34px 20px 0 20px;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
 }
 .s2-back {
   font-size: 18px;
@@ -1334,8 +1334,9 @@
 .s2-row {
   flex-direction: row;
   align-items: center;
+  width: 168px;
   height: 45px;
-  padding: 0 14px;
+  padding: 0;
   margin-bottom: 4px;
   border-radius: 14px;
   background-color: #24242b;
@@ -1345,10 +1346,12 @@
   font-size: 21px;
   font-weight: bold;
   color: #ffffff;
+  padding-left: 14px;
 }
 .s2-val {
   font-size: 17px;
   color: #6ba4ff;
+  padding-right: 14px;
 }
 .s2-val.on {
   color: #4be08a;
