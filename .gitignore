@@ -30,3 +30,7 @@ Thumbs.db
 var-analysis/jadx-bin/
 var-analysis/jadx.zip
 var-analysis/breeze-rpk/
+phone-app/.kotlin/
+phone-app/build/
+phone-app/app/build/
+.temp_band-app/
