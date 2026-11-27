@@ -421,3 +421,22 @@ snakeyaml 2.3（CSES 解析）/ 官方 SDK 本地 aar `app/libs/xms-wearable-lib
   dow/单双周/具体周次判断、同日同节次去重、开机恢复；设置页「课前提醒」组「手机提醒（上岛）」开关 + 通知权限请求。
 - 注意：`setShortCriticalText`/`setRequestPromotedOngoing` 用反射（编译零风险，运行时 API36+ 生效）。
 
+
+
+## 16. 2026-11-27 · 手环端接手第一轮（修 3 个实际缺陷）
+
+- **① 二次进入页面课表空白（最严重）**：手环 `storage` 里存的是 `JSON.stringify(schedule)` 字符串，
+  但 `pages/index` / `pages/week` / `pages/edit` 的 `load()` 都直接 `normalizeSchedule(data)`，
+  而 `normalizeSchedule` 只接受对象 → 从手机同步后当前页能显示，**一离开再回来就解析失败变空白**。
+  已改为 `normalizeSchedule` 内部兼容字符串/对象（`typeof input === 'string'` 时先 `JSON.parse`），
+  三页无需改动即修复；`app.ux` 原有 `JSON.parse(data)` 写法继续可用。
+- **② 课程配色双端不一致**：手机端 `Schedule.kt` 已下发 `course.color`（用户自定义色，`#RRGGBB`），
+  手环 `normalizeSchedule` 之前把 `color` 丢了，只能用课程名哈希取色。已保留 `color` 字段，
+  今日/本周页取色改为 `c.color || courseColor(c.name)`；`stage`（学段）也保留备用。
+- **③ 「上课中」胶囊压住时间**：今日页 `.flow-row` 一行塞了 星期标 + 时间 + 状态胶囊，
+  192 设计宽度下溢出。改为右侧 `.flow-right` 纵向排列（时间在上、状态在下），不再互相遮挡。
+- 顺带：没有教学周（中小学常见）时，副标题从「未设置教学周」改为显示「每周/单周/双周」；
+  `app.ux` 不再一启动就开 audio 保活（先按提醒开关判断，关提醒=零后台）；提醒去重表按日期清空并带年份。
+- **CI 状态**：GitHub Actions 两个 job 均在 2~3 秒内失败且无任何 step（runner 未分配），
+  与代码无关（前几次提交同样失败）。本轮产物用本机 `npm run build` 出的 RPK 兜底：
+  `release/Demu课程表-手环端-1.0.0-数据修复.rpk`（201KB，含上述修复）。
