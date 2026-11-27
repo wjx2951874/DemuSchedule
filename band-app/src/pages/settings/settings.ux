@@ -255,8 +255,10 @@ export default {
 	goSettings() {
 		router.replace({ uri: 'pages/settings' });
 	},
+	// 编辑页暂时下线（安装会触发重启），改在手机端编辑
 	goEdit() {
-		router.replace({ uri: 'pages/edit' });
+		this.uploadLabel = '请到手机端编辑';
+		setTimeout(() => { this.uploadLabel = '上传'; }, 2000);
 	}
 };
 </script>

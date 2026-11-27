@@ -161,14 +161,11 @@ export default {
 		});
 		this.emptyText = this.weekdayLabel + '没有课程安排';
 	},
+	// 编辑页暂时下线（安装会触发重启），长按只做提示
 	onLongPress(item) {
 		if (!item.course) return;
-		const now = new Date();
-		const target = new Date(now.getTime() + this.offset * DAY);
-		router.push({
-			uri: 'pages/edit',
-			params: { dow: dow(target), period: item.period }
-		});
+		this.emptyText = '请在手机端编辑课程';
+		setTimeout(() => { this.emptyText = ''; }, 2000);
 	},
 	goBack() {
 		try {

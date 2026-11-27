@@ -1,8 +1,8 @@
 {
   "package": "com.schedule.demu",
   "name": "Demu课程表",
-  "versionName": "1.0.5",
-  "versionCode": 6,
+  "versionName": "1.0.6",
+  "versionCode": 7,
   "minPlatformVersion": 1200,
   "icon": "/common/logo.png",
   "simulationVersion": "default",
@@ -41,9 +41,6 @@
       },
       "pages/settings": {
         "component": "settings"
-      },
-      "pages/edit": {
-        "component": "edit"
       },
       "pages/day": {
         "component": "day"

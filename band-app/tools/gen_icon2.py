@@ -112,7 +112,7 @@ def v3_grid():
     return img
 
 
-def to_circle(img, ratio=0.72):
+def to_circle(img, ratio=1.0):
     """圆形 + 四周留边：圆直径占画布 ratio，其余透明。
     其他快应用图标就是这个观感（小圆 + 黑边），铺满会显得比旁边应用大一号。"""
     img = img.convert('RGBA')
@@ -136,8 +136,10 @@ def main():
         img = VAR[k]().resize((SIZE, SIZE), Image.LANCZOS).convert('RGBA')
         if len(arg) >= 2 and arg[0] == '--apply':
             root = '../'
-            # 手环图标：圆形满幅 + 四角透明
-            to_circle(VAR[k]().resize((SIZE, SIZE), Image.LANCZOS)).save('src/common/logo.png')
+            # 手环图标：128x128（社区同类手环快应用实测尺寸 96/128/144，
+            # 192 的资产在桌面槽位里会明显比别的应用大一圈），圆形满幅 + 四角透明
+            BAND = 128
+            to_circle(VAR[k]().resize((BAND, BAND), Image.LANCZOS)).save('src/common/logo.png')
             # 手机端：方形 + 圆形两套 mipmap
             for dpi, px in PHONE_DIRS:
                 big = VAR[k]().resize((px * 4, px * 4), Image.LANCZOS).convert('RGBA')
