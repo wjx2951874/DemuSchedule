@@ -142,7 +142,11 @@ export default {
 		const conn = interconnect.instance();
 		this._conn = conn;
 		conn.onmessage = (res) => {
-			this.onMessage(res && res.data);
+			// 官方文档表格写 data 是 String，示例却用 data.data 取：两种都兼容，
+			// 否则拿到 undefined 会把整包消息静默丢掉（表现为手机端发完 N/N 永远等不到 ack）
+			let payload = res;
+			if (res && typeof res === 'object' && res.data !== undefined) payload = res.data;
+			this.onMessage(payload);
 		};
 		conn.onopen = () => {};
 		conn.onclose = () => {};
@@ -249,14 +253,18 @@ export default {
 	onMessage(data) {
 		if (!data) return;
 		let msg = null;
-		try {
-			msg = JSON.parse(data);
-		} catch (e) {
-			return;
+		if (typeof data === 'string') {
+			try {
+				msg = JSON.parse(data);
+			} catch (e) {
+				return;
+			}
+		} else if (typeof data === 'object') {
+			msg = data;
 		}
 		if (!msg || !msg.t) return;
 		if (msg.t === 'ping') {
-			this._conn && this._conn.send({ data: '{"t":"pong"}' });
+			this._conn && this._conn.send({ data: { t: 'pong' } });
 			return;
 		}
 		if (msg.t === 'req_up') {
@@ -337,18 +345,12 @@ export default {
 	rx(seq) {
 		if (!this._conn) return;
 		try {
-			this._conn.send({ data: '{"t":"rx","s":' + (seq || 0) + '}' });
+			this._conn.send({ data: { t: 'rx', s: seq || 0 } });
 		} catch (e) {}
 	},
 	ack(ok, msg) {
 		if (!this._conn) return;
-		let payload = '';
-		try {
-			payload = JSON.stringify({ t: 'ack', ok: !!ok, msg: msg || '' });
-		} catch (e) {
-			payload = '{"t":"ack","ok":false,"msg":""}';
-		}
-		this._conn.send({ data: payload });
+		this._conn.send({ data: { t: 'ack', ok: !!ok, msg: msg || '' } });
 	},
 	uploadToPhone() {
 		storage.get({

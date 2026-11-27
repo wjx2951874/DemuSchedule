@@ -32,9 +32,13 @@
 			</div>
 
 			<text class="s2-group">关于</text>
+			<div class="s2-row" @click="onDiag">
+				<text class="s2-label">连接诊断</text>
+				<text class="s2-val">{{ diagText }}</text>
+			</div>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.19</text>
+				<text class="s2-val dim">1.0.21</text>
 			</div>
 		</div>
 	</div>
@@ -43,6 +47,7 @@
 <script>
 import router from '@system.router';
 import storage from '@system.storage';
+import interconnect from '@system.interconnect';
 import { uploadScheduleToPhone } from '../../common/schedule';
 
 export default {
@@ -53,10 +58,39 @@ export default {
 		weekTypeLabel: '自动',
 		uploadLabel: '上传',
 		_baseMinutes: 5,
-		_scheduleEnabled: false
+		_scheduleEnabled: false,
+		diagText: '点一下',
+		_conn: null
 	},
 	onReady() {
+		try {
+			this._conn = interconnect.instance();
+		} catch (e) {
+			this.diagText = '无互连实例';
+		}
 		this.load();
+	},
+	// 手环侧连接诊断：直接用官方 diagnosis()，能区分「对端未装」「超时」「OK」
+	onDiag() {
+		const conn = this._conn || interconnect.instance();
+		if (!conn) {
+			this.diagText = '无实例';
+			return;
+		}
+		this.diagText = '检测中…';
+		conn.diagnosis({
+			timeout: 6000,
+			success: (d) => {
+				const st = d && d.status;
+				if (st === 0) this.diagText = '通道 OK';
+				else if (st === 204) this.diagText = '连接超时';
+				else if (st === 1001) this.diagText = '手机端未识别';
+				else this.diagText = '错误 ' + st;
+			},
+			fail: (d, code) => {
+				this.diagText = '失败 ' + code;
+			}
+		});
 	},
 	onShow() {
 		this.load();
