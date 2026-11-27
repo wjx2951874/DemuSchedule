@@ -18,8 +18,9 @@ export default {
 	_reminded: {},
 	_keepalive: 'off',
 	onCreate() {
-		this.startKeepalive();
+		// 先不无脑保活：看提醒是否开启，关提醒时零后台耗电
 		this.startTicker();
+		this.checkRemind();
 	},
 	onDestroy() {
 		if (this._timer) {
@@ -94,7 +95,12 @@ export default {
 	doRemind(schedule) {
 		const now = new Date();
 		const day = dow(now);
-		const keyDate = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+		const keyDate = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+		// 跨天清空去重表，避免长期运行后内存膨胀 / 隔天不再提醒
+		if (this._remindDate !== keyDate) {
+			this._remindDate = keyDate;
+			this._reminded = {};
+		}
 		const nowMin = now.getHours() * 60 + now.getMinutes();
 		// 提前分钟：手环本地覆盖（storage remind_minutes）优先，否则用课表配置
 		storage.get({

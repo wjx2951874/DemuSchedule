@@ -51,6 +51,7 @@ import {
 	dow,
 	dayCourses,
 	weekLabel,
+	weekTypeText,
 	courseColor,
 	uploadScheduleToPhone,
 	WEEK_NAMES
@@ -151,7 +152,7 @@ export default {
 	},
 	refresh() {
 		const sch = this.schedule;
-		this.weekLabel = sch ? (weekLabel(sch) || WEEK_NAMES[this.selDow]) : '';
+		this.weekLabel = sch ? (weekLabel(sch) || weekTypeText(sch)) : '';
 		if (!sch) {
 			this.dayList = [];
 			this.dayHasCourse = false;
@@ -166,7 +167,7 @@ export default {
 				start: item.start,
 				end: item.end,
 				course: c,
-				color: c ? courseColor(c.name) : '#3a4354'
+				color: c ? (c.color || courseColor(c.name)) : '#3a4354'
 			};
 		});
 		this.dayHasCourse = list.some((r) => r.course);

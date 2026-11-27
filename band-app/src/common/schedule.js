@@ -12,7 +12,18 @@ export function pad2(n) {
 }
 
 // 校验并规范化课程表数据；失败返回 { ok:false, error }
-export function normalizeSchedule(raw) {
+// 注意：storage 里存的是 JSON.stringify 后的字符串，这里统一兼容字符串/对象，
+// 否则页面二次进入（从 storage 读）会解析失败变空白。
+export function normalizeSchedule(input) {
+  let raw = input;
+  if (typeof raw === 'string') {
+    if (raw === '') return { ok: false, error: '数据格式错误' };
+    try {
+      raw = JSON.parse(raw);
+    } catch (e) {
+      return { ok: false, error: '数据格式错误' };
+    }
+  }
   if (!raw || typeof raw !== 'object') {
     return { ok: false, error: '数据格式错误' };
   }
@@ -44,6 +55,10 @@ export function normalizeSchedule(raw) {
         week: c.week === WEEK_ODD || c.week === WEEK_EVEN ? Number(c.week) : WEEK_ALL
       };
       if (c.teacher) out.teacher = String(c.teacher).slice(0, 12);
+      // 手机端可选自定义配色（#RRGGBB），没有则手环按课程名稳定取色
+      if (typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)) {
+        out.color = c.color;
+      }
       if (Array.isArray(c.weeks) && c.weeks.length) {
         const ws = c.weeks
           .map(Number)
@@ -69,6 +84,7 @@ export function normalizeSchedule(raw) {
       curWeekType: raw.curWeekType === WEEK_ODD || raw.curWeekType === WEEK_EVEN ? Number(raw.curWeekType) : WEEK_ALL,
       curWeek: typeof raw.curWeek === 'number' && raw.curWeek >= 1 ? Number(raw.curWeek) : 0,
       semesterStart: raw.semesterStart || '',
+      stage: typeof raw.stage === 'string' ? raw.stage.slice(0, 8) : '',
       remind: remind,
       periods: cleanedPeriods,
       courses: cleanedCourses
@@ -152,6 +168,14 @@ export function weekLabel(schedule) {
   if (!schedule || !schedule.curWeek || schedule.curWeek <= 0) return '';
   const w = schedule.curWeek;
   return '第' + w + '周·' + (w % 2 === 1 ? '单' : '双');
+}
+
+// 没有教学周概念时的周型文案（中小学常用：每周/单周/双周）
+export function weekTypeText(schedule) {
+  const t = schedule ? schedule.curWeekType : WEEK_ALL;
+  if (t === WEEK_ODD) return '单周';
+  if (t === WEEK_EVEN) return '双周';
+  return '每周';
 }
 
 // ---- UI v2（2026-10-24，参考 Var 简洁风 + 奶酪手环版绿进度条） ----

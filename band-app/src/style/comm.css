@@ -294,6 +294,13 @@
   color: #8a93a3;
   margin-right: 10px;
 }
+/* 右侧时间 + 状态列：上下排，避免“上课中”胶囊压住时间 */
+.flow-right {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  margin-right: 10px;
+}
 .flow-hot-tag {
   font-size: 18px;
   color: #3ddc84;
