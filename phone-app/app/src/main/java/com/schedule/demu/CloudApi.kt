@@ -20,10 +20,10 @@ import java.net.URL
  * - 错误统一抛 CloudException，UI 层 toast 即可
  */
 
-class CloudException(message: String) : Exception(message)
+open class CloudException(message: String) : Exception(message)
 
 /** 凭证失效（401）：调用方应清掉本地登录态并回到登录页 */
-class CloudAuthExpired(message: String) : Exception(message)
+class CloudAuthExpired(message: String) : CloudException(message)
 
 data class CloudLogin(
     val token: String,

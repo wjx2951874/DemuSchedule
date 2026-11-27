@@ -426,6 +426,7 @@ private fun DemuShell(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var showAdmin by remember { mutableStateOf(false) }
+    var tokenInvalid by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
     var showStagePicker by remember { mutableStateOf(false) }
     var showTune by remember { mutableStateOf(false) }
@@ -451,7 +452,10 @@ private fun DemuShell(
     // 启动时刷新账户资料：头像/昵称/注册时间从 /api/auth/me 拉一次（本地只做缓存）
     LaunchedEffect(Unit) {
         if (cloudToken.isBlank()) return@LaunchedEffect
-        runCatching { CloudApi.me(cloudToken) }.onSuccess { me ->
+        runCatching { CloudApi.me(cloudToken) }.onFailure { e ->
+            // 云端说 token 已失效：本地仍留着 token 会出现「界面显示已登录、同步却提示未登录」的撕裂
+            if (e is CloudAuthExpired) tokenInvalid = true
+        }.onSuccess { me ->
             cloudAvatar = me.avatar
             cloudCreatedAt = me.createdAt
             cloudIsAdmin = me.isAdmin
@@ -502,6 +506,14 @@ private fun DemuShell(
     }
 
     /** 凭证失效：本地立即退出登录态，关掉所有依赖账户的页面，直接回登录页 */
+    LaunchedEffect(tokenInvalid) {
+        if (tokenInvalid) {
+            tokenInvalid = false
+            clearCloud(silent = true)
+            toast("登录已过期，请重新登录")
+        }
+    }
+
     fun sessionExpired() {
         clearCloud(silent = true)
         showAdmin = false
@@ -803,6 +815,14 @@ private fun DemuShell(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton("连接诊断", onClick = {
+                        statusText = "诊断中…"
+                        sync.diagnose { statusText = it }
+                    }, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton("申请权限", onClick = {
                         val node = sync.currentNode ?: run { refreshDevice(); return@TextButton }
                         sync.requestPermission(node) { ok ->
@@ -1069,6 +1089,8 @@ private fun DemuShell(
                                     try {
                                         CloudApi.schedulePut(cloudToken, schedule.toJson().toString())
                                         toast("已上传课表到云端")
+                                    } catch (e: CloudAuthExpired) {
+                                        sessionExpired()
                                     } catch (e: Exception) {
                                         toast(e.message ?: "上传失败")
                                     }
@@ -1091,6 +1113,8 @@ private fun DemuShell(
                                                 toast("已从云端恢复课表")
                                             } else toast("云端数据格式错误")
                                         }
+                                    } catch (e: CloudAuthExpired) {
+                                        sessionExpired()
                                     } catch (e: Exception) {
                                         toast(e.message ?: "下载失败")
                                     }
@@ -1098,6 +1122,36 @@ private fun DemuShell(
                             }
                         )
 
+                        ArrowPreference(
+                            title = "云端连接自检",
+                            summary = "依次访问账户 / 会员 / 课表接口，显示真实返回",
+                            onClick = {
+                                cloudScope.launch {
+                                    val sb = StringBuilder()
+                                    try {
+                                        val me = CloudApi.me(cloudToken)
+                                        sb.append("账户 OK(#").append(me.id).append(") ")
+                                    } catch (e: Exception) {
+                                        sb.append("账户 ").append(e.message ?: "失败").append(" ")
+                                    }
+                                    try {
+                                        CloudApi.bizMe(cloudToken)
+                                        sb.append("会员 OK ")
+                                    } catch (e: Exception) {
+                                        sb.append("会员 ").append(e.message ?: "失败").append(" ")
+                                    }
+                                    try {
+                                        CloudApi.scheduleGet(cloudToken)
+                                        sb.append("课表 OK")
+                                    } catch (e: CloudAuthExpired) {
+                                        sb.append("课表 凭证失效")
+                                    } catch (e: Exception) {
+                                        sb.append("课表 ").append(e.message ?: "失败")
+                                    }
+                                    toast(sb.toString())
+                                }
+                            }
+                        )
                 }
             }
             }

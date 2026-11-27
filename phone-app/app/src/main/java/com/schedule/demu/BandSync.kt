@@ -11,6 +11,8 @@ import com.xiaomi.xms.wearable.message.MessageApi
 import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
 import com.xiaomi.xms.wearable.node.Node
 import com.xiaomi.xms.wearable.node.NodeApi
+import com.xiaomi.xms.wearable.service.OnServiceConnectionListener
+import com.xiaomi.xms.wearable.service.ServiceApi
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -34,7 +36,22 @@ class BandSync(context: Context) {
     private val nodeApi: NodeApi = Wearable.getNodeApi(ctx)
     private val messageApi: MessageApi = Wearable.getMessageApi(ctx)
     private val authApi: AuthApi = Wearable.getAuthApi(ctx)
+    private val serviceApi: ServiceApi = Wearable.getServiceApi(ctx)
+
+    /** 小米运动健康互联服务是否已连上（没连上时所有 Task 都会「成功」但其实发不出去） */
+    @Volatile
+    var serviceConnected: Boolean = false
+        private set
     private val main = Handler(Looper.getMainLooper())
+
+    init {
+        runCatching {
+            serviceApi.registerServiceConnectionListener(object : OnServiceConnectionListener {
+                override fun onServiceConnected() { serviceConnected = true }
+                override fun onServiceDisconnected() { serviceConnected = false }
+            })
+        }
+    }
 
     /** 当前已配对的手环节点（id 为 SDK 分配的稳定节点号） */
     var currentNode: Node? = null
@@ -147,7 +164,11 @@ class BandSync(context: Context) {
     /** 申请互联权限（首次会弹系统授权页） */
     fun requestPermission(node: Node, onResult: (Boolean) -> Unit) {
         authApi.requestPermission(node.id, Permission.DEVICE_MANAGER, Permission.NOTIFY)
-            .addOnSuccessListener { main.post { onResult(true) } }
+            .addOnSuccessListener { granted ->
+                // 系统页可能只给了 NOTIFY；只有真拿到 DEVICE_MANAGER 才算能发消息
+                val ok = granted?.contains(Permission.DEVICE_MANAGER) == true
+                main.post { onResult(ok) }
+            }
             .addOnFailureListener { e ->
                 Log.w(TAG, "requestPermission fail", e)
                 main.post { onResult(false) }
@@ -176,6 +197,26 @@ class BandSync(context: Context) {
                 onResult(false, "手环无响应（超时），请确认手环端已打开课程表")
             }
         }.start()
+    }
+
+    /** 一条可读的诊断串：服务连接 / 手环端是否装了本 App / 互联权限 / ping 通道 */
+    fun diagnose(onDone: (String) -> Unit) {
+        refreshNode { n ->
+            if (n == null) {
+                onDone("未发现已连接的手环（互联服务${if (serviceConnected) "已连" else "未连"}）")
+                return@refreshNode
+            }
+            isAppInstalled(n) { inst ->
+                checkPermission(n) { dm, nt ->
+                    val head = "服务${if (serviceConnected) "已连" else "未连"} · " +
+                        "手环端App${if (inst) "已装" else "未装"} · " +
+                        "权限 ${if (dm) "设备✓" else "设备✗"} ${if (nt) "通知✓" else "通知✗"}"
+                    sendPing(n) { ok, msg ->
+                        onDone(head + if (ok) " · 通道通" else " · 通道不通（${msg}）")
+                    }
+                }
+            }
+        }
     }
 
     /** 请求手环端把本地课表上传回手机（手环 index 页收到 req_up 后分片发送） */
@@ -211,7 +252,40 @@ class BandSync(context: Context) {
         onResult: (ok: Boolean, msg: String) -> Unit
     ) {
         ensureListener()
-        // 手环端快应用的互联通道只在它位于前台时可用：先拉起再发，
+        // 前置 1：DEVICE_MANAGER 权限。没有它 sendMessage 的 Task 也会「成功」，但消息根本不下发，
+        // 表现就是全部发完却永远等不到 ack。
+        authApi.checkPermissions(node.id, arrayOf(Permission.DEVICE_MANAGER, Permission.NOTIFY))
+            .addOnSuccessListener { arr ->
+                val dm = arr.getOrNull(0) ?: false
+                if (dm) {
+                    launchThenSend(node, scheduleJson, onProgress, onResult)
+                } else {
+                    // 自动拉起系统授权页；用户点允许后重新确认
+                    authApi.requestPermission(node.id, Permission.DEVICE_MANAGER, Permission.NOTIFY)
+                        .addOnSuccessListener { granted ->
+                            if (granted?.contains(Permission.DEVICE_MANAGER) == true) {
+                                main.post { launchThenSend(node, scheduleJson, onProgress, onResult) }
+                            } else {
+                                main.post { onResult(false, "没有互联权限：请在小米运动健康里允许「Demu课程表」访问设备后重试") }
+                            }
+                        }
+                        .addOnFailureListener { e ->
+                            main.post { onResult(false, "申请互联权限失败：${e.message}") }
+                        }
+                }
+            }
+            .addOnFailureListener { e ->
+                main.post { onResult(false, "读取互联权限失败：${e.message}") }
+            }
+    }
+
+    private fun launchThenSend(
+        node: Node,
+        scheduleJson: String,
+        onProgress: (sent: Int, total: Int) -> Unit,
+        onResult: (ok: Boolean, msg: String) -> Unit
+    ) {
+        // 前置 2：手环端快应用的互联通道只在它位于前台时可用：先拉起再发，
         // 否则用户停在表盘/别的页面时消息会全部静默丢弃（表现为“发完 13/13 但超时”）。
         try {
             nodeApi.launchWearApp(node.id, LAUNCH_PATH)
