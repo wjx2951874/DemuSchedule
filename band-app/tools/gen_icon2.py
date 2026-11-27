@@ -112,6 +112,16 @@ def v3_grid():
     return img
 
 
+def to_circle(img):
+    """圆形满幅：整张画布画成圆，四角透明（Vela 方形槽位里也显示为圆）"""
+    img = img.convert('RGBA')
+    mask = Image.new('L', img.size, 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, img.size[0] - 1, img.size[1] - 1], fill=255)
+    out = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    out.paste(img, (0, 0), mask)
+    return out
+
+
 VAR = {'1': v1_outline, '2': v2_number, '3': v3_grid}
 PHONE_DIRS = [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]
 
@@ -123,7 +133,8 @@ def main():
         img = VAR[k]().resize((SIZE, SIZE), Image.LANCZOS).convert('RGBA')
         if len(arg) >= 2 and arg[0] == '--apply':
             root = '../'
-            img.save('src/common/logo.png')
+            # 手环图标：圆形满幅 + 四角透明
+            to_circle(VAR[k]().resize((SIZE, SIZE), Image.LANCZOS)).save('src/common/logo.png')
             # 手机端：方形 + 圆形两套 mipmap
             for dpi, px in PHONE_DIRS:
                 big = VAR[k]().resize((px * 4, px * 4), Image.LANCZOS).convert('RGBA')
