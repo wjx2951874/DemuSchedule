@@ -136,7 +136,7 @@ export default {
 		this.rows = list.map((item) => {
 			const c = item.course;
 			const n = c ? c.name.length : 0;
-			const nameClass = n <= 3 ? '' : n <= 4 ? 'mid' : 'small';
+			const nameClass = n <= 3 ? '' : n === 4 ? 'mid' : n === 5 ? 'small' : n <= 7 ? 'tiny' : 'xs';
 			let subText = '';
 			if (c) {
 				if (item.periodName.indexOf('第') < 0) subText = item.periodName;

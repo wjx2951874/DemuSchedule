@@ -23,7 +23,7 @@
 			</div>
 		</div>
 
-		<text class="h6-label" if="{{ rows.length }}">{{ labelText }}</text>
+		<text class="h6-label" if="{{ rows.length && !heroOn }}">{{ labelText }}</text>
 
 		<!-- 接下来几节：小行 -->
 		<div class="h6-list" if="{{ rows.length }}">
@@ -72,8 +72,9 @@ import {
 function nameSizeClass(name) {
 	const n = (name || '').length;
 	if (n <= 3) return '';
-	if (n <= 4) return 'mid';
-	if (n <= 6) return 'small';
+	if (n === 4) return 'mid';
+	if (n === 5) return 'small';
+	if (n <= 7) return 'tiny';
 	return 'xs';
 }
 
