@@ -38,7 +38,7 @@
 			</div>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.23</text>
+				<text class="s2-val dim">1.0.24</text>
 			</div>
 		</div>
 	</div>
@@ -124,9 +124,18 @@ export default {
 					key: 'link_dbg',
 					default: '',
 					success: (w) => {
-						const a = (v && v !== '') ? v : '';
-						const b = (w && w !== '') ? w : '';
-						this.lastMsg = (b || a) ? (b + (a ? ' | ' + a : '')) : '无';
+						storage.get({
+							key: 'probe_ok',
+							default: '',
+							success: (pr) => {
+								const parts = [];
+								if (w) parts.push(w);
+								if (v) parts.push(v);
+								if (pr) parts.push('探针' + pr);
+								this.lastMsg = parts.length ? parts.join(' | ') : '无';
+							},
+							fail: () => { this.lastMsg = (v || w) ? (v || w) : '无'; }
+						});
 					},
 					fail: () => { this.lastMsg = (v && v !== '') ? v : '无'; }
 				});

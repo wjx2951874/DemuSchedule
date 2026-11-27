@@ -199,6 +199,27 @@ class BandSync(context: Context) {
         }.start()
     }
 
+    /** 体积探针：依次发送不同长度的小消息，手环端记录哪些到了，用于实测单条上限 */
+    fun sendProbes(node: Node, onDone: (String) -> Unit) {
+        val sizes = listOf(20, 60, 120, 240, 480)
+        var sent = 0
+        fun next() {
+            if (sent >= sizes.size) {
+                onDone(sizes.joinToString("/"))
+                return
+            }
+            val n = sizes[sent++]
+            val body = JSONObject()
+                .put("t", "probe")
+                .put("n", n)
+                .put("d", "A".repeat(n))
+            messageApi.sendMessage(node.id, body.toString().toByteArray(Charsets.UTF_8))
+                .addOnSuccessListener { main.postDelayed({ next() }, 260L) }
+                .addOnFailureListener { main.postDelayed({ next() }, 260L) }
+        }
+        next()
+    }
+
     /** 一条可读的诊断串：服务连接 / 手环端是否装了本 App / 互联权限 / ping 通道 */
     fun diagnose(onDone: (String) -> Unit) {
         // 先拉起手环端快应用并等它就绪，否则「通道不通」可能只是它没在前台
@@ -223,7 +244,10 @@ class BandSync(context: Context) {
                         "手环端App${if (inst) "已装" else "未装"} · " +
                         "权限 ${if (dm) "设备✓" else "设备✗"} ${if (nt) "通知✓" else "通知✗"}"
                     sendPing(n) { ok, msg ->
-                        onDone(head + if (ok) " · 通道通" else " · 通道不通（${msg}）")
+                        val channel = if (ok) "通道通" else "通道不通（${msg}）"
+                        sendProbes(n) { sizes ->
+                            onDone(head + " · " + channel + " · 已发探针" + sizes)
+                        }
                     }
                 }
             }

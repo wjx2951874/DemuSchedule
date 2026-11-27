@@ -280,6 +280,11 @@ export default {
 			this._conn && this._conn.send({ data: { t: 'pong' } });
 			return;
 		}
+		if (msg.t === 'probe') {
+			// 探针：记录手机端不同体积的消息哪些真的到达了，用来实测单条上限
+			this.addProbe(msg.n || 0);
+			return;
+		}
 		if (msg.t === 'req_up') {
 			this.uploadToPhone();
 			return;
@@ -355,6 +360,19 @@ export default {
 			}
 		});
 		this.refresh();
+	},
+	addProbe(n) {
+		storage.get({
+			key: 'probe_ok',
+			default: '',
+			success: (v) => {
+				const s = (v && v !== '') ? v + ',' + n : String(n);
+				storage.set({ key: 'probe_ok', value: s });
+			},
+			fail: () => {
+				storage.set({ key: 'probe_ok', value: String(n) });
+			}
+		});
 	},
 	rx(seq) {
 		if (!this._conn) return;
