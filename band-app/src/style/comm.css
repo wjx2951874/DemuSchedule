@@ -1366,7 +1366,7 @@
   padding: 32px 20px 0 20px;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
 }
 .s3-back {
   font-size: 18px;
@@ -1382,9 +1382,11 @@
 .s3-list {
   height: 400px;
   padding: 0 12px;
+  background-color: #000000;
 }
 .s3-item {
   flex-direction: column;
+  background-color: #000000;
 }
 .s3-group {
   font-size: 15px;

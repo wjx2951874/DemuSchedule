@@ -1,8 +1,7 @@
 <template>
-	<div class="page">
+	<div class="page" style="background-color: #000000;">
 		<!-- 固定顶栏（66px，避开跑道形上圆角） -->
 		<div class="s3-top">
-			<text class="s3-back" @click="goBack">‹ 返回</text>
 			<text class="s3-title">设置</text>
 		</div>
 
@@ -52,7 +51,7 @@
 			<list-item type="row" class="s3-item">
 				<div class="s3-row">
 					<text class="s3-label">版本</text>
-					<text class="s3-val dim">1.0.14</text>
+					<text class="s3-val dim">1.0.15</text>
 				</div>
 			</list-item>
 			<list-item type="row" class="s3-item">
