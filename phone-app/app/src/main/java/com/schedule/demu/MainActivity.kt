@@ -98,6 +98,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
@@ -1406,85 +1409,6 @@ private fun DemuShell(
         PAGE_DEVICE -> "设备"
         else -> "设置"
     }
-    // ---------- 课程表右上角「⋮」浮层菜单：贴右上角弹出的圆角浮层（MIUI 系统页那种） ----------
-    @Composable
-    fun CourseActionMenu() {
-        if (!showCourseMenu) return
-        // 从右上角原点缩放淡入，别整块“啪”地出现
-        var entered by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { entered = true }
-        val anim by animateFloatAsState(
-            targetValue = if (entered) 1f else 0.86f,
-            animationSpec = androidx.compose.animation.core.spring(
-                dampingRatio = 0.78f,
-                stiffness = 520f
-            ),
-            label = "courseMenu"
-        )
-        Box(Modifier.fillMaxSize()) {
-            // 点空白关闭：只吞点击，不用 clickable（避免焦点被抢来抢去）
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) { detectTapGestures { showCourseMenu = false } }
-            )
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = 6.dp, end = 10.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                Column(
-                    Modifier
-                        // 必须写死宽度：子项 fillMaxWidth 会把这列撑满整屏，卡片背景就被拉成一条，看着像没有浮层
-                        .width(206.dp)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(1f, 0f)
-                            scaleX = anim
-                            scaleY = anim
-                            alpha = anim
-                        }
-                        .shadow(
-                            12.dp,
-                            androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                            clip = false
-                        )
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                        .background(MiuixTheme.colorScheme.surfaceContainer)
-                        .padding(vertical = 6.dp)
-                ) {
-                    CourseMenuItem("导入课表") {
-                        showCourseMenu = false
-                        showImportMenu = true
-                    }
-                    CourseMenuItem("导出 JSON") {
-                        showCourseMenu = false
-                        exportJson(schedule)
-                    }
-                    CourseMenuItem("导出 ICS") {
-                        showCourseMenu = false
-                        exportIcs(schedule)
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 3.dp)
-                            .height(1.dp)
-                            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    )
-                    CourseMenuItem("节次时间") {
-                        showCourseMenu = false
-                        showPeriods = true
-                    }
-                    CourseMenuItem("清空课程表", danger = true) {
-                        showCourseMenu = false
-                        showClear = true
-                    }
-                }
-            }
-        }
-    }
-
     // v0.6.8 同款：Miuix 大标题 TopAppBar（largeTitle 随内容滚动收起，Tab 名作标题）
     val topBarScroll = MiuixScrollBehavior()
     // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
@@ -1504,35 +1428,77 @@ private fun DemuShell(
                 largeTitleColor = MiuixTheme.colorScheme.onSurface,
                 scrollBehavior = topBarScroll,
                 actions = {
-                    // 课程表页右上角「⋮」：导入/导出/节次/清空都收进这里
-                    // 图标自己画三个竖排小圆点 —— Material 那个 MoreVert 三点又小又挤，一眼就不像 MIUI
+                    // 课程表页右上角「⋮」
+                    // 菜单用 Miuix 原生 OverlayListPopup：锚在这颗按钮上展开、自带圆角/底色/缩放动画/点外关闭
                     if (selectedTab == PAGE_COURSE) {
                         val moreInteraction = remember { MutableInteractionSource() }
                         val morePressed by moreInteraction.collectIsPressedAsState()
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(
-                                    if (morePressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                    else Color.Transparent
-                                )
-                                .clickable(
-                                    interactionSource = moreInteraction,
-                                    indication = null
-                                ) { showCourseMenu = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                repeat(3) {
-                                    Box(
-                                        Modifier
-                                            .size(4.dp)
-                                            .background(
-                                                MiuixTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                                androidx.compose.foundation.shape.CircleShape
-                                            )
+                        Box {
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(
+                                        if (morePressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                        else Color.Transparent
                                     )
+                                    .clickable(
+                                        interactionSource = moreInteraction,
+                                        indication = null
+                                    ) { showCourseMenu = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    repeat(3) {
+                                        Box(
+                                            Modifier
+                                                .size(4.dp)
+                                                .background(
+                                                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                                                    androidx.compose.foundation.shape.CircleShape
+                                                )
+                                        )
+                                    }
+                                }
+                            }
+                            OverlayListPopup(
+                                show = showCourseMenu,
+                                alignment = PopupPositionProvider.Align.End,
+                                onDismissRequest = { showCourseMenu = false },
+                                enableWindowDim = false,
+                            ) {
+                                ListPopupColumn {
+                                    Column(Modifier.width(206.dp)) {
+                                        CourseMenuItem("导入课表") {
+                                            showCourseMenu = false
+                                            showImportMenu = true
+                                        }
+                                        CourseMenuItem("导出 JSON") {
+                                            showCourseMenu = false
+                                            exportJson(schedule)
+                                        }
+                                        CourseMenuItem("导出 ICS") {
+                                            showCourseMenu = false
+                                            exportIcs(schedule)
+                                        }
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 3.dp)
+                                                .height(1.dp)
+                                                .background(
+                                                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                                )
+                                        )
+                                        CourseMenuItem("节次时间") {
+                                            showCourseMenu = false
+                                            showPeriods = true
+                                        }
+                                        CourseMenuItem("清空课程表", danger = true) {
+                                            showCourseMenu = false
+                                            showClear = true
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1579,8 +1545,6 @@ private fun DemuShell(
                     PAGE_SETTINGS -> SettingsTab(innerPadding)
                 }
             }
-            // 课程表右上角「⋮」弹出的浮层菜单（在录制容器之外，不污染液态玻璃录制层）
-            if (selectedTab == PAGE_COURSE) CourseActionMenu()
             // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
             if (navFloat) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
