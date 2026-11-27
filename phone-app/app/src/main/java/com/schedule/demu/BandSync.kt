@@ -458,11 +458,11 @@ class BandSync(context: Context) {
 
     companion object {
         private const val TAG = "DemuBandSync"
-        private const val CHUNK_MAX_BYTES = 380
+        private const val CHUNK_MAX_BYTES = 120
         private const val UPLOAD_TIMEOUT_MS = 15_000L
-        private const val CHUNK_INTERVAL_MS = 60L
+        private const val CHUNK_INTERVAL_MS = 100L
         private const val PING_TIMEOUT_MS = 8000L
-        private const val SYNC_TIMEOUT_MS = 30000L
+        private const val SYNC_TIMEOUT_MS = 40000L
         private const val MAX_SYNC_RETRIES = 2
         private const val MAX_RESEND_ROUNDS = 2
         private const val LAUNCH_WAIT_MS = 1200L

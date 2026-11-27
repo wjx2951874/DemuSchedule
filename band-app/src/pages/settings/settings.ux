@@ -26,10 +26,6 @@
 				<text class="s2-label">同步手机</text>
 				<text class="s2-val">{{ uploadLabel }}</text>
 			</div>
-			<div class="s2-row" @click="goEdit">
-				<text class="s2-label">编辑课程</text>
-				<text class="s2-val dim">手机端</text>
-			</div>
 
 			<text class="s2-group">关于</text>
 			<div class="s2-row" @click="onDiag">
@@ -42,7 +38,7 @@
 			</div>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.22</text>
+				<text class="s2-val dim">1.0.23</text>
 			</div>
 		</div>
 	</div>
@@ -122,10 +118,20 @@ export default {
 	loadConnLast() {
 		storage.get({
 			key: 'conn_last',
-			default: '无',
+			default: '',
 			success: (v) => {
-				this.lastMsg = (v && v !== '') ? v : '无';
-			}
+				storage.get({
+					key: 'link_dbg',
+					default: '',
+					success: (w) => {
+						const a = (v && v !== '') ? v : '';
+						const b = (w && w !== '') ? w : '';
+						this.lastMsg = (b || a) ? (b + (a ? ' | ' + a : '')) : '无';
+					},
+					fail: () => { this.lastMsg = (v && v !== '') ? v : '无'; }
+				});
+			},
+			fail: () => { this.lastMsg = '无'; }
 		});
 	},
 	load() {

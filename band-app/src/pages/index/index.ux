@@ -276,6 +276,7 @@ export default {
 		}
 		if (!msg || !msg.t) return;
 		if (msg.t === 'ping') {
+			try { storage.set({ key: 'link_dbg', value: 'ping' }); } catch (e1) {}
 			this._conn && this._conn.send({ data: { t: 'pong' } });
 			return;
 		}
@@ -289,6 +290,7 @@ export default {
 			return;
 		}
 		if (msg.t === 'c') {
+			try { storage.set({ key: 'link_dbg', value: 'c ' + msg.s + '/' + msg.i + ' len' + (msg.d || '').length }); } catch (e0) {}
 			this._chunks[msg.s] = msg.d || '';
 			this.rx(msg.s);
 			this._chunkTotal = msg.i;
