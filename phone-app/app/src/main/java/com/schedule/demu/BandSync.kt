@@ -201,6 +201,17 @@ class BandSync(context: Context) {
 
     /** 一条可读的诊断串：服务连接 / 手环端是否装了本 App / 互联权限 / ping 通道 */
     fun diagnose(onDone: (String) -> Unit) {
+        // 先拉起手环端快应用并等它就绪，否则「通道不通」可能只是它没在前台
+        refreshNode { pre ->
+            if (pre != null) {
+                runCatching { nodeApi.launchWearApp(pre.id, LAUNCH_PATH) }
+                    .onFailure { Log.w(TAG, "diag launch fail", it) }
+            }
+            main.postDelayed({ diagnoseInner(onDone) }, 1800L)
+        }
+    }
+
+    private fun diagnoseInner(onDone: (String) -> Unit) {
         refreshNode { n ->
             if (n == null) {
                 onDone("未发现已连接的手环（互联服务${if (serviceConnected) "已连" else "未连"}）")

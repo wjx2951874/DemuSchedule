@@ -825,8 +825,15 @@ private fun DemuShell(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton("申请权限", onClick = {
                         val node = sync.currentNode ?: run { refreshDevice(); return@TextButton }
-                        sync.requestPermission(node) { ok ->
-                            statusText = if (ok) "权限已申请，请在手环上确认" else "权限申请失败"
+                        sync.checkPermission(node) { dm, _ ->
+                            if (dm) {
+                                statusText = "互联权限已就绪"
+                            } else {
+                                sync.requestPermission(node) { ok ->
+                                    statusText = if (ok) "权限已申请，请在小米运动健康里确认"
+                                    else "权限申请失败：请到小米运动健康 → 设备 → 应用管理 手动允许"
+                                }
+                            }
                         }
                     }, modifier = Modifier.weight(1f))
                     TextButton("打开手环应用", onClick = {
