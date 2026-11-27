@@ -47,6 +47,10 @@ class BandSync(context: Context) {
 
     /** 手环端上传的完整课表回调（重组后 JSONObject，形如 {t:'schedule',data:{...}}） */
     private var uploadCb: ((JSONObject) -> Unit)? = null
+    /** 最近一次成功重组手环上传课表的时间戳（用于拉取超时判定） */
+    @Volatile
+    var lastUploadTs: Long = 0L
+        private set
     private val chunkBuf = Array(160) { "" }
     private var chunkTotal = 0
 
@@ -80,6 +84,7 @@ class BandSync(context: Context) {
             chunkTotal = 0
             try {
                 val obj = JSONObject(full.toString())
+                lastUploadTs = System.currentTimeMillis()
                 uploadCb?.let { cb -> main.post { cb(obj) } }
             } catch (e: Exception) { /* 解析失败忽略 */ }
         }
@@ -170,6 +175,7 @@ class BandSync(context: Context) {
     /** 请求手环端把本地课表上传回手机（手环 index 页收到 req_up 后分片发送） */
     fun sendRequestUpload(node: Node, onResult: (Boolean, String) -> Unit) {
         ensureListener()
+        val t0 = System.currentTimeMillis() + 1
         messageApi.sendMessage(node.id, "{\"t\":\"req_up\"}".toByteArray(Charsets.UTF_8))
             .addOnSuccessListener {
                 // 不阻塞等待：课表会通过 uploadCb 异步到达
@@ -178,6 +184,13 @@ class BandSync(context: Context) {
             .addOnFailureListener { e ->
                 main.post { onResult(false, "发送失败：${e.message}") }
             }
+        // 拉取超时保护：15 秒内没收到手环上传（例如手环端课表为空），明确提示且不动本机数据
+        Thread {
+            Thread.sleep(UPLOAD_TIMEOUT_MS)
+            if (lastUploadTs < t0) {
+                main.post { onResult(false, "未收到手环课表（手环端可能为空），本机课表未改动") }
+            }
+        }.start()
     }
 
     /**
@@ -304,6 +317,7 @@ class BandSync(context: Context) {
     companion object {
         private const val TAG = "DemuBandSync"
         private const val CHUNK_MAX_BYTES = 380
+        private const val UPLOAD_TIMEOUT_MS = 15_000L
         private const val CHUNK_INTERVAL_MS = 60L
         private const val PING_TIMEOUT_MS = 8000L
         private const val SYNC_TIMEOUT_MS = 20000L

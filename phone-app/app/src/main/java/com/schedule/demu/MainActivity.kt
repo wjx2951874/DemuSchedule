@@ -558,10 +558,27 @@ private fun DemuShell(
         sync.setUploadCallback { obj ->
             runCatching {
                 if (obj.optString("t") != "schedule") return@setUploadCallback
-                val data = obj.optJSONObject("data") ?: return@setUploadCallback
+                val data = obj.optJSONObject("data")
+                if (data == null) {
+                    statusText = "手环返回空数据，已取消覆盖，本机课表未改动"
+                    toast("手环无有效数据，未覆盖本机课表")
+                    return@setUploadCallback
+                }
                 val s = Schedule.fromJson(data.toString())
                 if (s == null) {
-                    statusText = "手环课表数据无法解析"
+                    statusText = "手环课表数据无法解析，已取消覆盖"
+                    toast("手环数据异常，未覆盖本机课表")
+                    return@setUploadCallback
+                }
+                // 关键校验：手环端没有任何课程/时段时，绝不覆盖手机已有课表
+                if (s.courses.isEmpty()) {
+                    statusText = "手环课表为空（0 门课），已取消覆盖，本机数据保持不变"
+                    toast("手环没有课表，本机课表已保留")
+                    return@setUploadCallback
+                }
+                if (s.periods.isEmpty()) {
+                    statusText = "手环课表缺少节次时段，已取消覆盖，本机数据保持不变"
+                    toast("手环数据不完整，未覆盖本机课表")
                     return@setUploadCallback
                 }
                 save(s, autoPush = false)
@@ -569,6 +586,7 @@ private fun DemuShell(
                 toast("已从手环同步课表")
             }.onFailure { e ->
                 Log.w("DemuBandSync", "apply band upload fail", e)
+                statusText = "接收手环课表失败，本机数据保持不变"
             }
         }
     }

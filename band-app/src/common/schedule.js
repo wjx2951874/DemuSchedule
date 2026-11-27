@@ -223,6 +223,11 @@ export function courseColor(name) {
 // 协议与手机 → 手环一致（{t:'c', i:总片数, s:序号, d:片段}，380B/片、60ms 节流），
 // 方向相反；手机端常驻监听重组后应用。返回是否成功发起。
 export function uploadScheduleToPhone(conn, scheduleData, onStatus) {
+  // 空课表校验：手环端没有任何课程时不发起上传，避免把手机的课表覆盖成空
+  if (scheduleData && (!Array.isArray(scheduleData.courses) || scheduleData.courses.length === 0)) {
+    if (onStatus) onStatus('empty');
+    return false;
+  }
   if (!conn || !scheduleData) {
     if (onStatus) onStatus('fail');
     return false;

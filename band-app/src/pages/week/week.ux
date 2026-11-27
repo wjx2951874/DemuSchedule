@@ -277,10 +277,16 @@ export default {
 			key: 'schedule',
 			default: '',
 			success: (data) => {
-				if (!data || data === '') return;
+				if (!data || data === '') {
+					this.ack(false, '手环端还没有课表，已取消上传');
+					return;
+				}
 				try {
-					uploadScheduleToPhone(this._conn, JSON.parse(data));
-				} catch (e) {}
+					const okUp = uploadScheduleToPhone(this._conn, JSON.parse(data));
+					if (!okUp) this.ack(false, '手环端课表为空，已取消上传');
+				} catch (e) {
+					this.ack(false, '读取本地课表失败');
+				}
 			}
 		});
 	},

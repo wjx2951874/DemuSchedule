@@ -218,6 +218,11 @@ export default {
 				let ok = false;
 				try {
 					ok = uploadScheduleToPhone(conn, JSON.parse(data), (st) => {
+						if (st === 'empty') {
+							this.uploadLabel = '手环无课表';
+							setTimeout(() => { this.uploadLabel = '上传'; }, 2000);
+							return;
+						}
 						if (st === 'send:' + 0) return;
 						if (String(st).indexOf('send:') === 0) {
 							this.uploadLabel = '发送中 ' + String(st).split(':')[1] + '片';
