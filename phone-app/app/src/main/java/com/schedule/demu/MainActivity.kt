@@ -54,10 +54,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -392,6 +400,7 @@ private fun DemuShell(
     var showPeriods by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
     var showImportMenu by remember { mutableStateOf(false) }
+    var showCourseMenu by remember { mutableStateOf(false) }
     var importFormat by remember { mutableStateOf("json") }
     // AB 周：weekMode 持久化到本地设置；semesterStart 跟随课表数据
     var weekMode by remember { mutableStateOf(prefs.getString("week_mode", "auto") ?: "auto") }
@@ -916,40 +925,7 @@ private fun DemuShell(
                 onSettings = { showScheduleSettings = true },
                 onEditCell = { d, p -> editCell = Pair(d, p) }
             )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    "节次时间", onClick = { showPeriods = true },
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    textStyle = MiuixTheme.textStyles.body2,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    "清空课程", onClick = { showClear = true },
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    textStyle = MiuixTheme.textStyles.body2,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    "课表设置", onClick = { showScheduleSettings = true },
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    textStyle = MiuixTheme.textStyles.body2,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // ---------- 导入导出 ----------
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton("导入课表", onClick = { showImportMenu = true }, modifier = Modifier.weight(1f))
-                TextButton("导出 JSON", onClick = { exportJson(schedule) }, modifier = Modifier.weight(1f))
-                TextButton("导出 ICS", onClick = { exportIcs(schedule) }, modifier = Modifier.weight(1f))
-            }
-            Text(
-                "支持导入：JSON（本应用备份）/ ICS（WakeUp、超级课程表等导出）/ WakeUp / CSES（奶酪课程表、ClassIsland）",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onBackgroundVariant
-            )
-
+            // 导入/导出/节次/清空都收进右上角「⋮」菜单，不再在这里堆一排大灰块
             Spacer(Modifier.height(if (navFloat) 96.dp else 28.dp))
         }
     }
@@ -1431,6 +1407,84 @@ private fun DemuShell(
         PAGE_DEVICE -> "设备"
         else -> "设置"
     }
+    // ---------- 课程表右上角「⋮」浮层菜单：贴右上角弹出的圆角浮层（MIUI 系统页那种） ----------
+    @Composable
+    fun CourseActionMenu() {
+        if (!showCourseMenu) return
+        // 从右上角原点缩放淡入，别整块“啪”地出现
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+        val anim by animateFloatAsState(
+            targetValue = if (entered) 1f else 0.86f,
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = 0.78f,
+                stiffness = 520f
+            ),
+            label = "courseMenu"
+        )
+        Box(Modifier.fillMaxSize()) {
+            // 点空白关闭：只吞点击，不用 clickable（避免焦点被抢来抢去）
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { showCourseMenu = false } }
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = 4.dp, end = 12.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Column(
+                    Modifier
+                        .widthIn(min = 190.dp)
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(1f, 0f)
+                            scaleX = anim
+                            scaleY = anim
+                            alpha = anim
+                        }
+                        .shadow(
+                            20.dp,
+                            androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                            clip = false
+                        )
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                        .background(MiuixTheme.colorScheme.surface)
+                        .padding(vertical = 4.dp)
+                ) {
+                    CourseMenuItem("导入课表") {
+                        showCourseMenu = false
+                        showImportMenu = true
+                    }
+                    CourseMenuItem("导出 JSON") {
+                        showCourseMenu = false
+                        exportJson(schedule)
+                    }
+                    CourseMenuItem("导出 ICS") {
+                        showCourseMenu = false
+                        exportIcs(schedule)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 3.dp)
+                            .height(1.dp)
+                            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    )
+                    CourseMenuItem("节次时间") {
+                        showCourseMenu = false
+                        showPeriods = true
+                    }
+                    CourseMenuItem("清空课程表", danger = true) {
+                        showCourseMenu = false
+                        showClear = true
+                    }
+                }
+            }
+        }
+    }
+
     // v0.6.8 同款：Miuix 大标题 TopAppBar（largeTitle 随内容滚动收起，Tab 名作标题）
     val topBarScroll = MiuixScrollBehavior()
     // 液态玻璃 backdrop：捕获整页内容供悬浮胶囊折射（InstallerX/HyperFlow 同款结构）
@@ -1449,6 +1503,24 @@ private fun DemuShell(
                 titleColor = MiuixTheme.colorScheme.onSurface,
                 largeTitleColor = MiuixTheme.colorScheme.onSurface,
                 scrollBehavior = topBarScroll,
+                actions = {
+                    // 课程表页右上角「⋮」：导入/导出/节次/清空都收进这里
+                    if (selectedTab == PAGE_COURSE) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .clickable { showCourseMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = "更多",
+                                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+                },
             )
         },
         bottomBar = {
@@ -1490,6 +1562,8 @@ private fun DemuShell(
                     PAGE_SETTINGS -> SettingsTab(innerPadding)
                 }
             }
+            // 课程表右上角「⋮」弹出的浮层菜单（在录制容器之外，不污染液态玻璃录制层）
+            if (selectedTab == PAGE_COURSE) CourseActionMenu()
             // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
             if (navFloat) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -1655,9 +1729,10 @@ title = "导入课表",
     BackHandler(
         enabled = showLogoutConfirm || showActivate || showLogin || showAccount || showAdmin ||
             showPeriods || showClear || showImportMenu || showAiImport || editCell != null || showScheduleSettings ||
-            showStagePicker || showTune
+            showStagePicker || showTune || showCourseMenu
     ) {
         when {
+            showCourseMenu -> showCourseMenu = false
             showLogoutConfirm -> showLogoutConfirm = false
             showActivate -> { showActivate = false; showAccount = true }
             showLogin -> showLogin = false
@@ -2226,3 +2301,31 @@ private fun uriToAvatarDataUrl(context: android.content.Context, uri: android.ne
         val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
         "data:image/jpeg;base64," + b64
     }.getOrNull()
+
+/** 右上角浮层菜单的一行：MIUI 那种整行 50dp、左对齐、按下整行变亮 */
+@Composable
+private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .background(
+                if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f) else Color.Transparent
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            color = if (danger) Color(0xFFE5484D) else MiuixTheme.colorScheme.onSurface
+        )
+    }
+}
