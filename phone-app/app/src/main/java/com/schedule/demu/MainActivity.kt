@@ -1431,12 +1431,13 @@ private fun DemuShell(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = 2.dp, end = 10.dp),
+                    .padding(top = 6.dp, end = 10.dp),
                 horizontalAlignment = Alignment.End
             ) {
                 Column(
                     Modifier
-                        .widthIn(min = 200.dp)
+                        // 必须写死宽度：子项 fillMaxWidth 会把这列撑满整屏，卡片背景就被拉成一条，看着像没有浮层
+                        .width(206.dp)
                         .graphicsLayer {
                             transformOrigin = TransformOrigin(1f, 0f)
                             scaleX = anim
@@ -1449,8 +1450,8 @@ private fun DemuShell(
                             clip = false
                         )
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                        .background(MiuixTheme.colorScheme.surface)
-                        .padding(vertical = 4.dp)
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                        .padding(vertical = 6.dp)
                 ) {
                     CourseMenuItem("导入课表") {
                         showCourseMenu = false
@@ -2326,7 +2327,7 @@ private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () ->
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = 50.dp)
             .background(
                 if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f) else Color.Transparent
             )
