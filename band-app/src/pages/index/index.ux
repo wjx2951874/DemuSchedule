@@ -37,7 +37,6 @@
 						<text class="h6-name {{ item.nameClass }}">{{ item.name }}</text>
 						<text class="h6-meta {{ item.live ? 'live' : '' }}" if="{{ item.meta }}">{{ item.meta }}</text>
 					</div>
-					<text class="h6-tag" if="{{ item.live }}">下一节</text>
 			</div>
 		</div>
 
@@ -74,7 +73,8 @@ function nameSizeClass(name) {
 	const n = (name || '').length;
 	if (n <= 3) return '';
 	if (n <= 4) return 'mid';
-	return 'small';
+	if (n <= 6) return 'small';
+	return 'xs';
 }
 
 function nextWeekSchedule(sch) {
@@ -223,7 +223,7 @@ export default {
 		// 其余课程 → 小行
 		const rest = heroRow ? items.filter((r) => r.period !== heroRow.period) : items;
 		this.labelText = fromTomorrow ? '明天' : '接下来';
-		this.rows = rest.slice(0, 6).map((r, i) => {
+		this.rows = rest.slice(0, this.heroOn ? 3 : 5).map((r, i) => {
 			const c = r.course;
 			let meta = periodName({ id: r.period, name: r.name });
 			if (fromTomorrow) meta = '明天 · ' + meta;
