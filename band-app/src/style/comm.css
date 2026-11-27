@@ -906,9 +906,10 @@
   margin-bottom: 3px;
 }
 .h6-link {
-  font-size: 14px;
-  color: #b0b0ba;
-  padding: 8px 2px 8px 8px;
+  font-size: 19px;
+  font-weight: bold;
+  color: #d6d6de;
+  padding: 10px 4px 10px 12px;
 }
 /* 上课中：整卡填充，白字 */
 .h6-hero {
@@ -1055,8 +1056,11 @@
   align-items: center;
 }
 .h6-empty-text {
-  font-size: 18px;
-  color: #d2d2da;
+  font-size: 23px;
+  line-height: 32px;
+  color: #e2e2e8;
+  text-align: center;
+  padding: 0 26px;
 }
 /* 底部按钮：内缩 26px，离底 34px，避开跑道形下圆角 */
 .h6-btn {
@@ -1087,16 +1091,18 @@
   align-items: center;
   padding: 38px 18px 0 18px;
 }
-.d6-arrow {
-  width: 44px;
-  height: 40px;
+.d6-nav {
+  width: 52px;
+  height: 44px;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  color: #c2c2cc;
 }
-.d6-arrow.off {
-  color: #4a4a52;
+.d6-nav.off {
+  opacity: 0.35;
+}
+.d6-arrow {
+  width: 30px;
+  height: 30px;
 }
 .d6-title {
   flex: 1;

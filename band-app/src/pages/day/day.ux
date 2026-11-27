@@ -2,9 +2,13 @@
 	<div class="page">
 		<!-- 顶部：‹ 周几 › 左右切天 -->
 		<div class="d6-top">
-			<text class="d6-arrow {{ offset <= -14 ? 'off' : '' }}" @click="move(-1)">‹</text>
+			<div class="d6-nav {{ offset <= -14 ? 'off' : '' }}" @click="move(-1)">
+				<image class="d6-arrow" src="/common/arrow-left.png"></image>
+			</div>
 			<text class="d6-title">{{ weekdayLabel }}</text>
-			<text class="d6-arrow {{ offset >= 14 ? 'off' : '' }}" @click="move(1)">›</text>
+			<div class="d6-nav {{ offset >= 14 ? 'off' : '' }}" @click="move(1)">
+				<image class="d6-arrow" src="/common/arrow-right.png"></image>
+			</div>
 		</div>
 		<text class="d6-sub">{{ subLabel }}</text>
 
