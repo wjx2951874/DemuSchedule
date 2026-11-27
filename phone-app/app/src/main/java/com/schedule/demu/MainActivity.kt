@@ -54,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1432,12 +1431,12 @@ private fun DemuShell(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = 4.dp, end = 12.dp),
+                    .padding(top = 2.dp, end = 10.dp),
                 horizontalAlignment = Alignment.End
             ) {
                 Column(
                     Modifier
-                        .widthIn(min = 190.dp)
+                        .widthIn(min = 200.dp)
                         .graphicsLayer {
                             transformOrigin = TransformOrigin(1f, 0f)
                             scaleX = anim
@@ -1445,11 +1444,11 @@ private fun DemuShell(
                             alpha = anim
                         }
                         .shadow(
-                            20.dp,
-                            androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                            12.dp,
+                            androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                             clip = false
                         )
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
                         .background(MiuixTheme.colorScheme.surface)
                         .padding(vertical = 4.dp)
                 ) {
@@ -1505,19 +1504,36 @@ private fun DemuShell(
                 scrollBehavior = topBarScroll,
                 actions = {
                     // 课程表页右上角「⋮」：导入/导出/节次/清空都收进这里
+                    // 图标自己画三个竖排小圆点 —— Material 那个 MoreVert 三点又小又挤，一眼就不像 MIUI
                     if (selectedTab == PAGE_COURSE) {
+                        val moreInteraction = remember { MutableInteractionSource() }
+                        val morePressed by moreInteraction.collectIsPressedAsState()
                         Box(
                             Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
-                                .clickable { showCourseMenu = true },
+                                .background(
+                                    if (morePressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                    else Color.Transparent
+                                )
+                                .clickable(
+                                    interactionSource = moreInteraction,
+                                    indication = null
+                                ) { showCourseMenu = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreVert,
-                                contentDescription = "更多",
-                                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f)
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                repeat(3) {
+                                    Box(
+                                        Modifier
+                                            .size(4.dp)
+                                            .background(
+                                                MiuixTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                                                androidx.compose.foundation.shape.CircleShape
+                                            )
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -2310,7 +2326,7 @@ private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () ->
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 46.dp)
             .background(
                 if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f) else Color.Transparent
             )
@@ -2319,7 +2335,7 @@ private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () ->
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Text(
