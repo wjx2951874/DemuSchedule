@@ -34,7 +34,7 @@
 			<text class="s2-group">关于</text>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.16</text>
+				<text class="s2-val dim">1.0.17</text>
 			</div>
 		</div>
 	</div>
@@ -60,6 +60,15 @@ export default {
 	},
 	onShow() {
 		this.load();
+	},
+	// 系统返回（右滑手势 / 侧键）在这里被吃掉：回首页，而不是退出整个快应用
+	onBackPress() {
+		try {
+			router.back();
+		} catch (e) {
+			router.replace({ uri: 'pages/index' });
+		}
+		return true;
 	},
 	load() {
 		storage.get({

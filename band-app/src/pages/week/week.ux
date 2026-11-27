@@ -305,7 +305,7 @@ export default {
 		router.replace({ uri: 'pages/week' });
 	},
 	goSettings() {
-		router.replace({ uri: 'pages/settings' });
+		router.push({ uri: 'pages/settings' });
 	}
 };
 </script>

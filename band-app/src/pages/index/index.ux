@@ -358,7 +358,7 @@ export default {
 		});
 	},
 	goSettings() {
-		router.replace({ uri: 'pages/settings' });
+		router.push({ uri: 'pages/settings' });
 	}
 };
 </script>
