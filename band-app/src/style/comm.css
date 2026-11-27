@@ -979,11 +979,16 @@
 }
 /* 真机教训：flex:1 的滚动/列表容器会塌成 0 高（行生成了但一个字都看不见），
  * 这里必须给固定高度，让 54px 的课程行有地方画 */
+/* 真机教训二：Vela 里 div 默认 auto 宽，没写宽度会算成 0 宽，
+ * 高度再足也画不出任何像素（文字节点能自适应所以仍在，方框行整片消失）。
+ * 所以容器和每一行都必须显式给宽高。 */
 .h6-list {
-  height: 300px;
+  width: 172px;
+  height: 292px;
   padding: 0 10px 0 10px;
 }
 .h6-row {
+  width: 152px;
   flex-direction: row;
   align-items: center;
   height: 54px;
@@ -1024,7 +1029,7 @@
   margin-right: 6px;
 }
 .h6-main {
-  flex: 1;
+  width: 92px;
   flex-direction: column;
 }
 .h6-name {
@@ -1051,6 +1056,11 @@
 }
 .h6-meta.live {
   color: #5df08d;
+}
+.h6-plain {
+  font-size: 16px;
+  color: #9aa0ab;
+  padding: 2px 16px 2px 16px;
 }
 .h6-empty {
   flex: 1;
@@ -1121,10 +1131,12 @@
 }
 /* 同上：天视图列表必须固定高度，否则 14 行全被裁掉 */
 .d6-list {
+  width: 172px;
   height: 340px;
   padding: 0 10px 0 10px;
 }
 .d6-row {
+  width: 152px;
   flex-direction: row;
   align-items: center;
   height: 50px;

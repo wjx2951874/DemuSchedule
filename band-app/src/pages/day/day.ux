@@ -13,7 +13,7 @@
 		<text class="d6-sub">{{ subLabel }}</text>
 
 		<list class="d6-list" if="{{ rows.length }}">
-			<list-item type="row" for="{{ rows }}">
+			<list-item type="row" for="{{ rows }}" style="width: 172px; height: 54px;">
 				<div class="d6-row {{ item.hot ? 'live' : '' }}" @longpress="onLongPress($item)">
 					<div class="d6-time">
 						<text class="d6-start">{{ item.start }}</text>

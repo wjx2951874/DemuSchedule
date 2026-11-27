@@ -24,6 +24,7 @@
 		</div>
 
 		<text class="h6-label" if="{{ rows.length && !heroOn }}">{{ labelText }}</text>
+		<text class="h6-plain" if="{{ plainText }}">{{ plainText }}</text>
 
 		<!-- 接下来几节：小行 -->
 		<div class="h6-list" if="{{ rows.length }}">
@@ -93,6 +94,7 @@ export default {
 		weekText: '',
 		rows: [],
 		labelText: '接下来',
+		plainText: '',
 		heroOn: false,
 		heroName: '',
 		heroNameClass: '',
@@ -297,6 +299,10 @@ export default {
 				cls: fromTomorrow ? 'tmr' : ''
 			};
 		});
+		// 兜底：把前两节课压成一行纯文字，方框行万一又被裁掉也还能看见内容
+		this.plainText = this.rows.length
+			? this.rows.slice(0, 2).map((r) => r.start + ' ' + r.name).join('   ')
+			: '';
 		if (!this.rows.length && !this.heroOn) this.emptyText = '课表里还没有课程';
 	},
 	openDay() {
