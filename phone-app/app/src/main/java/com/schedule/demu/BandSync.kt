@@ -47,7 +47,7 @@ class BandSync(context: Context) {
 
     /** 手环端上传的完整课表回调（重组后 JSONObject，形如 {t:'schedule',data:{...}}） */
     private var uploadCb: ((JSONObject) -> Unit)? = null
-    private val chunkBuf = Array(64) { "" }
+    private val chunkBuf = Array(160) { "" }
     private var chunkTotal = 0
 
     private val centralListener = OnMessageReceivedListener { _, message ->
