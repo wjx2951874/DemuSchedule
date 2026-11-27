@@ -112,13 +112,16 @@ def v3_grid():
     return img
 
 
-def to_circle(img):
-    """圆形满幅：整张画布画成圆，四角透明（Vela 方形槽位里也显示为圆）"""
+def to_circle(img, ratio=0.72):
+    """圆形 + 四周留边：圆直径占画布 ratio，其余透明。
+    其他快应用图标就是这个观感（小圆 + 黑边），铺满会显得比旁边应用大一号。"""
     img = img.convert('RGBA')
-    mask = Image.new('L', img.size, 0)
-    ImageDraw.Draw(mask).ellipse([0, 0, img.size[0] - 1, img.size[1] - 1], fill=255)
+    d = int(img.size[0] * ratio)
+    small = img.resize((d, d), Image.LANCZOS)
+    mask = Image.new('L', (d, d), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, d - 1, d - 1], fill=255)
     out = Image.new('RGBA', img.size, (0, 0, 0, 0))
-    out.paste(img, (0, 0), mask)
+    out.paste(small, ((img.size[0] - d) // 2, (img.size[1] - d) // 2), mask)
     return out
 
 
