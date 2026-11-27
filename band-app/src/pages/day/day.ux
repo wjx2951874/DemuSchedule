@@ -2,11 +2,11 @@
 	<div class="page">
 		<!-- 顶部：‹ 周几 › 左右切天 -->
 		<div class="d6-top">
-			<div class="d6-nav {{ offset <= -14 ? 'off' : '' }}" @click="move(-1)">
+			<div class="d6-nav {{ canPrev ? '' : 'off' }}" @click="prevDay">
 				<image class="d6-arrow" src="/common/arrow-left.png"></image>
 			</div>
 			<text class="d6-title">{{ weekdayLabel }}</text>
-			<div class="d6-nav {{ offset >= 14 ? 'off' : '' }}" @click="move(1)">
+			<div class="d6-nav {{ canNext ? '' : 'off' }}" @click="nextDay">
 				<image class="d6-arrow" src="/common/arrow-right.png"></image>
 			</div>
 		</div>
@@ -69,6 +69,8 @@ function weekDiff(now, target) {
 export default {
 	private: {
 		offset: 0,
+		canPrev: true,
+		canNext: true,
 		dateLabel: '',
 		weekdayLabel: '',
 		subLabel: '',
@@ -101,11 +103,22 @@ export default {
 			fail: () => this.refresh()
 		});
 	},
-	move(v) {
-		const next = this.offset + v;
-		if (next < -14 || next > 14) return;
-		this.offset = next;
-		this.refresh();
+	prevDay() {
+		this.step(-1);
+	},
+	nextDay() {
+		this.step(1);
+	},
+	step(v) {
+		try {
+			const cur = Number(this.offset) || 0;
+			const next = cur + v;
+			if (next < -14 || next > 14) return;
+			this.offset = next;
+			this.refresh();
+		} catch (e) {
+			console.error('[day] step failed', v, e && e.message);
+		}
 	},
 	// 目标日的课表：跨周时教学周跟着走，单双周随之翻转
 	targetSchedule(base, diff) {
@@ -119,6 +132,18 @@ export default {
 		return clone;
 	},
 	refresh() {
+		try {
+			this.refreshInner();
+		} catch (e) {
+			console.error('[day] refresh failed', e && e.message);
+			this.rows = [];
+			this.emptyText = '暂无课表，请在手机端同步';
+		}
+	},
+	refreshInner() {
+		const cur0 = Number(this.offset) || 0;
+		this.canPrev = cur0 > -14;
+		this.canNext = cur0 < 14;
 		const now = new Date();
 		const target = new Date(now.getTime() + this.offset * DAY);
 		this.weekdayLabel = WEEK_NAMES[dow(target)];
@@ -139,7 +164,7 @@ export default {
 		const list = dayCourses(sch, dow(target));
 		this.rows = list.map((item) => {
 			const c = item.course;
-			const n = c ? c.name.length : 0;
+			const n = c && c.name ? c.name.length : 0;
 			const nameClass = n <= 3 ? '' : n === 4 ? 'mid' : n === 5 ? 'small' : n <= 7 ? 'tiny' : 'xs';
 			let subText = '';
 			if (c) {
