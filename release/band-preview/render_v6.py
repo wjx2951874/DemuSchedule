@@ -45,7 +45,7 @@ def tw(d, s, size, face):
     return d.textlength(s, font=font(face, size)) / S
 
 
-def draw_home(p):
+def draw_home(p, hero=True):
     img = Image.new('RGBA', (W, H), p['bg'])
     d = ImageDraw.Draw(img)
     TXT, MID, DIM, ACC, GREEN = p['txt'], p['mid'], p['dim'], p['time'], (61, 220, 132)
@@ -63,7 +63,28 @@ def draw_home(p):
         ('16:00', '16:45', '英语', '第8节', False),
         ('18:50', '21:00', '晚自习', '第9节', False),
     ]
-    y = 44
+    if hero:
+        # 正在上的课：大卡片
+        rr(d, 16, 40, 160, 112, 16, p['hero'])
+        tagw0 = tw(d, '上课中', 11, 'med') + 14
+        rr(d, 28, 52, tagw0, 18, 9, p['tagbg'])
+        tx(d, 35, 54, '上课中', 11, 'med', GREEN)
+        tx(d, 28 + tagw0 + 6, 53, '第5节', 11, 'reg', MID)
+        tx(d, 28, 76, '化学', 28, 'bold', TXT)
+        tx(d, 28, 110, '10:40-11:25', 12, 'reg', MID)
+        tx(d, 28, 128, '还剩 26 分钟', 12, 'reg', GREEN)
+        rr(d, 28, 148, 136, 4, 2, p['track'])
+        rr(d, 28, 148, 68, 4, 2, rgb(course_color('化学')))
+        label_y = 164
+        rows_start = 180
+        rows = rows[1:]
+    else:
+        rows = rows[1:]
+        label_y = 44
+        rows_start = 60
+
+    tx(d, 16, label_y, '接下来', 10, 'reg', DIM)
+    y = rows_start
     for start, end, name, meta, live in rows:
         fill = p['live'] if live else p['row']
         if p.get('plain'):
@@ -78,13 +99,13 @@ def draw_home(p):
         tx(d, 75, y + 7, name, 16, 'med', TXT)
         tx(d, 75, y + 27, meta, 9, 'reg', GREEN if live else MID)
         if live:
-            tagw = tw(d, '上课中', 9, 'med') + 8
+            tagw = tw(d, '下一节', 9, 'med') + 8
             rr(d, 176 - 10 - tagw, y + 14, tagw, 16, 8, p['tagbg'])
-            tx(d, 176 - 10 - tagw + 4, y + 16, '上课中', 9, 'med', GREEN)
+            tx(d, 176 - 10 - tagw + 4, y + 16, '下一节', 9, 'med', GREEN)
         y += 48
 
     # 课程表按钮
-    rr(d, 16, 430, 160, 34, 17, p['btn'])
+    rr(d, 16, 430, 160, 34, 17, p['btn'], p.get('border'), 1)
     btw = tw(d, '课程表', 13, 'med')
     tx(d, 96 - btw / 2 - 4, 439, '课程表', 13, 'med', p['btntext'])
     tx(d, 96 - btw / 2 + btw + 3, 438, '›', 12, 'reg', MID)
@@ -133,18 +154,21 @@ def main():
                 time=(200, 200, 206), green=(61, 220, 132), tagbg=(26, 46, 36))
     variants = [
         ('A 中性灰', dict(base, bg=(10, 10, 12), row=(27, 27, 30), live=(27, 31, 28),
-                       btn=(32, 32, 36), btntext=(242, 242, 245), day=True)),
+                       btn=(32, 32, 36), btntext=(242, 242, 245), hero=(28, 28, 32), track=(42, 42, 46), day=True)),
         ('B 纯黑细边', dict(base, bg=(0, 0, 0), row=(12, 12, 13), live=(13, 16, 14),
-                        btn=(0, 0, 0), btntext=(235, 235, 240), border=(56, 56, 60), day=False)),
+                        btn=(0, 0, 0), btntext=(235, 235, 240), border=(56, 56, 60), hero=(12, 12, 14), track=(40, 40, 44), day=False)),
         ('C 深蓝黑', dict(base, bg=(12, 14, 18), row=(22, 26, 33), live=(23, 28, 26),
-                      btn=(30, 37, 49), btntext=(226, 232, 244), day=False)),
+                      btn=(30, 37, 49), btntext=(226, 232, 244), hero=(28, 33, 42), track=(40, 46, 56), day=False)),
         ('D 无卡片·分隔线', dict(base, bg=(0, 0, 0), row=(0, 0, 0), live=(16, 20, 17),
-                          btn=(0, 0, 0), btntext=(235, 235, 240), border=(40, 40, 44),
+                          btn=(0, 0, 0), btntext=(235, 235, 240), border=(40, 40, 44), hero=(14, 14, 16), track=(40, 40, 44),
                           line=(34, 34, 37), plain=True, day=False)),
     ]
-    panels = [(label, draw_home(p)) for label, p in variants]
-    panel_day = ('详情页（A 配色）', draw_day(variants[0][1]))
-    panels.append(panel_day)
+    panels = [
+        ('上课中（A 中性灰）', draw_home(variants[0][1], True)),
+        ('还没到课（A）', draw_home(variants[0][1], False)),
+        ('上课中（B 纯黑细边）', draw_home(variants[1][1], True)),
+        ('详情页（A）', draw_day(variants[0][1])),
+    ]
 
     gap, lab = 20, 54
     out = Image.new('RGB', (len(panels) * W + (len(panels) - 1) * gap, H + lab), (0, 0, 0))

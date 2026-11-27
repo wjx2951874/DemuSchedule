@@ -9,7 +9,23 @@
 			<text class="h6-link" @click="goSettings">设置</text>
 		</div>
 
-		<!-- 接下来几节（上课中的那节高亮在最上面） -->
+		<!-- 正在上的课：大卡片 -->
+		<div class="h6-hero" if="{{ heroOn }}" @click="openDay">
+			<div class="h6-hero-head">
+				<text class="h6-hero-tag">上课中</text>
+				<text class="h6-hero-period" if="{{ heroPeriod }}">{{ heroPeriod }}</text>
+			</div>
+			<text class="h6-hero-name {{ heroNameClass }}">{{ heroName }}</text>
+			<text class="h6-hero-sub" if="{{ heroSub }}">{{ heroSub }}</text>
+			<text class="h6-hero-remain" if="{{ heroRemain }}">{{ heroRemain }}</text>
+			<div class="h6-hero-bar">
+				<div class="h6-hero-fill" style="width: {{ heroProgress }}%; background-color: {{ heroColor }};"></div>
+			</div>
+		</div>
+
+		<text class="h6-label" if="{{ rows.length }}">{{ labelText }}</text>
+
+		<!-- 接下来几节：小行 -->
 		<list class="h6-list" if="{{ rows.length }}">
 			<list-item type="row" for="{{ rows }}">
 				<div class="h6-row {{ item.cls }}">
@@ -22,12 +38,12 @@
 						<text class="h6-name {{ item.nameClass }}">{{ item.name }}</text>
 						<text class="h6-meta {{ item.live ? 'live' : '' }}" if="{{ item.meta }}">{{ item.meta }}</text>
 					</div>
-					<text class="h6-tag" if="{{ item.live }}">上课中</text>
+					<text class="h6-tag" if="{{ item.live }}">下一节</text>
 				</div>
 			</list-item>
 		</list>
 
-		<div class="h6-empty" if="{{ !rows.length }}">
+		<div class="h6-empty" if="{{ !rows.length && !heroOn }}">
 			<text class="h6-empty-text">{{ emptyText }}</text>
 		</div>
 
@@ -77,6 +93,15 @@ export default {
 		weekdayText: '',
 		weekText: '',
 		rows: [],
+		labelText: '接下来',
+		heroOn: false,
+		heroName: '',
+		heroNameClass: '',
+		heroPeriod: '',
+		heroSub: '',
+		heroRemain: '',
+		heroProgress: 0,
+		heroColor: '#3ddc84',
 		emptyText: '暂无课表，请在手机端同步',
 		_timer: null,
 		_timerStarted: false,
@@ -159,6 +184,7 @@ export default {
 		if (!sch) {
 			this.weekText = '';
 			this.rows = [];
+			this.heroOn = false;
 			this.emptyText = '暂无课表，请在手机端同步';
 			return;
 		}
@@ -166,7 +192,7 @@ export default {
 		const list = dayCourses(sch, today);
 		const nowMin = now.getHours() * 60 + now.getMinutes();
 		const cur = currentPeriod(sch, now);
-		const inSession = cur.current && cur.current.id !== undefined;
+		const inSession = !!(cur.current && cur.current.id !== undefined);
 		// 今天从「正在上的 / 还没开始的」往后列
 		let items = list.filter((r) => r.course && hm2m(r.end) > nowMin);
 		let fromTomorrow = false;
@@ -174,21 +200,37 @@ export default {
 			// 今天已全部上完：改列明天
 			const tmrDow = today === 7 ? 1 : today + 1;
 			const schTmr = today === 7 ? nextWeekSchedule(sch) : sch;
-			items = dayCourses(schTmr, tmrDow).filter((r) => r.course).slice(0, 3);
+			items = dayCourses(schTmr, tmrDow).filter((r) => r.course).slice(0, 4);
 			fromTomorrow = true;
 		}
-		if (!items.length) {
-			this.rows = [];
-			this.emptyText = '今天没课';
-			return;
+
+		// 正在上的课 → 大卡片
+		let heroRow = null;
+		if (!fromTomorrow && inSession) {
+			heroRow = items.filter((r) => r.period === cur.current.id)[0] || null;
 		}
-		this.rows = items.slice(0, 8).map((r) => {
+		this.heroOn = !!heroRow;
+		if (heroRow) {
+			const c = heroRow.course;
+			this.heroName = c.name;
+			this.heroNameClass = nameSizeClass(c.name);
+			this.heroPeriod = periodName({ id: heroRow.period, name: heroRow.name });
+			this.heroSub = heroRow.start + '-' + heroRow.end;
+			this.heroRemain = '还剩 ' + remainMinutes(cur.current, now) + ' 分钟';
+			const pct = Math.round(((nowMin - hm2m(heroRow.start)) / Math.max(1, hm2m(heroRow.end) - hm2m(heroRow.start))) * 100);
+			this.heroProgress = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+			this.heroColor = c.color || courseColor(c.name);
+		}
+
+		// 其余课程 → 小行
+		const rest = heroRow ? items.filter((r) => r.period !== heroRow.period) : items;
+		this.labelText = fromTomorrow ? '明天' : '接下来';
+		this.rows = rest.slice(0, 6).map((r, i) => {
 			const c = r.course;
-			const pname = r.name || '';
-			const isLive = !fromTomorrow && inSession && cur.current.id === r.period && c;
-			let meta = periodName({ id: r.period, name: pname });
+			let meta = periodName({ id: r.period, name: r.name });
 			if (fromTomorrow) meta = '明天 · ' + meta;
-			if (isLive) meta = '还剩 ' + remainMinutes(cur.current, now) + ' 分钟';
+			const isNext = !fromTomorrow && !this.heroOn && i === 0;
+			if (isNext) meta = '下一节 · ' + meta;
 			return {
 				start: r.start,
 				end: r.end,
@@ -196,10 +238,11 @@ export default {
 				nameClass: nameSizeClass(c.name),
 				meta: meta,
 				color: c.color || courseColor(c.name),
-				live: !!isLive,
-				cls: isLive ? 'live' : fromTomorrow ? 'tmr' : ''
+				live: isNext,
+				cls: fromTomorrow ? 'tmr' : ''
 			};
 		});
+		if (!this.rows.length && !this.heroOn) this.emptyText = '今天没课';
 	},
 	openDay() {
 		router.push({ uri: 'pages/day', params: { offset: 0 } });

@@ -1105,3 +1105,64 @@
 .d6-meta.live {
   color: #3ddc84;
 }
+
+/* 首页大卡：只给「正在上的课」 */
+.h6-hero {
+  margin: 2px 16px 6px 16px;
+  padding: 12px 12px 12px 12px;
+  border-radius: 16px;
+  background-color: #1c1c20;
+}
+.h6-hero-head {
+  flex-direction: row;
+  align-items: center;
+}
+.h6-hero-tag {
+  font-size: 11px;
+  color: #3ddc84;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background-color: rgba(61, 220, 132, 0.16);
+}
+.h6-hero-period {
+  font-size: 11px;
+  color: #7a7a82;
+  margin-left: 6px;
+}
+.h6-hero-name {
+  font-size: 28px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-top: 6px;
+}
+.h6-hero-name.mid {
+  font-size: 22px;
+}
+.h6-hero-name.small {
+  font-size: 17px;
+}
+.h6-hero-sub {
+  font-size: 12px;
+  color: #9a9aa0;
+  margin-top: 2px;
+}
+.h6-hero-remain {
+  font-size: 12px;
+  color: #3ddc84;
+  margin-top: 2px;
+}
+.h6-hero-bar {
+  height: 4px;
+  border-radius: 2px;
+  background-color: #2a2a2e;
+  margin-top: 8px;
+}
+.h6-hero-fill {
+  height: 4px;
+  border-radius: 2px;
+}
+.h6-label {
+  font-size: 10px;
+  color: #6b6b72;
+  padding: 2px 16px 3px 16px;
+}
