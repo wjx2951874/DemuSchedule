@@ -1,8 +1,8 @@
 {
   "package": "com.schedule.demu",
   "name": "Demu课程表",
-  "versionName": "1.0.0",
-  "versionCode": 1,
+  "versionName": "1.0.1",
+  "versionCode": 2,
   "minPlatformVersion": 1200,
   "icon": "/common/logo.png",
   "simulationVersion": "default",
@@ -23,20 +23,12 @@
       "name": "system.vibrator"
     },
     {
-      "name": "system.audio"
-    },
-    {
       "name": "system.device"
     }
   ],
   "config": {
     "logLevel": "log",
-    "designWidth": 192,
-    "background": {
-      "features": [
-        "system.audio"
-      ]
-    }
+    "designWidth": 192
   },
   "router": {
     "entry": "pages/index",

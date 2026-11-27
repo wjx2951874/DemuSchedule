@@ -29,30 +29,13 @@ export default {
 		}
 		this.stopKeepalive();
 	},
-	// 后台保活：仅在“离线提醒开启”时运行（关提醒=零后台耗电）
-	// 播放静音音频以满足 Vela 后台运行条件（无扬声器仅用于保活）
+	// 不再用静音音频保活：部分固件上 audio 服务异常会导致整机重启。
+	// 现在只做振动提醒，页面在前台时提醒照旧；后台提醒交给系统（不做常驻）。
 	startKeepalive() {
-		if (this._keepalive === 'on') return;
-		try {
-			const audio = require('@system.audio');
-			if (audio && audio.play) {
-				audio.play({ url: '/common/silence.wav', loop: true });
-				this._keepalive = 'on';
-				console.log('[demu] keepalive on');
-			}
-		} catch (e) {
-			this._keepalive = 'off';
-			console.log('[demu] keepalive off', JSON.stringify(e));
-		}
+		this._keepalive = 'off';
 	},
 	stopKeepalive() {
-		if (this._keepalive !== 'on') return;
-		try {
-			const audio = require('@system.audio');
-			if (audio && audio.pause) audio.pause();
-			this._keepalive = 'off';
-			console.log('[demu] keepalive off');
-		} catch (e) {}
+		this._keepalive = 'off';
 	},
 	startTicker() {
 		this._timer = setInterval(() => {

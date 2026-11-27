@@ -26,9 +26,8 @@
 		<text class="h6-label" if="{{ rows.length }}">{{ labelText }}</text>
 
 		<!-- 接下来几节：小行 -->
-		<list class="h6-list" if="{{ rows.length }}">
-			<list-item type="row" for="{{ rows }}">
-				<div class="h6-row {{ item.cls }}">
+		<div class="h6-list" if="{{ rows.length }}">
+			<div class="h6-row {{ item.cls }}" for="{{ rows }}">
 					<div class="h6-time">
 						<text class="h6-start">{{ item.start }}</text>
 						<text class="h6-end">{{ item.end }}</text>
@@ -39,9 +38,8 @@
 						<text class="h6-meta {{ item.live ? 'live' : '' }}" if="{{ item.meta }}">{{ item.meta }}</text>
 					</div>
 					<text class="h6-tag" if="{{ item.live }}">下一节</text>
-				</div>
-			</list-item>
-		</list>
+			</div>
+		</div>
 
 		<div class="h6-empty" if="{{ !rows.length && !heroOn }}">
 			<text class="h6-empty-text">{{ emptyText }}</text>
