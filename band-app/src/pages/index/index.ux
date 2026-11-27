@@ -7,7 +7,7 @@
 				<text class="ht-sub">{{ weekdayLabel }} · {{ weekLabelText }}</text>
 			</div>
 			<div class="ht-right">
-				<text class="ht-link" @click="goWeek">本周 ›</text>
+				<text class="ht-link" @click="goWeek">本周</text>
 			</div>
 		</div>
 
@@ -50,6 +50,9 @@
 				<text class="entry-sub">{{ tomorrowCount }} 节 ›</text>
 			</div>
 		</div>
+
+		<!-- 占位，把底部入口推到屏幕下方 -->
+		<div class="page-fill"></div>
 
 		<!-- 底部小文字入口：设置与关于 -->
 		<div class="footer">
