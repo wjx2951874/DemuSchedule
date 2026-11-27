@@ -136,10 +136,10 @@ def main():
         img = VAR[k]().resize((SIZE, SIZE), Image.LANCZOS).convert('RGBA')
         if len(arg) >= 2 and arg[0] == '--apply':
             root = '../'
-            # 手环图标：128x128（社区同类手环快应用实测尺寸 96/128/144，
-            # 192 的资产在桌面槽位里会明显比别的应用大一圈），圆形满幅 + 四角透明
+            # 手环图标：128 画布 + 圆直径占 88%（实测 Vela Box 等系统应用图标
+            # 圆约占画布 87%，满幅铺到 100% 会比隔壁应用大一圈），四角透明
             BAND = 128
-            to_circle(VAR[k]().resize((BAND, BAND), Image.LANCZOS)).save('src/common/logo.png')
+            to_circle(VAR[k]().resize((BAND, BAND), Image.LANCZOS), ratio=0.88).save('src/common/logo.png')
             # 手机端：方形 + 圆形两套 mipmap
             for dpi, px in PHONE_DIRS:
                 big = VAR[k]().resize((px * 4, px * 4), Image.LANCZOS).convert('RGBA')
