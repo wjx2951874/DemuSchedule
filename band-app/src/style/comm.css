@@ -1323,6 +1323,8 @@
   color: #ffffff;
 }
 .s2-body {
+  width: 100%;
+  flex-direction: column;   /* 关键：Vela 的 div 默认 row，不写这行所有设置行会被横向挤压 */
   padding: 0 12px;
 }
 .s2-group {
