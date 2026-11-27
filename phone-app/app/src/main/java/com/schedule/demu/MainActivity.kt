@@ -58,6 +58,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -179,13 +182,22 @@ fun SheetOverlay(
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
                     .background(top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor())
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null
-                    ) {}
+                    // 只吞掉点击，不做 clickable：clickable 会请求焦点，点空白处就把输入框的焦点抢走，
+                    // 键盘当场收起、再点输入框又弹出来，看起来就是"闪一下输入法"
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 打开时把初始焦点交给这个 1dp 空节点：
+                // 否则系统会把焦点直接给弹窗里第一个输入框，键盘一打开就自己弹出来
+                val initialFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { initialFocus.requestFocus() } }
+                Box(
+                    Modifier
+                        .size(1.dp)
+                        .focusRequester(initialFocus)
+                        .focusable()
+                )
                 Text(
                     text = title,
                     fontSize = 18.sp,
@@ -1811,12 +1823,6 @@ title = "导入课表",
         val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
         var colorIdx by remember(dow, period) { mutableStateOf(existing?.color) }
-        val focusRequester = remember(dow, period) { androidx.compose.ui.focus.FocusRequester() }
-        LaunchedEffect(dow, period) {
-            kotlinx.coroutines.delay(120)
-            runCatching { focusRequester.requestFocus() }
-        }
-
         SheetOverlay(
 title = "周${dayNames[dow - 1]} · $pLabel",
     onDismiss = { editCell = null }
@@ -1825,20 +1831,21 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                 TextField(
                     state = nameState,
                     label = "课程名称",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = locState,
                     label = "上课地点（可选）",
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = teacherState,
                     label = "任课教师（可选）",
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
