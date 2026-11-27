@@ -1303,3 +1303,59 @@
   padding: 12px 6px 0 6px;
   text-align: center;
 }
+
+/* ========== 设置页 v2：固定高度直铺，无 flex:1 容器（旧版 .s-scroll flex:1 塌成 0 高度） ========== */
+.s2-top {
+  height: 66px;
+  padding: 34px 20px 0 20px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.s2-back {
+  font-size: 18px;
+  color: #c9c9d2;
+  padding: 6px 10px 6px 0;
+}
+.s2-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.s2-body {
+  padding: 0 12px;
+}
+.s2-group {
+  font-size: 15px;
+  font-weight: bold;
+  color: #9aa0ac;
+  padding: 6px 4px 3px 6px;
+}
+.s2-row {
+  flex-direction: row;
+  align-items: center;
+  height: 45px;
+  padding: 0 14px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background-color: #24242b;
+}
+.s2-label {
+  flex: 1;
+  font-size: 21px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.s2-val {
+  font-size: 17px;
+  color: #6ba4ff;
+}
+.s2-val.on {
+  color: #4be08a;
+}
+.s2-val.off {
+  color: #8f95a1;
+}
+.s2-val.dim {
+  color: #8f95a1;
+}

@@ -1,47 +1,41 @@
 <template>
 	<div class="page">
-		<div class="s-top">
-			<text class="s-back" @click="goBack">‹ 返回</text>
-			<text class="s-title">设置</text>
+		<!-- 顶部：返回 + 标题（32px 起，避开跑道形上圆角） -->
+		<div class="s2-top">
+			<text class="s2-back" @click="goBack">‹ 返回</text>
+			<text class="s2-title">设置</text>
 		</div>
 
-		<div class="s-scroll">
-			<div class="s-body">
-				<text class="s-group">提醒</text>
-				<div class="s-card">
-					<div class="s-row" @click="toggleRemind">
-						<text class="s-label">课前提醒</text>
-						<text class="s-val {{ remindClass }}">{{ remindLabel }}</text>
-					</div>
-					<div class="s-row last" @click="cycleMinutes">
-						<text class="s-label">提前提醒</text>
-						<text class="s-val">{{ remindMinutes }}分钟</text>
-					</div>
-				</div>
+		<!-- 不用任何 flex:1 容器：整页固定高度直接铺开，杜绝高度塌陷 -->
+		<div class="s2-body">
+			<text class="s2-group">提醒</text>
+			<div class="s2-row" @click="toggleRemind">
+				<text class="s2-label">课前提醒</text>
+				<text class="s2-val {{ remindClass }}">{{ remindLabel }}</text>
+			</div>
+			<div class="s2-row" @click="cycleMinutes">
+				<text class="s2-label">提前提醒</text>
+				<text class="s2-val">{{ remindMinutes }} 分钟</text>
+			</div>
 
-				<text class="s-group">课表</text>
-				<div class="s-card">
-					<div class="s-row" @click="cycleWeekType">
-						<text class="s-label">周型</text>
-						<text class="s-val">{{ weekTypeLabel }}</text>
-					</div>
-					<div class="s-row" @click="uploadToPhone">
-						<text class="s-label">同步手机</text>
-						<text class="s-val">{{ uploadLabel }}</text>
-					</div>
-					<div class="s-row last" @click="goEdit">
-						<text class="s-label">编辑课程</text>
-						<text class="s-val dim">手机端</text>
-					</div>
-				</div>
+			<text class="s2-group">课表</text>
+			<div class="s2-row" @click="cycleWeekType">
+				<text class="s2-label">周型</text>
+				<text class="s2-val">{{ weekTypeLabel }}</text>
+			</div>
+			<div class="s2-row" @click="uploadToPhone">
+				<text class="s2-label">同步手机</text>
+				<text class="s2-val">{{ uploadLabel }}</text>
+			</div>
+			<div class="s2-row" @click="goEdit">
+				<text class="s2-label">编辑课程</text>
+				<text class="s2-val dim">手机端</text>
+			</div>
 
-				<text class="s-group">关于</text>
-				<div class="s-card">
-					<div class="s-row last">
-						<text class="s-label">版本</text>
-						<text class="s-val dim">1.0.8</text>
-					</div>
-				</div>
+			<text class="s2-group">关于</text>
+			<div class="s2-row">
+				<text class="s2-label">版本</text>
+				<text class="s2-val dim">1.0.13</text>
 			</div>
 		</div>
 	</div>
