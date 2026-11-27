@@ -977,8 +977,10 @@
   color: #a6a6b0;
   padding: 7px 16px 4px 16px;
 }
+/* 真机教训：flex:1 的滚动/列表容器会塌成 0 高（行生成了但一个字都看不见），
+ * 这里必须给固定高度，让 54px 的课程行有地方画 */
 .h6-list {
-  flex: 1;
+  height: 300px;
   padding: 0 10px 0 10px;
 }
 .h6-row {
@@ -1117,8 +1119,9 @@
   color: #b3b3bd;
   padding: 2px 0 6px 0;
 }
+/* 同上：天视图列表必须固定高度，否则 14 行全被裁掉 */
 .d6-list {
-  flex: 1;
+  height: 340px;
   padding: 0 10px 0 10px;
 }
 .d6-row {

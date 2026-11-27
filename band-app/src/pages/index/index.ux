@@ -235,13 +235,29 @@ export default {
 		// 今天从「正在上的 / 还没开始的」往后列
 		let items = list.filter((r) => r.course && hm2m(r.end) > nowMin);
 		let fromTomorrow = false;
+		let showDow = today;
+		let showWeek = sch.curWeek;
 		if (!items.length) {
-			// 今天已全部上完：改列明天
-			const tmrDow = today === 7 ? 1 : today + 1;
-			const schTmr = today === 7 ? nextWeekSchedule(sch) : sch;
-			items = dayCourses(schTmr, tmrDow).filter((r) => r.course).slice(0, 4);
-			fromTomorrow = true;
+			// 今天没课 / 已经上完：往后最多找 7 天，落到「最近有课的那天」，
+			// 否则周末一打开就是空的，用户会以为同步没生效
+			for (let k = 1; k <= 7; k++) {
+				let d = today + k;
+				let s2 = sch;
+				if (d > 7) {
+					d -= 7;
+					s2 = nextWeekSchedule(s2);
+				}
+				const all = dayCourses(s2, d).filter((r) => r.course);
+				if (all.length) {
+					items = all.slice(0, 4);
+					fromTomorrow = true;
+					showDow = d;
+					showWeek = s2.curWeek;
+					break;
+				}
+			}
 		}
+		this.weekText = showWeek > 0 ? '第' + showWeek + '周' : '';
 
 		// 正在上的课 → 大卡片
 		let heroRow = null;
@@ -263,11 +279,11 @@ export default {
 
 		// 其余课程 → 小行
 		const rest = heroRow ? items.filter((r) => r.period !== heroRow.period) : items;
-		this.labelText = fromTomorrow ? '明天' : '接下来';
+		this.labelText = fromTomorrow ? WEEK_NAMES[showDow] : '接下来';
 		this.rows = rest.slice(0, this.heroOn ? 3 : 5).map((r, i) => {
 			const c = r.course;
 			let meta = periodName({ id: r.period, name: r.name });
-			if (fromTomorrow) meta = '明天 · ' + meta;
+			if (fromTomorrow) meta = WEEK_NAMES[showDow] + ' · ' + meta;
 			const isNext = !fromTomorrow && !this.heroOn && i === 0;
 			if (isNext) meta = '下一节 · ' + meta;
 			return {
@@ -281,7 +297,7 @@ export default {
 				cls: fromTomorrow ? 'tmr' : ''
 			};
 		});
-		if (!this.rows.length && !this.heroOn) this.emptyText = '今天没课';
+		if (!this.rows.length && !this.heroOn) this.emptyText = '课表里还没有课程';
 	},
 	openDay() {
 		router.push({ uri: 'pages/day', params: { offset: 0 } });

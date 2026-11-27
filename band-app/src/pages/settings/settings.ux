@@ -27,6 +27,12 @@
 				<text class="s2-val">{{ uploadLabel }}</text>
 			</div>
 
+			<text class="s2-group">数据</text>
+			<div class="s2-row">
+				<text class="s2-label">已存课表</text>
+				<text class="s2-val">{{ dataText }}</text>
+			</div>
+
 			<text class="s2-group">关于</text>
 			<div class="s2-row" @click="refreshStats">
 				<text class="s2-label">通道统计</text>
@@ -38,7 +44,7 @@
 			</div>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.26</text>
+				<text class="s2-val dim">1.0.27</text>
 			</div>
 		</div>
 	</div>
@@ -60,6 +66,7 @@ export default {
 		_baseMinutes: 5,
 		_scheduleEnabled: false,
 		diagText: '点一下',
+		dataText: '读取中',
 		lastMsg: '无',
 		_conn: null
 	},
@@ -77,6 +84,30 @@ export default {
 	},
 	onShow() {
 		this.load();
+		this.loadDataInfo();
+	},
+	// 确认「到底存进去没有」：直接读 storage 里的课表，数课程条数
+	loadDataInfo() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (v) => {
+				if (!v || v === '') {
+					this.dataText = '空';
+					return;
+				}
+				let o = null;
+				try { o = JSON.parse(v); } catch (e) { o = null; }
+				if (!o) {
+					this.dataText = '解析失败 ' + String(v).length + 'B';
+					return;
+				}
+				const n = (o.courses && o.courses.length) ? o.courses.length : 0;
+				const p = (o.periods && o.periods.length) ? o.periods.length : 0;
+				this.dataText = n + '门/' + p + '节 周' + (o.curWeek || 0);
+			},
+			fail: () => { this.dataText = '读取失败'; }
+		});
 	},
 	// 系统返回（右滑手势 / 侧键）在这里被吃掉：回首页，而不是退出整个快应用
 	onBackPress() {
