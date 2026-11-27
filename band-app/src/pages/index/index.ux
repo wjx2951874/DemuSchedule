@@ -256,7 +256,7 @@ export default {
 		}
 		if (!msg || !msg.t) return;
 		if (msg.t === 'ping') {
-			this._conn && this._conn.send({ data: { t: 'pong' } });
+			this._conn && this._conn.send({ data: '{"t":"pong"}' });
 			return;
 		}
 		if (msg.t === 'req_up') {
@@ -270,6 +270,7 @@ export default {
 		}
 		if (msg.t === 'c') {
 			this._chunks[msg.s] = msg.d || '';
+			this.rx(msg.s);
 			this._chunkTotal = msg.i;
 			if (!this._recvTimer) {
 				this._recvTimer = setTimeout(() => {
@@ -333,11 +334,21 @@ export default {
 		});
 		this.refresh();
 	},
+	rx(seq) {
+		if (!this._conn) return;
+		try {
+			this._conn.send({ data: '{"t":"rx","s":' + (seq || 0) + '}' });
+		} catch (e) {}
+	},
 	ack(ok, msg) {
-		this._conn &&
-			this._conn.send({
-				data: { t: 'ack', ok: ok, msg: msg || '' }
-			});
+		if (!this._conn) return;
+		let payload = '';
+		try {
+			payload = JSON.stringify({ t: 'ack', ok: !!ok, msg: msg || '' });
+		} catch (e) {
+			payload = '{"t":"ack","ok":false,"msg":""}';
+		}
+		this._conn.send({ data: payload });
 	},
 	uploadToPhone() {
 		storage.get({

@@ -44,6 +44,8 @@ class BandSync(context: Context) {
     private var listenerRegistered = false
     private var pongCb: ((Boolean, String) -> Unit)? = null
     private var ackCb: ((Boolean, String) -> Unit)? = null
+    /** 手环逐片回执（{t:'rx',s:n}），用于丢片补发 */
+    private var rxCb: ((Int) -> Unit)? = null
 
     /** 手环端上传的完整课表回调（重组后 JSONObject，形如 {t:'schedule',data:{...}}） */
     private var uploadCb: ((JSONObject) -> Unit)? = null
@@ -62,6 +64,10 @@ class BandSync(context: Context) {
                 "ack" -> ackCb?.let { cb ->
                     main.post { cb(o.optBoolean("ok"), o.optString("msg", "")) }
                     ackCb = null
+                }
+                "rx" -> rxCb?.let { cb ->
+                    val seq = o.optInt("s", -1)
+                    if (seq >= 0) main.post { cb(seq) }
                 }
                 "c" -> onChunk(o)
             }
@@ -204,7 +210,15 @@ class BandSync(context: Context) {
         onProgress: (sent: Int, total: Int) -> Unit,
         onResult: (ok: Boolean, msg: String) -> Unit
     ) {
-        doSend(node, scheduleJson, 0, onProgress, onResult)
+        ensureListener()
+        // 手环端快应用的互联通道只在它位于前台时可用：先拉起再发，
+        // 否则用户停在表盘/别的页面时消息会全部静默丢弃（表现为“发完 13/13 但超时”）。
+        try {
+            nodeApi.launchWearApp(node.id, LAUNCH_PATH)
+        } catch (e: Exception) {
+            Log.w(TAG, "launchWearApp fail", e)
+        }
+        main.postDelayed({ doSend(node, scheduleJson, 0, onProgress, onResult) }, LAUNCH_WAIT_MS)
     }
 
     /** 上一次同步的看门狗线程（重试前打断，避免旧看门狗误判新轮次） */
@@ -227,6 +241,8 @@ class BandSync(context: Context) {
         val chunks = chunkString(payload, CHUNK_MAX_BYTES)
         val total = chunks.size
         val acked = AtomicBoolean(false)
+        val received = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
+        rxCb = { seq -> if (seq in 0 until total) received.add(seq) }
 
         val finish: (Boolean, String) -> Unit = { ok, msg ->
             if (!ok && attempt < MAX_SYNC_RETRIES) {
@@ -247,13 +263,19 @@ class BandSync(context: Context) {
 
         sendChunk(node, chunks, 0, acked, onProgress, finish)
 
+        // 补发：首轮发完后等 700ms，把手环没回执的片再发一遍（最多 2 轮）
+        main.postDelayed(
+            { resendMissing(node, chunks, received, acked, onProgress, finish, 0) },
+            700L
+        )
+
         // 看门狗：全部发完仍无 ack 则判定超时
         val wd = Thread {
             try {
                 Thread.sleep(SYNC_TIMEOUT_MS)
                 if (!acked.get()) {
                     ackCb = null
-                    finish(false, "手环无响应（超时），请重试")
+                    finish(false, "手环无响应（超时），请确认手环端停在课程表首页后重试")
                 }
             } catch (e: InterruptedException) {
                 // 新一轮重试已启动，本看门狗退出
@@ -261,6 +283,41 @@ class BandSync(context: Context) {
         }
         watchdog = wd
         wd.start()
+    }
+
+    private fun resendMissing(
+        node: Node,
+        chunks: List<String>,
+        received: MutableSet<Int>,
+        acked: AtomicBoolean,
+        onProgress: (sent: Int, total: Int) -> Unit,
+        onResult: (ok: Boolean, msg: String) -> Unit,
+        round: Int
+    ) {
+        if (acked.get() || round >= MAX_RESEND_ROUNDS) return
+        val missing = chunks.indices.filter { !received.contains(it) }
+        if (missing.isEmpty()) return // 全部有回执，等最终 ack（看门狗兜底）
+        Log.i(TAG, "resend round ${round + 1}: ${missing.size}/${chunks.size}")
+        var idx = 0
+        fun next() {
+            if (acked.get() || idx >= missing.size) {
+                main.postDelayed(
+                    { resendMissing(node, chunks, received, acked, onProgress, onResult, round + 1) },
+                    900L
+                )
+                return
+            }
+            val seq = missing[idx++]
+            val msg = JSONObject()
+                .put("t", "c")
+                .put("i", chunks.size)
+                .put("s", seq)
+                .put("d", chunks[seq])
+            messageApi.sendMessage(node.id, msg.toString().toByteArray(Charsets.UTF_8))
+                .addOnSuccessListener { main.postDelayed({ next() }, CHUNK_INTERVAL_MS) }
+                .addOnFailureListener { main.postDelayed({ next() }, CHUNK_INTERVAL_MS) }
+        }
+        next()
     }
 
     private fun sendChunk(
@@ -320,8 +377,11 @@ class BandSync(context: Context) {
         private const val UPLOAD_TIMEOUT_MS = 15_000L
         private const val CHUNK_INTERVAL_MS = 60L
         private const val PING_TIMEOUT_MS = 8000L
-        private const val SYNC_TIMEOUT_MS = 20000L
-        private const val MAX_SYNC_RETRIES = 1
+        private const val SYNC_TIMEOUT_MS = 30000L
+        private const val MAX_SYNC_RETRIES = 2
+        private const val MAX_RESEND_ROUNDS = 2
+        private const val LAUNCH_WAIT_MS = 1200L
+        private const val LAUNCH_PATH = "/pages/index"
         private const val RETRY_DELAY_MS = 400L
     }
 }
