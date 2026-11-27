@@ -28,8 +28,8 @@
 			</div>
 
 			<text class="s2-group">关于</text>
-			<div class="s2-row" @click="onDiag">
-				<text class="s2-label">连接诊断</text>
+			<div class="s2-row" @click="refreshStats">
+				<text class="s2-label">通道统计</text>
 				<text class="s2-val">{{ diagText }}</text>
 			</div>
 			<div class="s2-row">
@@ -38,7 +38,7 @@
 			</div>
 			<div class="s2-row">
 				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.24</text>
+				<text class="s2-val dim">1.0.25</text>
 			</div>
 		</div>
 	</div>
@@ -71,37 +71,9 @@ export default {
 		}
 		this.load();
 	},
-	// 手环侧连接诊断：直接用官方 diagnosis()，能区分「对端未装」「超时」「OK」
-	onDiag() {
-		const conn = this._conn || interconnect.instance();
-		if (!conn) {
-			this.diagText = '无实例';
-			return;
-		}
-		this.diagText = '检测中';
-		// diagnosis 在真机会一直挂着不回，改用 getReadyState + send 两步，各自都有明确回调
-		try {
-			conn.getReadyState({
-				success: (d) => {
-					const st = d && d.status;
-					this.diagText = '就绪' + st;
-					try {
-						conn.send({
-							data: { t: 'hello', from: 'band' },
-							success: () => { this.diagText = '就绪' + st + '·发OK'; },
-							fail: (e, code) => { this.diagText = '就绪' + st + '·发' + code; }
-						});
-					} catch (e3) {
-						this.diagText = '就绪' + st + '·发异常';
-					}
-				},
-				fail: (d, code) => {
-					this.diagText = '就绪失败' + code;
-				}
-			});
-		} catch (e) {
-			this.diagText = '不支持';
-		}
+	// 通道统计：只读 storage 里累计的到达记录，不调用任何可能挂起的互连 api
+	refreshStats() {
+		this.loadConnLast();
 	},
 	onShow() {
 		this.load();
@@ -120,6 +92,13 @@ export default {
 			key: 'conn_last',
 			default: '',
 			success: (v) => {
+				storage.get({
+					key: 'conn_hits',
+					default: '0',
+					success: (h) => {
+						this.diagText = '收到 ' + (h || '0') + ' 条';
+					}
+				});
 				storage.get({
 					key: 'link_dbg',
 					default: '',

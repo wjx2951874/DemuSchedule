@@ -145,6 +145,16 @@ export default {
 			// 诊断留痕：把最近一次回调的真实形态写进 storage，设置页可读，
 			// 用来判断「消息根本没到」还是「到了但形态不是 JSON 字符串」
 			try {
+				storage.get({
+					key: 'conn_hits',
+					default: '0',
+					success: (h) => {
+						const n = (parseInt(h, 10) || 0) + 1;
+						storage.set({ key: 'conn_hits', value: String(n) });
+					}
+				});
+			} catch (e0) {}
+			try {
 				const tp = typeof res;
 				const td = res && typeof res === 'object' ? typeof res.data : 'n/a';
 				let pv = '';
