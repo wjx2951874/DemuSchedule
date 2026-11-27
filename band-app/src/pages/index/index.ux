@@ -1,44 +1,57 @@
 <template>
 	<div class="page">
-		<!-- 顶部：今日|本周 小文字胶囊切换 + 日期 -->
-		<div class="top">
-			<div class="head-nav">
-				<text class="hn active" @click="goToday">今日</text>
-				<text class="hn" @click="goWeek">本周</text>
+		<!-- 顶部：日期 + 本周/设置 小文字入口 -->
+		<div class="home-top">
+			<div class="ht-left">
+				<text class="ht-date">{{ dateLabel }}</text>
+				<text class="ht-sub">{{ weekdayLabel }} · {{ weekLabelText }}</text>
 			</div>
-			<text class="date">{{ dateLabel }} {{ weekdayLabel }}</text>
+			<div class="ht-right">
+				<text class="ht-link" @click="goWeek">本周 ›</text>
+			</div>
 		</div>
 
-		<!-- 教学周 + 提醒快捷开关 -->
-		<div class="subbar">
-			<text class="week-label" if="{{ weekLabelText }}">{{ weekLabelText }}</text>
-			<text class="week-label dim" else>未设置教学周</text>
-			<text class="remind {{ remindClass }}" @click="toggleRemind">{{ remindLabel }}</text>
+		<!-- 主卡片：上课中 / 下一节 / 已下课（点击进今日详情） -->
+		<div class="hero-card {{ heroState }}" @click="openToday">
+			<div class="hero-head">
+				<text class="hero-tag {{ heroState }}">{{ heroTag }}</text>
+				<text class="hero-period" if="{{ heroPeriod }}">{{ heroPeriod }}</text>
+			</div>
+			<text class="hero-name {{ heroNameClass }}">{{ heroName }}</text>
+			<text class="hero-sub" if="{{ heroSub }}">{{ heroSub }}</text>
+			<text class="hero-remain {{ heroState }}" if="{{ heroRemain }}">{{ heroRemain }}</text>
+			<div class="hero-bar" if="{{ heroProgress > 0 }}">
+				<div class="hero-bar-fill" style="width: {{ heroProgress }}%; background-color: {{ heroColor }};"></div>
+			</div>
 		</div>
 
-		<!-- 今日课程：可滑动时间流，进入自动滚到当前课所在位置（不钉顶） -->
-		<list class="flow-list" id="flowList">
-			<list-item type="course" for="{{ todayList }}">
-				<div class="flow-row {{ item.course ? '' : 'empty' }} {{ item.hot ? 'hot' : '' }}" @longpress="onLongPress($item)">
-					<text class="flow-dot {{ item.course ? '' : 'dim' }}" style="background-color: {{ item.color }};"></text>
-					<div class="flow-main">
-						<text class="flow-name {{ item.course ? '' : 'dim' }}">{{ item.course ? item.course.name : '自习' }}</text>
-						<text class="flow-teacher" if="{{ item.course && item.course.teacher }}">{{ item.course.teacher }}</text>
-					</div>
-					<text class="flow-week" if="{{ item.course && item.course.week > 0 && !item.course.weeks }}">{{ item.course.week === 1 ? '单' : '双' }}</text>
-					<div class="flow-right">
-						<text class="flow-time">{{ item.start }}-{{ item.end }}</text>
-						<text class="flow-hot-tag" if="{{ item.hot }}">上课中</text>
-					</div>
+		<!-- 接下来 -->
+		<div class="next-block" if="{{ nextList.length }}">
+			<text class="sec-title">接下来</text>
+			<div class="next-card" for="{{ nextList }}" @click="openToday">
+				<text class="next-time">{{ $item.time }}</text>
+				<div class="next-main">
+					<text class="next-name {{ $item.nameClass }}">{{ $item.name }}</text>
+					<text class="next-meta">{{ $item.meta }}</text>
 				</div>
-			</list-item>
-		</list>
+				<text class="next-dot" style="background-color: {{ $item.color }};"></text>
+			</div>
+		</div>
 
-		<!-- 空状态 -->
-		<text class="empty-tip" if="{{ !hasCourse && schedule }}">今天没有课程安排</text>
-		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
+		<!-- 课程表入口：今日 / 明日 -->
+		<text class="sec-title">课程表</text>
+		<div class="entry-row">
+			<div class="entry-card left" @click="openToday">
+				<text class="entry-title">今日</text>
+				<text class="entry-sub">{{ todayCount }} 节 ›</text>
+			</div>
+			<div class="entry-card" @click="openTomorrow">
+				<text class="entry-title">明日</text>
+				<text class="entry-sub">{{ tomorrowCount }} 节 ›</text>
+			</div>
+		</div>
 
-		<!-- 底部小文字入口：设置与关于（微风天气 footer 风格） -->
+		<!-- 底部小文字入口：设置与关于 -->
 		<div class="footer">
 			<text class="footer-text" @click="goSettings">设 置 与 关 于</text>
 		</div>
@@ -55,13 +68,49 @@ import {
 	dow,
 	dayCourses,
 	currentPeriod,
+	courseOf,
 	weekLabel,
 	weekTypeText,
 	periodName,
 	courseColor,
+	hm2m,
+	remainMinutes,
+	courseProgress,
 	uploadScheduleToPhone,
 	WEEK_NAMES
 } from '../../common/schedule';
+
+function countdownText(min) {
+	if (min <= 0) return '马上开始';
+	if (min < 60) return '还有 ' + min + ' 分钟';
+	const h = Math.floor(min / 60);
+	const m = min % 60;
+	return m > 0 ? '还有 ' + h + ' 小时 ' + m + ' 分' : '还有 ' + h + ' 小时';
+}
+
+// 列表卡片里的短倒计时：47 分 / 1 时 20 分
+// 「接下来」卡片可用宽度约 3 个汉字
+function nextNameClass(name) {
+	const n = (name || '').length;
+	if (n <= 3) return '';
+	if (n <= 5) return 'mid';
+	return 'small';
+}
+
+function nextWeekSchedule(sch) {
+	const c = {};
+	for (const k in sch) c[k] = sch[k];
+	c.curWeek = sch.curWeek > 0 ? sch.curWeek + 1 : 0;
+	c.curWeekType = sch.curWeekType === 1 ? 2 : sch.curWeekType === 2 ? 1 : 0;
+	return c;
+}
+
+function nameSizeClass(name) {
+	const n = (name || '').length;
+	if (n <= 3) return '';
+	if (n <= 4) return 'mid';
+	return 'small';
+}
 
 export default {
 	private: {
@@ -69,13 +118,22 @@ export default {
 		dateLabel: '',
 		weekdayLabel: '',
 		weekLabelText: '',
-		remindLabel: '提醒：关',
-		remindClass: 'off',
-		connLabel: '未连接',
-		connClass: 'off',
-		todayList: [],
-		hasCourse: false,
-		_hotIndex: -1,
+		// 主卡片
+		heroState: 'empty',
+		heroTag: '暂无课表',
+		heroName: '请在手机端同步课表',
+		heroPeriod: '',
+		heroSub: '',
+		heroNameClass: '',
+		heroRemain: '',
+		heroProgress: 0,
+		heroColor: '#4c8dff',
+		// 接下来
+		nextList: [],
+		todayCount: 0,
+		tomorrowCount: 0,
+		_timer: null,
+		_timerStarted: false,
 		_conn: null,
 		_chunks: [],
 		_chunkTotal: 0,
@@ -84,13 +142,32 @@ export default {
 	onReady() {
 		this.initConn();
 		this.loadSchedule();
-		this.initRemind();
 	},
 	onShow() {
 		// 每次回到页面都重新注册回调并刷新，保证连接与数据最新
 		this.initConn();
 		this.loadSchedule();
-		this.initRemind();
+		this.startTimer();
+	},
+	onHide() {
+		this.stopTimer();
+	},
+	onDestroy() {
+		this.stopTimer();
+	},
+	startTimer() {
+		if (this._timerStarted) return;
+		this._timerStarted = true;
+		this._timer = setInterval(() => {
+			this.refresh();
+		}, 30000);
+	},
+	stopTimer() {
+		this._timerStarted = false;
+		if (this._timer) {
+			clearInterval(this._timer);
+			this._timer = null;
+		}
 	},
 	initConn() {
 		const conn = interconnect.instance();
@@ -98,28 +175,9 @@ export default {
 		conn.onmessage = (res) => {
 			this.onMessage(res && res.data);
 		};
-		conn.onopen = () => {
-			this.connLabel = '手机已连接';
-			this.connClass = 'on';
-		};
-		conn.onclose = () => {
-			this.connLabel = '未连接';
-			this.connClass = 'off';
-		};
-		conn.onerror = () => {
-			this.connLabel = '未连接';
-			this.connClass = 'off';
-		};
-		// 同步查询当前连接状态
-		try {
-			const st = conn.getApkStatus();
-			if (st === 1 || st === '1') {
-				this.connLabel = '手机已连接';
-				this.connClass = 'on';
-			}
-		} catch (e) {
-			console.log('getApkStatus error', e);
-		}
+		conn.onopen = () => {};
+		conn.onclose = () => {};
+		conn.onerror = () => {};
 	},
 	loadSchedule() {
 		storage.get({
@@ -139,7 +197,7 @@ export default {
 			}
 		});
 	},
-	// 本地周型覆盖：手环设置页可强制单/双周（storage week_override: ''自动 '1'单 '2'双），仅影响显示与过滤
+	// 本地周型覆盖：手环设置页可强制单/双周（storage week_override: ''自动 '1'单 '2'双）
 	applyWeekOverride(cb) {
 		storage.get({
 			key: 'week_override',
@@ -160,83 +218,105 @@ export default {
 		const sch = this.schedule;
 		if (!sch) {
 			this.weekLabelText = '';
-			this.todayList = [];
-			this.hasCourse = false;
+			this.heroState = 'empty';
+			this.heroTag = '暂无课表';
+			this.heroName = '请在手机端同步课表';
+			this.heroNameClass = 'small';
+			this.heroPeriod = '';
+			this.heroSub = '';
+			this.heroRemain = '';
+			this.heroProgress = 0;
+			this.nextList = [];
+			this.todayCount = 0;
+			this.tomorrowCount = 0;
 			return;
 		}
 		this.weekLabelText = weekLabel(sch) || weekTypeText(sch);
-		const list = dayCourses(sch, dow(now));
-		const curId = currentPeriod(sch, now);
-		this.todayList = list.map((item) => {
-			const c = item.course;
-			return {
-				period: item.period,
-				start: item.start,
-				end: item.end,
-				course: c,
-				color: c ? (c.color || courseColor(c.name)) : '#3a4354',
-				hot: !!(curId.current && curId.current.id === item.period && c)
-			};
-		});
-		this.hasCourse = list.some((r) => r.course);
-		// 记录当前课在列表中的位置，用于进入后自动滚动定位
-		let hotIdx = -1;
-		for (let i = 0; i < this.todayList.length; i++) {
-			if (this.todayList[i].hot) {
-				hotIdx = i;
-				break;
-			}
+		const today = dow(now);
+		const tmrDow = today === 7 ? 1 : today + 1;
+		const rows = dayCourses(sch, today);
+		// 周日看明天 = 下周，教学周 +1、单双周互换
+		const schTmr = today === 7 ? nextWeekSchedule(sch) : sch;
+		const tmrRows = dayCourses(schTmr, tmrDow);
+		const nowMin = now.getHours() * 60 + now.getMinutes();
+		const cur = currentPeriod(sch, now);
+		const curCourse = cur.current ? courseOf(sch, today, cur.current.id) : null;
+
+		// 今天还没开始的课
+		const upcoming = rows
+			.filter((r) => r.course && hm2m(r.start) > nowMin)
+			.sort((a, b) => hm2m(a.start) - hm2m(b.start));
+		const tmrFirst = tmrRows.filter((r) => r.course)[0] || null;
+
+		this.todayCount = rows.filter((r) => r.course).length;
+		this.tomorrowCount = tmrRows.filter((r) => r.course).length;
+
+		if (curCourse) {
+			// 上课中
+			this.heroState = 'live';
+			this.heroTag = '上课中';
+			this.heroName = curCourse.name;
+			this.heroNameClass = nameSizeClass(curCourse.name);
+			this.heroPeriod = periodName(cur.current);
+			this.heroSub = cur.current.start + '-' + cur.current.end;
+			this.heroRemain = '还剩 ' + remainMinutes(cur.current, now) + ' 分钟';
+			this.heroProgress = Math.round(courseProgress(cur.current, now) * 100);
+			this.heroColor = curCourse.color || courseColor(curCourse.name);
+			this.nextList = upcoming.slice(0, 2).map((r) => ({
+				name: r.course.name,
+				nameClass: nextNameClass(r.course.name),
+				time: r.start,
+				meta: periodName({ id: r.period, name: r.name }),
+				color: r.course.color || courseColor(r.course.name)
+			}));
+		} else if (upcoming.length) {
+			// 下一节（今天还没上完）
+			const f = upcoming[0];
+			this.heroState = 'next';
+			this.heroTag = '下一节';
+			this.heroName = f.course.name;
+			this.heroNameClass = nameSizeClass(f.course.name);
+			this.heroPeriod = periodName({ id: f.period, name: f.name });
+			this.heroSub = f.start + ' 开始';
+			this.heroRemain = countdownText(hm2m(f.start) - nowMin);
+			this.heroProgress = 0;
+			this.heroColor = f.course.color || courseColor(f.course.name);
+			this.nextList = upcoming.slice(1, 3).map((r) => ({
+				name: r.course.name,
+				nameClass: nextNameClass(r.course.name),
+				time: r.start,
+				meta: periodName({ id: r.period, name: r.name }),
+				color: r.course.color || courseColor(r.course.name)
+			}));
+		} else if (tmrFirst) {
+			// 今天已下课，预告明天第一节
+			this.heroState = 'done';
+			this.heroTag = '今天已下课';
+			this.heroName = tmrFirst.course.name;
+			this.heroNameClass = nameSizeClass(tmrFirst.course.name);
+			this.heroPeriod = '明天 · ' + WEEK_NAMES[tmrDow];
+			this.heroSub = '明天 ' + tmrFirst.start + ' 开始';
+			this.heroRemain = '';
+			this.heroProgress = 0;
+			this.heroColor = tmrFirst.course.color || courseColor(tmrFirst.course.name);
+			this.nextList = [];
+		} else {
+			this.heroState = 'empty';
+			this.heroTag = '今天没课';
+			this.heroName = '好好休息一下';
+			this.heroNameClass = nameSizeClass(this.heroName);
+			this.heroPeriod = '';
+			this.heroSub = '';
+			this.heroRemain = '';
+			this.heroProgress = 0;
+			this.nextList = [];
 		}
-		this._hotIndex = hotIdx;
-		if (hotIdx >= 0) {
-			setTimeout(() => {
-				const el = this.$element('flowList');
-				if (el && el.scrollTo) {
-					el.scrollTo({ index: hotIdx });
-				}
-			}, 60);
-		}
 	},
-	// 长按课程 → 打开编辑（预选该天该节；单击不做动作）
-	onLongPress(item) {
-		if (!item.course) return;
-		router.push({
-			uri: 'pages/edit',
-			params: { dow: dow(new Date()), period: item.period }
-		});
+	openToday() {
+		router.push({ uri: 'pages/day', params: { day: 'today' } });
 	},
-	// 提醒开关：手环端本地覆盖（storage remind_on），优先于手机端下发的课表配置
-	initRemind() {
-		storage.get({
-			key: 'remind_on',
-			default: '',
-			success: (ov) => {
-				let on = this.schedule && this.schedule.remind ? this.schedule.remind.enabled : false;
-				if (ov === '0') on = false;
-				else if (ov === '1') on = true;
-				this.applyRemindState(on);
-			},
-			fail: () => {
-				const on = this.schedule && this.schedule.remind ? this.schedule.remind.enabled : false;
-				this.applyRemindState(on);
-			}
-		});
-	},
-	applyRemindState(on) {
-		this.remindLabel = on ? '提醒：开' : '提醒：关';
-		this.remindClass = on ? 'on' : 'off';
-	},
-	toggleRemind() {
-		const cur = this.remindClass === 'on';
-		const next = !cur;
-		storage.set({
-			key: 'remind_on',
-			value: next ? '1' : '0',
-			fail: (d, code) => {
-				console.log('remind_on set fail', code);
-			}
-		});
-		this.applyRemindState(next);
+	openTomorrow() {
+		router.push({ uri: 'pages/day', params: { day: 'tomorrow' } });
 	},
 	onMessage(data) {
 		if (!data) return;
@@ -252,7 +332,6 @@ export default {
 			return;
 		}
 		if (msg.t === 'req_up') {
-			// 手机端"请求手环上传课表"：把本地课表分片发回手机
 			this.uploadToPhone();
 			return;
 		}
@@ -262,10 +341,8 @@ export default {
 			return;
 		}
 		if (msg.t === 'c') {
-			// 分片消息：按 seq 组装
 			this._chunks[msg.s] = msg.d || '';
 			this._chunkTotal = msg.i;
-			// 第一片到达时启动重组超时：缺片 3 秒内不补齐，立即回报失败，避免手机端干等 20 秒
 			if (!this._recvTimer) {
 				this._recvTimer = setTimeout(() => {
 					this._recvTimer = null;
@@ -334,7 +411,6 @@ export default {
 				data: { t: 'ack', ok: ok, msg: msg || '' }
 			});
 	},
-	// 手环 → 手机：本地课表分片上传（复用公共函数，手机端 Demu 重组后应用）
 	uploadToPhone() {
 		storage.get({
 			key: 'schedule',
@@ -346,9 +422,6 @@ export default {
 				} catch (e) {}
 			}
 		});
-	},
-	goToday() {
-		router.replace({ uri: 'pages/index' });
 	},
 	goWeek() {
 		router.replace({ uri: 'pages/week' });
@@ -362,3 +435,4 @@ export default {
 <style>
 @import '../../style/comm.css';
 </style>
+</content>

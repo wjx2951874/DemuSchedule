@@ -52,6 +52,9 @@
       },
       "pages/edit": {
         "component": "edit"
+      },
+      "pages/day": {
+        "component": "day"
       }
     }
   },

@@ -8,6 +8,7 @@
  */
 .page {
   width: 100%;
+  height: 100%;
   flex-direction: column;
   background-color: #0b0d12;
 }
@@ -574,4 +575,276 @@
   color: rgba(255, 255, 255, 0.40);
   padding: 6px 16px;
   letter-spacing: 1px;
+}
+
+/* ---------- 2026-11-27 首页卡片式（上课中 / 接下来 / 课程表入口） ---------- */
+.home-top {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 16px 8px 16px;
+}
+.ht-left {
+  flex-direction: column;
+}
+.ht-date {
+  font-size: 26px;
+  font-weight: bold;
+  color: #ffffff;
+}
+.ht-sub {
+  font-size: 16px;
+  color: #5c6472;
+  margin-top: 2px;
+}
+.ht-right {
+  flex-direction: row;
+  align-items: center;
+  padding-top: 4px;
+}
+.ht-link {
+  font-size: 16px;
+  color: #4c8dff;
+  padding: 2px 6px;
+}
+
+/* 主卡片 */
+.hero-card {
+  margin: 0 16px 6px 16px;
+  padding: 14px 16px 14px 16px;
+  border-radius: 20px;
+  background-color: #141a26;
+  flex-direction: column;
+}
+.hero-head {
+  flex-direction: row;
+  align-items: center;
+}
+.hero-tag {
+  font-size: 16px;
+  padding: 3px 9px;
+  border-radius: 11px;
+  color: #8a93a3;
+  background-color: rgba(138, 147, 163, 0.14);
+}
+.hero-tag.live {
+  color: #3ddc84;
+  background-color: #12342a;
+}
+.hero-tag.next {
+  color: #4c8dff;
+  background-color: rgba(76, 141, 255, 0.16);
+}
+.hero-tag.done {
+  color: #8a93a3;
+  background-color: rgba(138, 147, 163, 0.14);
+}
+.hero-tag.empty {
+  color: #8a93a3;
+  background-color: rgba(138, 147, 163, 0.14);
+}
+.hero-period {
+  font-size: 16px;
+  color: #5c6472;
+  margin-left: 8px;
+}
+.hero-name {
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-top: 10px;
+}
+.hero-sub {
+  font-size: 17px;
+  color: #8a93a3;
+  margin-top: 4px;
+}
+.hero-remain {
+  font-size: 16px;
+  color: #8a93a3;
+  margin-top: 5px;
+}
+.hero-remain.live {
+  color: #3ddc84;
+}
+.hero-bar {
+  height: 5px;
+  border-radius: 3px;
+  background-color: #232a38;
+  margin-top: 12px;
+}
+.hero-bar-fill {
+  height: 5px;
+  border-radius: 3px;
+  background-color: #4c8dff;
+}
+
+/* 接下来 */
+.sec-title {
+  font-size: 16px;
+  color: #5c6472;
+  padding: 8px 18px 5px 18px;
+}
+.next-card {
+  flex-direction: row;
+  align-items: center;
+  margin: 0 16px 4px 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: #10161f;
+}
+.next-time {
+  width: 48px;
+  font-size: 18px;
+  color: #ffffff;
+}
+.next-main {
+  flex: 1;
+  flex-direction: column;
+}
+.next-name {
+  font-size: 20px;
+  color: #ffffff;
+}
+.next-meta {
+  font-size: 12px;
+  color: #5c6472;
+  margin-top: 2px;
+}
+.next-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 5px;
+}
+
+/* 课程表入口 */
+.entry-row {
+  flex-direction: row;
+  padding: 2px 16px 0 16px;
+}
+.entry-card {
+  flex: 1;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: #141a26;
+}
+.entry-card.left {
+  margin-right: 8px;
+}
+.entry-title {
+  font-size: 17px;
+  color: #ffffff;
+}
+.entry-sub {
+  font-size: 14px;
+  color: #4c8dff;
+  margin-top: 3px;
+}
+
+/* ---------- 课程表详情页（今天 / 明天） ---------- */
+.day-switch {
+  flex-direction: row;
+  padding: 10px 20px 6px 20px;
+}
+.ds {
+  font-size: 20px;
+  color: #8a93a3;
+  padding: 6px 18px;
+  border-radius: 16px;
+  background-color: #141920;
+  margin-right: 8px;
+}
+.ds.active {
+  color: #ffffff;
+  font-weight: bold;
+  background-color: #4c8dff;
+}
+.day-list {
+  flex: 1;
+  width: 100%;
+}
+.day-row {
+  flex-direction: row;
+  align-items: center;
+  margin: 0 16px 2px 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background-color: #141a26;
+}
+.day-row.hot {
+  background-color: #16203a;
+}
+.day-time {
+  width: 66px;
+  flex-direction: column;
+}
+.dt-start {
+  font-size: 20px;
+  color: #ffffff;
+}
+.dt-end {
+  font-size: 16px;
+  color: #5c6472;
+}
+.day-bar {
+  width: 4px;
+  height: 34px;
+  border-radius: 2px;
+  margin-right: 12px;
+}
+.day-main {
+  flex: 1;
+  flex-direction: column;
+}
+.day-name {
+  font-size: 24px;
+  color: #ffffff;
+}
+.day-name.dim {
+  color: #5c6472;
+}
+.day-meta {
+  font-size: 15px;
+  color: #8a93a3;
+  margin-top: 2px;
+}
+.day-meta.hot {
+  color: #3ddc84;
+}
+.day-meta.dim {
+  color: #39414f;
+}
+.day-tag {
+  font-size: 16px;
+  color: #3ddc84;
+  background-color: #12342a;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 6px;
+}
+.day-week {
+  font-size: 16px;
+  color: #f2c94c;
+  margin-left: 6px;
+}
+/* 长课程名自动降字号，避免卡片里撑破 */
+.hero-name.mid {
+  font-size: 27px;
+}
+.hero-name.small {
+  font-size: 21px;
+}
+/* 「接下来」/详情页长课程名降字号 */
+.next-name.mid {
+  font-size: 16px;
+}
+.next-name.small {
+  font-size: 13px;
+}
+.day-name.mid {
+  font-size: 18px;
+}
+.day-name.small {
+  font-size: 15px;
 }

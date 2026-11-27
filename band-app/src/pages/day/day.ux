@@ -1,0 +1,170 @@
+<template>
+	<div class="page">
+		<div class="top-row">
+			<text class="back-btn" @click="goBack">‹ 返回</text>
+			<text class="title">课程表</text>
+		</div>
+
+		<!-- 今天 / 明天 切换 -->
+		<div class="day-switch">
+			<text class="ds {{ tab === 0 ? 'active' : '' }}" @click="switchTab(0)">今天</text>
+			<text class="ds {{ tab === 1 ? 'active' : '' }}" @click="switchTab(1)">明天</text>
+		</div>
+
+		<text class="date">{{ dateLabel }} {{ weekdayLabel }}{{ weekSuffix }}</text>
+
+		<!-- 课程列表（长按课程行可编辑） -->
+		<list class="day-list">
+			<list-item type="row" for="{{ rows }}">
+				<div class="day-row {{ item.hot ? 'hot' : '' }}" @longpress="onLongPress($item)">
+					<div class="day-time">
+						<text class="dt-start">{{ item.start }}</text>
+						<text class="dt-end">{{ item.end }}</text>
+					</div>
+					<text class="day-bar" style="background-color: {{ item.color }};"></text>
+					<div class="day-main">
+						<text class="day-name {{ item.course ? '' : 'dim' }} {{ item.nameClass }}">{{ item.course ? item.course.name : '自习' }}</text>
+						<text class="day-meta {{ item.hot ? 'hot' : '' }} {{ item.course ? '' : 'dim' }}" if="{{ item.subText }}">{{ item.subText }}</text>
+					</div>
+				</div>
+			</list-item>
+		</list>
+
+		<text class="empty-tip" if="{{ empty }}">{{ tab === 0 ? '今天没有课程安排' : '明天没有课程安排' }}</text>
+		<text class="empty-tip" if="{{ !schedule }}">暂无课程数据，请在手机端编辑并同步</text>
+
+		<div class="footer">
+			<text class="footer-text">长按课程可编辑</text>
+		</div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+import storage from '@system.storage';
+import {
+	normalizeSchedule,
+	dateStr,
+	dow,
+	dayCourses,
+	currentPeriod,
+	periodName,
+	courseColor,
+	WEEK_NAMES
+} from '../../common/schedule';
+
+export default {
+	private: {
+		tab: 0,
+		dateLabel: '',
+		weekdayLabel: '',
+		weekSuffix: '',
+		rows: [],
+		schedule: null,
+		empty: false
+	},
+	onReady() {
+		try {
+			const p = router.getParams();
+			if (p && p.day === 'tomorrow') this.tab = 1;
+		} catch (e) {}
+		this.load();
+	},
+	onShow() {
+		this.load();
+	},
+	load() {
+		storage.get({
+			key: 'schedule',
+			default: '',
+			success: (data) => {
+				if (data && data !== '') {
+					const r = normalizeSchedule(data);
+					if (r.ok) this.schedule = r.data;
+				}
+				this.refresh();
+			},
+			fail: () => this.refresh()
+		});
+	},
+	switchTab(v) {
+		this.tab = v;
+		this.refresh();
+	},
+	// 明天跨到下周（周日→周一）时，教学周 +1、单双周互换
+	weekSchedule(base) {
+		if (!base || this.tab !== 1) return base;
+		if (dow(new Date()) !== 7) return base;
+		const clone = {};
+		for (const k in base) clone[k] = base[k];
+		clone.curWeek = base.curWeek > 0 ? base.curWeek + 1 : 0;
+		clone.curWeekType = base.curWeekType === 1 ? 2 : base.curWeekType === 2 ? 1 : 0;
+		return clone;
+	},
+	refresh() {
+		const now = new Date();
+		const target = this.tab === 1 ? new Date(now.getTime() + 24 * 3600 * 1000) : now;
+		const sch = this.weekSchedule(this.schedule);
+		this.dateLabel = dateStr(target);
+		this.weekdayLabel = WEEK_NAMES[dow(target)];
+		if (!sch) {
+			this.rows = [];
+			this.empty = false;
+			this.weekSuffix = '';
+			return;
+		}
+		this.weekSuffix = sch.curWeek > 0 ? ' · 第' + sch.curWeek + '周' : '';
+		const cur = currentPeriod(sch, now);
+		const list = dayCourses(sch, dow(target));
+		this.rows = list.map((item) => {
+			const c = item.course;
+			const n = c ? c.name.length : 0;
+			const nameClass = n <= 3 ? '' : n <= 4 ? 'mid' : 'small';
+			let subText = '';
+			if (c) {
+				if (item.periodName.indexOf('第') < 0) subText = item.periodName;
+				if (c.week > 0 && !(c.weeks && c.weeks.length)) {
+					subText += (subText ? ' · ' : '') + (c.week === 1 ? '单周' : '双周');
+				}
+				if (c.teacher) subText += (subText ? ' · ' : '') + c.teacher.slice(0, 4);
+				if (this.tab === 0 && cur.current && cur.current.id === item.period) subText = '上课中';
+			} else {
+				subText = item.periodName;
+			}
+			return {
+				period: item.period,
+				periodName: item.periodName,
+				start: item.start,
+				end: item.end,
+				course: c,
+				nameClass: nameClass,
+				subText: subText,
+				color: c ? (c.color || courseColor(c.name)) : '#2a3140',
+				hot: !!(this.tab === 0 && c && cur.current && cur.current.id === item.period)
+			};
+		});
+		this.empty = !list.some((r) => r.course);
+	},
+	onLongPress(item) {
+		if (!item.course) return;
+		const now = new Date();
+		const targetDow = this.tab === 1 ? (dow(now) === 7 ? 1 : dow(now) + 1) : dow(now);
+		router.push({
+			uri: 'pages/edit',
+			params: { dow: targetDow, period: item.period }
+		});
+	},
+	goBack() {
+		try {
+			router.back();
+		} catch (e) {
+			router.replace({ uri: 'pages/index' });
+		}
+	}
+};
+</script>
+
+<style>
+@import '../../style/comm.css';
+</style>
+</content>
