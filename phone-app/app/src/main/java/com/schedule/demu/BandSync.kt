@@ -66,6 +66,8 @@ class BandSync(context: Context) {
 
     /** 手环端上传的完整课表回调（重组后 JSONObject，形如 {t:'schedule',data:{...}}） */
     private var uploadCb: ((JSONObject) -> Unit)? = null
+    /** 手环端打开时发 req_data 主动索取整包课表（参考 NexioSchedule 的可靠做法） */
+    var onRequestData: ((Node) -> Unit)? = null
     /** 最近一次成功重组手环上传课表的时间戳（用于拉取超时判定） */
     @Volatile
     var lastUploadTs: Long = 0L
@@ -81,6 +83,10 @@ class BandSync(context: Context) {
                 "ack" -> ackCb?.let { cb ->
                     main.post { cb(o.optBoolean("ok"), o.optString("msg", "")) }
                     ackCb = null
+                }
+                "req_data" -> onRequestData?.let { cb ->
+                    val n = currentNode
+                    if (n != null) main.post { cb(n) }
                 }
                 "rx" -> rxCb?.let { cb ->
                     val seq = o.optInt("s", -1)
@@ -166,7 +172,7 @@ class BandSync(context: Context) {
         authApi.requestPermission(node.id, Permission.DEVICE_MANAGER, Permission.NOTIFY)
             .addOnSuccessListener { granted ->
                 // 系统页可能只给了 NOTIFY；只有真拿到 DEVICE_MANAGER 才算能发消息
-                val ok = granted?.contains(Permission.DEVICE_MANAGER) == true
+                val ok = granted?.any { it.name.equals(Permission.DEVICE_MANAGER.name, true) } == true
                 main.post { onResult(ok) }
             }
             .addOnFailureListener { e ->
@@ -298,7 +304,8 @@ class BandSync(context: Context) {
                     // 自动拉起系统授权页；用户点允许后重新确认
                     authApi.requestPermission(node.id, Permission.DEVICE_MANAGER, Permission.NOTIFY)
                         .addOnSuccessListener { granted ->
-                            if (granted?.contains(Permission.DEVICE_MANAGER) == true) {
+                            val okNow = granted?.any { it.name.equals(Permission.DEVICE_MANAGER.name, true) } == true
+                            if (okNow) {
                                 main.post { launchThenSend(node, scheduleJson, onProgress, onResult) }
                             } else {
                                 main.post { onResult(false, "没有互联权限：请在小米运动健康里允许「Demu课程表」访问设备后重试") }
@@ -327,7 +334,61 @@ class BandSync(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "launchWearApp fail", e)
         }
-        main.postDelayed({ doSend(node, scheduleJson, 0, onProgress, onResult) }, LAUNCH_WAIT_MS)
+        val payload = JSONObject()
+            .put("t", "schedule")
+            .put("data", JSONObject(scheduleJson))
+            .toString()
+        val bytes = payload.toByteArray(Charsets.UTF_8).size
+        if (bytes <= MAX_SINGLE_BYTES) {
+            // 整包一次下发（实测 5KB 完全没问题；分片连发反而会被通道丢弃）
+            sendOnce(node, payload, onProgress, onResult)
+        } else {
+            main.postDelayed({ doSend(node, scheduleJson, 0, onProgress, onResult) }, LAUNCH_WAIT_MS)
+        }
+    }
+
+    /** 单条消息整包发送 + 等 ack（失败重试 MAX_SYNC_RETRIES 次） */
+    private fun sendOnce(
+        node: Node,
+        payload: String,
+        onProgress: (sent: Int, total: Int) -> Unit,
+        onResult: (ok: Boolean, msg: String) -> Unit,
+        attempt: Int = 0
+    ) {
+        watchdog?.interrupt()
+        ensureListener()
+        onProgress(1, 1)
+        val acked = AtomicBoolean(false)
+        ackCb = { ok, msg ->
+            acked.set(true)
+            main.post { onResult(ok, msg.ifBlank { if (ok) "手环已保存" else "手环保存失败" }) }
+        }
+        messageApi.sendMessage(node.id, payload.toByteArray(Charsets.UTF_8))
+            .addOnFailureListener { e ->
+                if (!acked.get()) {
+                    ackCb = null
+                    if (attempt < MAX_SYNC_RETRIES) {
+                        main.postDelayed({ sendOnce(node, payload, onProgress, onResult, attempt + 1) }, RETRY_DELAY_MS)
+                    } else {
+                        main.post { onResult(false, "发送失败：${e.message}") }
+                    }
+                }
+            }
+        val wd = Thread {
+            try {
+                Thread.sleep(SYNC_TIMEOUT_MS)
+                if (!acked.get()) {
+                    ackCb = null
+                    if (attempt < MAX_SYNC_RETRIES) {
+                        main.post { sendOnce(node, payload, onProgress, onResult, attempt + 1) }
+                    } else {
+                        main.post { onResult(false, "手环无响应（超时）：请确认手环端停在课程表首页") }
+                    }
+                }
+            } catch (e: InterruptedException) { }
+        }
+        watchdog = wd
+        wd.start()
     }
 
     /** 上一次同步的看门狗线程（重试前打断，避免旧看门狗误判新轮次） */
@@ -488,6 +549,8 @@ class BandSync(context: Context) {
         private const val PING_TIMEOUT_MS = 8000L
         private const val SYNC_TIMEOUT_MS = 40000L
         private const val MAX_SYNC_RETRIES = 2
+        /** 单包上限：参考 NexioSchedule 的 48KB 保守值，超过才退回分片 */
+        private const val MAX_SINGLE_BYTES = 48 * 1024
         private const val MAX_RESEND_ROUNDS = 2
         private const val LAUNCH_WAIT_MS = 1200L
         private const val LAUNCH_PATH = "/pages/index"

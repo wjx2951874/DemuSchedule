@@ -567,6 +567,11 @@ private fun DemuShell(
     LaunchedEffect(Unit) {
         // 首次进入自动发现手环（默认停在课程表页，用户无需先进设备页）
         sync.refreshNode { }
+        // 手环端打开课程表后会发 req_data，这里立刻整包回推（不依赖用户手动点同步）
+        sync.onRequestData = { n ->
+            statusText = "手环请求课表，正在下发…"
+            startSync(n, schedule)
+        }
         sync.setUploadCallback { obj ->
             runCatching {
                 if (obj.optString("t") != "schedule") return@setUploadCallback

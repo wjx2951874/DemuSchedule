@@ -117,6 +117,18 @@ export default {
 		this.initConn();
 		this.loadSchedule();
 		this.startTimer();
+		this.askPhone();
+	},
+	// 手环端在线后主动发 req_data，手机收到立刻整包回推，不依赖用户手动点「同步」
+	askPhone() {
+		const now = Date.now();
+		if (this._lastAsk && now - this._lastAsk < 5000) return;
+		this._lastAsk = now;
+		if (!this._conn) return;
+		try {
+			this._conn.send({ data: { t: 'req_data' } });
+			storage.set({ key: 'req_sent', value: String(now) });
+		} catch (e) {}
 	},
 	onHide() {
 		this.stopTimer();
@@ -170,7 +182,9 @@ export default {
 			if (res && typeof res === 'object' && res.data !== undefined) payload = res.data;
 			this.onMessage(payload);
 		};
-		conn.onopen = () => {};
+		conn.onopen = () => {
+			this.askPhone();
+		};
 		conn.onclose = () => {};
 		conn.onerror = () => {};
 	},
@@ -300,8 +314,8 @@ export default {
 			return;
 		}
 		if (msg.t === 'schedule') {
-			this.applySchedule(msg.data);
-			this.ack(true, '已保存');
+			const ok = this.applySchedule(msg.data);
+			this.ack(ok, ok ? '已保存' : '数据格式错误');
 			return;
 		}
 		if (msg.t === 'c') {
@@ -346,8 +360,8 @@ export default {
 					obj = null;
 				}
 				if (obj && obj.t === 'schedule' && obj.data) {
-					this.applySchedule(obj.data);
-					this.ack(true, '已保存');
+					const ok2 = this.applySchedule(obj.data);
+					this.ack(ok2, ok2 ? '已保存' : '数据格式错误');
 				} else {
 					this.ack(false, '数据解析失败');
 				}
@@ -358,8 +372,7 @@ export default {
 	applySchedule(raw) {
 		const r = normalizeSchedule(raw);
 		if (!r.ok) {
-			this.ack(false, r.error || '数据格式错误');
-			return;
+			return false;
 		}
 		this.schedule = r.data;
 		storage.set({
@@ -370,6 +383,7 @@ export default {
 			}
 		});
 		this.refresh();
+		return true;
 	},
 	addProbe(n) {
 		storage.get({
