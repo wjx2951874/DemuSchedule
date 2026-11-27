@@ -1818,9 +1818,9 @@ title = "导入课表",
         val period = cell.second
         val existing = schedule.courses.firstOrNull { it.dow == dow && it.period == period }
         val pLabel = schedule.periods.firstOrNull { it.id == period }?.let { periodLabel(it) } ?: "第${period}节"
-        val nameState = remember(dow, period) { TextFieldState(existing?.name ?: "") }
-        val locState = remember(dow, period) { TextFieldState(existing?.location ?: "") }
-        val teacherState = remember(dow, period) { TextFieldState(existing?.teacher ?: "") }
+        var name by remember(dow, period) { mutableStateOf(existing?.name ?: "") }
+        var loc by remember(dow, period) { mutableStateOf(existing?.location ?: "") }
+        var teacher by remember(dow, period) { mutableStateOf(existing?.teacher ?: "") }
         var weekType by remember(dow, period) { mutableStateOf(existing?.week ?: 0) }
         var colorIdx by remember(dow, period) { mutableStateOf(existing?.color) }
         SheetOverlay(
@@ -1829,21 +1829,24 @@ title = "周${dayNames[dow - 1]} · $pLabel",
 ) {
             Column {
                 TextField(
-                    state = nameState,
+                    value = name,
+                    onValueChange = { name = it },
                     label = "课程名称",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 TextField(
-                    state = locState,
+                    value = loc,
+                    onValueChange = { loc = it },
                     label = "上课地点（可选）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 TextField(
-                    state = teacherState,
+                    value = teacher,
+                    onValueChange = { teacher = it },
                     label = "任课教师（可选）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1905,15 +1908,15 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                     TextButton("取消", onClick = { editCell = null }, modifier = Modifier.weight(1f))
                     Button(
                         onClick = {
-                            val name = nameState.text.toString().trim()
-                            if (name.isEmpty()) {
+                            val nameText = name.trim()
+                            if (nameText.isEmpty()) {
                                 toast("请填写课程名称")
                             } else {
                                 val newCourses = schedule.courses
                                     .filterNot { it.dow == dow && it.period == period }
                                     .toMutableList()
                                 newCourses.add(
-                                    Course(dow, period, name, locState.text.toString().trim(), weekType, null, teacherState.text.toString().trim(), colorIdx)
+                                    Course(dow, period, nameText, loc.trim(), weekType, null, teacher.trim(), colorIdx)
                                 )
                                 save(schedule.copy(courses = newCourses))
                                 editCell = null
