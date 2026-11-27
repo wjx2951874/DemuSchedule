@@ -1,10 +1,10 @@
 {
   "package": "com.schedule.demu",
   "name": "Demu课程表",
-  "versionName": "1.0.13",
-  "versionCode": 14,
+  "versionName": "1.0.14",
+  "versionCode": 15,
   "minPlatformVersion": 1200,
-  "icon": "/common/logo.png",
+  "icon": "/common/icon-1_0_14.png",
   "simulationVersion": "default",
   "deviceTypeList": [
     "watch"

@@ -1,43 +1,73 @@
 <template>
 	<div class="page">
-		<!-- 顶部：返回 + 标题（32px 起，避开跑道形上圆角） -->
-		<div class="s2-top">
-			<text class="s2-back" @click="goBack">‹ 返回</text>
-			<text class="s2-title">设置</text>
+		<!-- 固定顶栏（66px，避开跑道形上圆角） -->
+		<div class="s3-top">
+			<text class="s3-back" @click="goBack">‹ 返回</text>
+			<text class="s3-title">设置</text>
 		</div>
 
-		<!-- 不用任何 flex:1 容器：整页固定高度直接铺开，杜绝高度塌陷 -->
-		<div class="s2-body">
-			<text class="s2-group">提醒</text>
-			<div class="s2-row" @click="toggleRemind">
-				<text class="s2-label">课前提醒</text>
-				<text class="s2-val {{ remindClass }}">{{ remindLabel }}</text>
-			</div>
-			<div class="s2-row" @click="cycleMinutes">
-				<text class="s2-label">提前提醒</text>
-				<text class="s2-val">{{ remindMinutes }} 分钟</text>
-			</div>
+		<!-- 原生 list 滚动：与微风天气那种整页上下滑一致 -->
+		<list class="s3-list">
+			<list-item type="row" class="s3-item">
+				<text class="s3-group">提醒</text>
+			</list-item>
+			<list-item type="row" class="s3-item" @click="toggleRemind">
+				<div class="s3-row">
+					<text class="s3-label">课前提醒</text>
+					<text class="s3-val {{ remindClass }}">{{ remindLabel }}</text>
+				</div>
+			</list-item>
+			<list-item type="row" class="s3-item" @click="cycleMinutes">
+				<div class="s3-row">
+					<text class="s3-label">提前提醒</text>
+					<text class="s3-val">{{ remindMinutes }} 分钟</text>
+				</div>
+			</list-item>
 
-			<text class="s2-group">课表</text>
-			<div class="s2-row" @click="cycleWeekType">
-				<text class="s2-label">周型</text>
-				<text class="s2-val">{{ weekTypeLabel }}</text>
-			</div>
-			<div class="s2-row" @click="uploadToPhone">
-				<text class="s2-label">同步手机</text>
-				<text class="s2-val">{{ uploadLabel }}</text>
-			</div>
-			<div class="s2-row" @click="goEdit">
-				<text class="s2-label">编辑课程</text>
-				<text class="s2-val dim">手机端</text>
-			</div>
+			<list-item type="row" class="s3-item">
+				<text class="s3-group">课表</text>
+			</list-item>
+			<list-item type="row" class="s3-item" @click="cycleWeekType">
+				<div class="s3-row">
+					<text class="s3-label">周型</text>
+					<text class="s3-val">{{ weekTypeLabel }}</text>
+				</div>
+			</list-item>
+			<list-item type="row" class="s3-item" @click="uploadToPhone">
+				<div class="s3-row">
+					<text class="s3-label">同步手机</text>
+					<text class="s3-val">{{ uploadLabel }}</text>
+				</div>
+			</list-item>
+			<list-item type="row" class="s3-item" @click="goEdit">
+				<div class="s3-row">
+					<text class="s3-label">编辑课程</text>
+					<text class="s3-val dim">手机端</text>
+				</div>
+			</list-item>
 
-			<text class="s2-group">关于</text>
-			<div class="s2-row">
-				<text class="s2-label">版本</text>
-				<text class="s2-val dim">1.0.13</text>
-			</div>
-		</div>
+			<list-item type="row" class="s3-item">
+				<text class="s3-group">关于</text>
+			</list-item>
+			<list-item type="row" class="s3-item">
+				<div class="s3-row">
+					<text class="s3-label">版本</text>
+					<text class="s3-val dim">1.0.14</text>
+				</div>
+			</list-item>
+			<list-item type="row" class="s3-item">
+				<div class="s3-row">
+					<text class="s3-label">手环</text>
+					<text class="s3-val dim">小米手环9</text>
+				</div>
+			</list-item>
+			<list-item type="row" class="s3-item">
+				<div class="s3-row">
+					<text class="s3-label">数据来源</text>
+					<text class="s3-val dim">手机端同步</text>
+				</div>
+			</list-item>
+		</list>
 	</div>
 </template>
 
