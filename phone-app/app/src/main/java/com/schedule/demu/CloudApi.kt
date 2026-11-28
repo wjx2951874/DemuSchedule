@@ -316,13 +316,48 @@ object CloudApi {
 
     // ---------- 业务（DemuCloud，Bearer JWT） ----------
     suspend fun bizMe(token: String): Pair<JSONObject, Boolean> = withContext(Dispatchers.IO) {
-        // 返回 (user 对象, 是否 VIP)
+        // 返回 (user 对象, 是否 VIP)。会员到期时间字段各家后端叫法不一，统一由 planExpireOf 兜底解析
         val (c, t) = rawRequest("GET", "$API/api/me?project=demu", null, token)
         throwIfError(c, t)
         val o = JSONObject(t)
         val user = o.optJSONObject("user") ?: JSONObject()
-        user.put("vip", o.optBoolean("vip", false))
-        user to o.optBoolean("vip", false)
+        val expire = planExpireOf(user).let { if (it > 0L) it else planExpireOf(o) }
+        val nestedVip = user.optJSONObject("projects")?.optJSONObject("demu")?.optBoolean("vip", false) ?: false
+        val vip = o.optBoolean("vip", false) ||
+            user.optBoolean("vip", false) ||
+            nestedVip ||
+            (expire > System.currentTimeMillis())
+        if (expire > 0L) user.put("planExpire", expire)
+        user.put("vip", vip)
+        user to vip
+    }
+
+    /** 到期时间戳可能是毫秒/秒、字符串/数字，字段名也五花八门，全部扫一遍 */
+    fun planExpireOf(o: JSONObject): Long {
+        val keys = listOf("planExpire", "plan_expire", "vipExpire", "vip_expire", "expireAt", "expire_at", "vipExpireAt")
+        for (k in keys) {
+            if (!o.has(k) || o.isNull(k)) continue
+            val raw = o.opt(k)
+            var v = when (raw) {
+                is Number -> raw.toLong()
+                is String -> raw.trim().toLongOrNull() ?: parseDateToMillis(raw)
+                else -> 0L
+            }
+            if (v in 1..9_999_999_999L) v *= 1000 // 秒 → 毫秒
+            if (v > 0L) return v
+        }
+        return 0L
+    }
+
+    private fun parseDateToMillis(text: String): Long = runCatching {
+        java.time.Instant.parse(text.replace(" ", "T").let { if (it.endsWith("Z")) it else it + "Z" })
+            .toEpochMilli()
+    }.getOrElse {
+        runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                .parse(text)?.time ?: 0L
+        }.getOrDefault(0L)
     }
 
     suspend fun activate(token: String, code: String): JSONObject = withContext(Dispatchers.IO) {

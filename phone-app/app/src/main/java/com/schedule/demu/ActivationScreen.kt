@@ -153,7 +153,9 @@ fun ActivationScreen(
                                     try {
                                         val res: JSONObject = CloudApi.activate(token, code)
                                         val expire = res.optJSONObject("user")
-                                            ?.optLong("planExpire", 0L) ?: 0L
+                                            ?.let { CloudApi.planExpireOf(it) }
+                                            ?.takeIf { it > 0L }
+                                            ?: CloudApi.planExpireOf(res)
                                         toast("激活成功，有效期至 ${formatDate(expire)}")
                                         onActivated(expire)
                                     } catch (e: Exception) {

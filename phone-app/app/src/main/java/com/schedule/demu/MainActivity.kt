@@ -1085,8 +1085,9 @@ private fun DemuShell(
                                 vipExpire = cloudVipExpire
                             ),
                             subtitle = if (cloudVip)
-                                "会员有效期至 ${formatDate(cloudVipExpire)} · ${cloudEmail}"
-                            else "未开通会员 · ${cloudEmail}",
+                                if (cloudVipExpire > 0) "会员有效期至 ${formatDate(cloudVipExpire)} · $cloudEmail"
+                                else "会员已开通 · $cloudEmail"
+                            else "未开通会员 · $cloudEmail",
                             onClick = { showAccount = true }
                         )
                         // 管理后台：账户卡内第二行（细分隔线分隔），仅管理员可见

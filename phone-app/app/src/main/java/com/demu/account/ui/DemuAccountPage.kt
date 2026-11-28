@@ -192,9 +192,12 @@ fun DemuAccountPage(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                         Text(
-                            text = if (profile.vip && profile.vipExpire > 0)
-                                "会员 · 有效期至 ${demuFormatDate(profile.vipExpire)}"
-                            else "会员 · 未开通",
+                            text = when {
+                                profile.vip && profile.vipExpire > 0 ->
+                                    "会员 · 有效期至 ${demuFormatDate(profile.vipExpire)}"
+                                profile.vip -> "会员 · 已开通"
+                                else -> "会员 · 未开通"
+                            },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                             color = if (profile.vip) MiuixTheme.colorScheme.primary
@@ -202,9 +205,12 @@ fun DemuAccountPage(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (profile.vip && profile.vipExpire > 0)
-                                "剩余 ${demuDaysLeft(profile.vipExpire)}，续期在当前到期时间上叠加"
-                            else "兑换后可用云端课表备份与换机恢复",
+                            text = when {
+                                profile.vip && profile.vipExpire > 0 ->
+                                    "剩余 ${demuDaysLeft(profile.vipExpire)}，续期在当前到期时间上叠加"
+                                profile.vip -> "已开通云端课表备份与换机恢复"
+                                else -> "兑换后可用云端课表备份与换机恢复"
+                            },
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         )
