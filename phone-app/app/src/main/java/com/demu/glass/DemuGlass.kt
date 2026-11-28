@@ -294,6 +294,11 @@ fun Modifier.demuGlassLive(
         .background(tint.copy(alpha = tintAlpha), glassShape)
 }
 
+/** 页面采样层全局引用：设置页等子 composable 拿不到局部 backdrop 时从这里取 */
+object DemuGlassBackdrop {
+    var current: GlassBackdrop? = null
+}
+
 /**
  * 对话框底色：原生 Dialog 底色压到半透明，让背后的页面透出来（玻璃感），
  * 亮色 0.86 / 暗色 0.88，与参考实现的大面板材质同一档。

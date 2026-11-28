@@ -114,6 +114,8 @@ import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import com.demu.glass.DemuGlassBackdrop
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop as softRememberLayerBackdrop
@@ -245,6 +247,34 @@ fun SheetOverlay(
             }
         }
     }
+}
+
+/** 下拉弹层的玻璃材质：透明容器 + 采样模糊 + 高光边（Miuix popupModifier 专用） */
+@Composable
+fun Modifier.glassDropdownPopup(): Modifier {
+    val isLight = MiuixTheme.colorScheme.surface.luminance() > 0.5f
+    val shape = remember { com.haooz.softglass.shape.ContinuousRoundedRectangle(25.dp) }
+    return this
+        .shadow(
+            18.dp, shape, clip = false,
+            ambientColor = Color.Black.copy(alpha = 0.10f),
+            spotColor = Color.Black.copy(alpha = 0.16f),
+        )
+        .demuGlassLive(
+            backdrop = DemuGlassBackdrop.current,
+            shape = com.demu.glass.DemuGlassShape.Rounded(25.dp),
+            blurRadius = 26.dp,
+            tint = if (isLight) Color.White else Color.Black,
+            tintAlpha = if (isLight) 0.10f else 0.16f,
+        )
+        .border(1.dp, Color.White.copy(alpha = if (isLight) 0.75f else 0.22f), shape)
+        .background(
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = if (isLight) 0.12f else 0.06f),
+                0.45f to Color.Transparent,
+            ),
+            shape,
+        )
 }
 
 /** 设置页分组标题（HyperFlow beta CommonUi 原样） */
@@ -1193,6 +1223,7 @@ private fun DemuShell(
                     val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
                     OverlaySpinnerPreference(
                         title = "界面外观",
+                        dialogButtonString = "选择",
                         summary = "可单独设置App的界面外观",
                         items = themeOptions.mapIndexed { i, label ->
                             DropdownItem(
@@ -1202,6 +1233,11 @@ private fun DemuShell(
                             )
                         },
                         selectedIndex = themeIndex,
+                        popupModifier = Modifier.glassDropdownPopup(),
+                        spinnerColors = DropdownDefaults.dropdownColors(
+                            containerColor = Color.Transparent,
+                            selectedContainerColor = Color.Transparent,
+                        ),
                         onSelectedIndexChange = { i ->
                             onThemeChange(themeValues[i])
                         }
@@ -1216,6 +1252,7 @@ private fun DemuShell(
                     }
                     OverlaySpinnerPreference(
                         title = "底栏形态",
+                        dialogButtonString = "选择",
                         summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
                         items = barOptions.mapIndexed { i, label ->
                             DropdownItem(
@@ -1232,6 +1269,11 @@ private fun DemuShell(
                             )
                         },
                         selectedIndex = barIndex,
+                        popupModifier = Modifier.glassDropdownPopup(),
+                        spinnerColors = DropdownDefaults.dropdownColors(
+                            containerColor = Color.Transparent,
+                            selectedContainerColor = Color.Transparent,
+                        ),
                         onSelectedIndexChange = { i ->
                             navFloat = i >= 1
                             glassEffect = i == 2
@@ -1518,6 +1560,7 @@ private fun DemuShell(
     }
     // SoftGlass 采样层：顶栏玻璃按钮采的是页面真实内容（与系统一致的白色玻璃）
     val softGlassBackdrop = softRememberLayerBackdrop()
+    DemuGlassBackdrop.current = softGlassBackdrop
     Scaffold(
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
