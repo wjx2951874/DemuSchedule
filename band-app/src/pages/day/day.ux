@@ -121,7 +121,22 @@ export default {
 		subLabel: '',
 		rows: [],
 		schedule: null,
-		emptyText: '没有课程安排'
+		emptyText: '没有课程安排',
+		emptyOn: false,
+		d1: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d2: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d3: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d4: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d5: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d6: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d7: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d8: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d9: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d10: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d11: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d12: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d13: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false },
+		d14: { on: false, start: '', name: '', nameClass: '', color: '#ffffff', hot: false }
 	},
 	onReady() {
 		try {
