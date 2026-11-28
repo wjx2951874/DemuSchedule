@@ -1488,3 +1488,69 @@
 .s3-val.dim {
   color: #8f95a1;
 }
+
+/* ========== v7 扁平布局（2026-11-28）
+ * 教训汇总：Vela 上 (1) div 默认 row，必须写 flex-direction；
+ * (2) flex:1 / height:100% 在页面根节点上会塌成 0；
+ * (3) scroll 容器不布局子节点；(4) for 循环不渲染。
+ * 因此首页/天视图改为：全部固定宽高 div + 直接 text 子节点，与设置页同构。
+ */
+/* —— 首页 —— */
+.hp-top {
+  width: 192px; height: 70px; padding: 26px 12px 0 12px;
+  flex-direction: row; align-items: center;
+}
+.hp-day { width: 84px; height: 34px; font-size: 26px; font-weight: bold; color: #ffffff; }
+.hp-week { width: 62px; height: 20px; font-size: 13px; color: #c2c2cc; }
+.hp-set { width: 42px; height: 34px; justify-content: center; align-items: center; flex-direction: row; }
+.hp-set-t { font-size: 16px; font-weight: bold; color: #d6d6de; }
+
+.hp-hero {
+  width: 168px; height: 96px; margin: 2px 12px 4px 12px; padding: 7px 10px;
+  flex-direction: column; align-items: flex-start;
+  background-color: #16386e; border-width: 2px; border-color: #3a7bff; border-radius: 20px;
+}
+.hp-hero-tag { width: 146px; height: 18px; font-size: 12px; color: #cfe0ff; }
+.hp-hero-name { width: 146px; height: 32px; font-size: 26px; font-weight: bold; color: #ffffff; }
+.hp-hero-sub { width: 146px; height: 18px; font-size: 13px; color: #cfe0ff; }
+.hp-hero-remain { width: 146px; height: 18px; font-size: 14px; font-weight: bold; color: #7dffb0; }
+
+.hp-label { width: 168px; height: 22px; margin-left: 12px; font-size: 13px; color: #a6a6b0; }
+
+.hp-row {
+  width: 168px; height: 44px; margin: 3px 12px 0 12px; padding: 0 10px;
+  flex-direction: row; align-items: center;
+  background-color: #1f1f25; border-radius: 14px;
+}
+.hp-time { width: 54px; height: 26px; font-size: 15px; font-weight: bold; color: #ffffff; }
+.hp-name { width: 94px; height: 30px; font-size: 19px; font-weight: bold; color: #ffffff; }
+
+.hp-empty { width: 168px; height: 60px; margin: 8px 12px 0 12px; font-size: 16px; color: #e2e2e8; }
+
+.hp-btn {
+  width: 168px; height: 42px; margin: 8px 12px 0 12px;
+  justify-content: center; align-items: center; flex-direction: row;
+  background-color: #1b2233; border-width: 2px; border-color: #2f4a86; border-radius: 21px;
+}
+.hp-btn-t { font-size: 17px; font-weight: bold; color: #cfdcff; }
+
+/* —— 天视图 —— */
+.dp-top {
+  width: 192px; height: 62px; padding: 28px 12px 0 12px;
+  flex-direction: row; align-items: center; justify-content: space-between;
+}
+.dp-nav {
+  width: 30px; height: 30px; border-radius: 15px; background-color: #1a1b20;
+  justify-content: center; align-items: center; flex-direction: row;
+}
+.dp-arrow { width: 16px; height: 20px; font-size: 18px; color: #ffffff; text-align: center; }
+.dp-title { width: 96px; height: 30px; font-size: 22px; font-weight: bold; color: #ffffff; text-align: center; }
+.dp-sub { width: 168px; height: 18px; margin-left: 12px; font-size: 12px; color: #8a90a0; }
+
+.dp-row {
+  width: 168px; height: 24px; margin: 1px 12px 0 12px; padding: 0 8px;
+  flex-direction: row; align-items: center;
+  background-color: #17181c; border-radius: 10px;
+}
+.dp-time { width: 52px; height: 18px; font-size: 12px; color: #9aa0ab; }
+.dp-name { width: 96px; height: 20px; font-size: 15px; font-weight: bold; color: #ffffff; }

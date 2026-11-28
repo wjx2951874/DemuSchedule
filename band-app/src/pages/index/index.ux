@@ -1,54 +1,44 @@
 <template>
 	<div class="page">
-		<div class="h6-top">
-			<div class="h6-left">
-				<text class="h6-weekday">{{ weekdayText }}</text>
-				<text class="h6-week" if="{{ weekText }}">{{ weekText }}</text>
-			</div>
-			<text class="h6-link" @click="goSettings">设置</text>
+		<div class="hp-top">
+			<text class="hp-day">{{ weekdayText }}</text>
+			<text class="hp-week" if="{{ weekText }}">{{ weekText }}</text>
+			<div class="hp-set" @click="goSettings"><text class="hp-set-t">设置</text></div>
 		</div>
 
-		<!-- 正在上的课：不用嵌套 div，纯文字叠放 -->
-		<div class="h6-hero" if="{{ heroOn }}" @click="openDay">
-			<text class="h6-hero-tag">{{ heroTag }}</text>
-			<text class="h6-hero-name {{ heroNameClass }}">{{ heroName }}</text>
-			<text class="h6-hero-sub">{{ heroSub }}</text>
-			<text class="h6-hero-remain">{{ heroRemain }}</text>
+		<div class="hp-hero" if="{{ heroOn }}" @click="openDay">
+			<text class="hp-hero-tag">{{ heroTag }}</text>
+			<text class="hp-hero-name">{{ heroName }}</text>
+			<text class="hp-hero-sub">{{ heroSub }}</text>
+			<text class="hp-hero-remain">{{ heroRemain }}</text>
 		</div>
 
-		<text class="h6-label" if="{{ labelOn }}">{{ labelText }}</text>
+		<text class="hp-label" if="{{ labelOn }}">{{ labelText }}</text>
 
-		<div class="h6-list">
-		<!-- 课程行：不用 for（这台设备的 Vela 循环不渲染），改成 5 个固定行 -->
-		<div class="h6-row {{ r1.cls }}" if="{{ r1.on }}">
-			<text class="h6-start" style="color: {{ r1.color }};">{{ r1.start }}</text>
-			<text class="h6-name {{ r1.nameClass }}">{{ r1.name }}</text>
+		<div class="hp-row" if="{{ r1.on }}">
+			<text class="hp-time" style="color: {{ r1.color }};">{{ r1.start }}</text>
+			<text class="hp-name">{{ r1.name }}</text>
 		</div>
-		<div class="h6-row {{ r2.cls }}" if="{{ r2.on }}">
-			<text class="h6-start" style="color: {{ r2.color }};">{{ r2.start }}</text>
-			<text class="h6-name {{ r2.nameClass }}">{{ r2.name }}</text>
+		<div class="hp-row" if="{{ r2.on }}">
+			<text class="hp-time" style="color: {{ r2.color }};">{{ r2.start }}</text>
+			<text class="hp-name">{{ r2.name }}</text>
 		</div>
-		<div class="h6-row {{ r3.cls }}" if="{{ r3.on }}">
-			<text class="h6-start" style="color: {{ r3.color }};">{{ r3.start }}</text>
-			<text class="h6-name {{ r3.nameClass }}">{{ r3.name }}</text>
+		<div class="hp-row" if="{{ r3.on }}">
+			<text class="hp-time" style="color: {{ r3.color }};">{{ r3.start }}</text>
+			<text class="hp-name">{{ r3.name }}</text>
 		</div>
-		<div class="h6-row {{ r4.cls }}" if="{{ r4.on }}">
-			<text class="h6-start" style="color: {{ r4.color }};">{{ r4.start }}</text>
-			<text class="h6-name {{ r4.nameClass }}">{{ r4.name }}</text>
+		<div class="hp-row" if="{{ r4.on }}">
+			<text class="hp-time" style="color: {{ r4.color }};">{{ r4.start }}</text>
+			<text class="hp-name">{{ r4.name }}</text>
 		</div>
-		<div class="h6-row {{ r5.cls }}" if="{{ r5.on }}">
-			<text class="h6-start" style="color: {{ r5.color }};">{{ r5.start }}</text>
-			<text class="h6-name {{ r5.nameClass }}">{{ r5.name }}</text>
+		<div class="hp-row" if="{{ r5.on }}">
+			<text class="hp-time" style="color: {{ r5.color }};">{{ r5.start }}</text>
+			<text class="hp-name">{{ r5.name }}</text>
 		</div>
 
-		</div>
+		<text class="hp-empty" if="{{ emptyOn }}">{{ emptyText }}</text>
 
-		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>
-
-		<div class="h6-btn" @click="openDay">
-			<text class="h6-btn-text">课程表</text>
-			<text class="h6-btn-arrow">›</text>
-		</div>
+		<div class="hp-btn" @click="openDay"><text class="hp-btn-t">课程表 ›</text></div>
 	</div>
 </template>
 
@@ -104,7 +94,6 @@ export default {
 		heroOn: false,
 		heroName: '',
 		heroNameClass: '',
-		heroTag: '',
 		heroSub: '',
 		heroRemain: '',
 		heroProgress: 0,
