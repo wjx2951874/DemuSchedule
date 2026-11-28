@@ -23,13 +23,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import com.demu.glass.demuGlassDialogSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -706,11 +708,16 @@ private fun TimeEditSheet(
     onCancel: () -> Unit,
 ) {
     var draft by remember(edit) { mutableStateOf(edit.value) }
-    val bg = com.demu.glass.demuDialogSurfaceColor()
+    val isLightSheet = MiuixTheme.colorScheme.surface.luminance() > 0.5f
+    val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(bg),
+            .demuGlassDialogSurface(
+                androidx.compose.ui.graphics.RectangleShape,
+                snapshot,
+                isLightSheet,
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -734,7 +741,7 @@ private fun TimeEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TextButton("取消", onClick = onCancel, modifier = Modifier.weight(1f))
             TextButton("确认", onClick = { onConfirm(draft) }, modifier = Modifier.weight(1f))

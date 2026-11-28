@@ -115,6 +115,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import com.demu.glass.DemuGlassBackdrop
+import com.demu.glass.demuGlassDialogSurface
+import com.demu.glass.rememberDialogBackdropSnapshot
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop as softRememberLayerBackdrop
@@ -200,13 +202,18 @@ fun SheetOverlay(
                 ),
             contentAlignment = Alignment.BottomCenter
         ) {
+            val isLightDialog = MiuixTheme.colorScheme.surface.luminance() > 0.5f
+            val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-                    .background(com.demu.glass.demuDialogSurfaceColor())
+                    .demuGlassDialogSurface(
+                        androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+                        snapshot,
+                        isLightDialog,
+                    )
                     // 只吞掉点击，不做 clickable：clickable 会请求焦点，点空白处就把输入框的焦点抢走，
                     // 键盘当场收起、再点输入框又弹出来，看起来就是"闪一下输入法"
                     .pointerInput(Unit) { detectTapGestures { } }
@@ -2139,7 +2146,7 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (existing != null) {
                         TextButton("删除", onClick = {
                             save(
@@ -2305,7 +2312,7 @@ title = "周${dayNames[dow - 1]} · $pLabel",
             summary = "将清除本机登录状态，课表与设置不受影响",
             onDismiss = { showLogoutConfirm = false }
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton("取消", onClick = { showLogoutConfirm = false }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {
@@ -2326,7 +2333,7 @@ title = "清空课程表",
     summary = "将删除全部课程（保留节次时间设置）",
     onDismiss = { showClear = false }
 ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton("取消", onClick = { showClear = false }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {
@@ -2421,7 +2428,7 @@ title = "节次时间",
                 rows.add(PeriodRowState(maxId + 1, "08:00", "08:45", ""))
             })
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton("取消", onClick = { onDismiss() }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {

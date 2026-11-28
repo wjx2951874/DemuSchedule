@@ -49,6 +49,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -66,6 +67,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import com.demu.glass.demuGlassDialogSurface
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -252,7 +254,10 @@ fun DemuAccountPage(
                         .focusRequester(focus),
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     TextButton(
                         text = "取消",
                         onClick = { editNickname = false },
@@ -681,14 +686,19 @@ private fun DemuSheetDialog(
             // 之前手动读 WindowInsets.ime 再减一次，Dialog 窗口拿不到 insets 时算出全屏高，
             // 面板就会被键盘顶出屏幕（表现为弹窗整体上移、标题被裁）。
             val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 12.dp
+            val isLightDialog = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface.luminance() > 0.5f
+            val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                     .heightIn(max = panelMaxHeight.coerceAtLeast(180.dp))
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(DialogDefaults.backgroundColor())
+                    .demuGlassDialogSurface(
+                        RoundedCornerShape(32.dp),
+                        snapshot,
+                        isLightDialog,
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -751,11 +761,15 @@ private fun SheetToast(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val isLightDialog2 = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface.luminance() > 0.5f
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.84f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(DialogDefaults.backgroundColor())
+                .demuGlassDialogSurface(
+                    RoundedCornerShape(28.dp),
+                    com.demu.glass.rememberDialogBackdropSnapshot(),
+                    isLightDialog2,
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
