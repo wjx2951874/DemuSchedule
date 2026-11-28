@@ -999,6 +999,7 @@
 .h6-list {
   width: 172px;
   flex: 1;
+  flex-direction: column;   /* 关键：Vela div 默认 row，漏写会把课程行横向挤成细条并偏右 */
   padding: 0 10px 0 10px;
 }
 .h6-row {
@@ -1153,6 +1154,7 @@
 .d6-list {
   width: 172px;
   flex: 1;
+  flex-direction: column;
   position: relative;
   padding: 0 10px 0 10px;
 }
