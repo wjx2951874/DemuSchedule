@@ -15,8 +15,8 @@ android {
         applicationId "com.schedule.demu"
         minSdk 33
         targetSdk 36
-        versionCode 28
-        versionName "1.1.0-beta18"
+        versionCode 29
+        versionName "1.1.0-beta19"
     }
 
     signingConfigs {
@@ -81,4 +81,6 @@ dependencies {
 
     // 柔光玻璃内核（Apache-2.0）：https://github.com/HaoZai000/SoftGlass
     implementation 'com.github.HaoZai000.SoftGlass:softglass:0.1.4'
+    // 参考项目的控件库（Apache-2.0）：玻璃下拉 OverlayDropdownMenu / BasicComponent
+    implementation 'com.github.HaoZai000.NexioUI:nexioui:0.1.1'
 }
