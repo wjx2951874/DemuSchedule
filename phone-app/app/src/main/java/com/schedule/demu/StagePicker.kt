@@ -741,7 +741,7 @@ private fun TimeEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             TextButton("取消", onClick = onCancel, modifier = Modifier.weight(1f))
             TextButton("确认", onClick = { onConfirm(draft) }, modifier = Modifier.weight(1f))
@@ -825,7 +825,7 @@ private fun TuneRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TextButton("删除这一行", onClick = onDelete, modifier = Modifier.weight(1f))
                 TextButton("改好了", onClick = onToggle, modifier = Modifier.weight(1f))

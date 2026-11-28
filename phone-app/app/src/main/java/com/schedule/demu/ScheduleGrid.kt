@@ -320,7 +320,7 @@ fun ScheduleSettingsDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TextButton("设为本周一", onClick = {
                         val c = java.util.Calendar.getInstance()
                         c.add(java.util.Calendar.DAY_OF_YEAR, -(c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)

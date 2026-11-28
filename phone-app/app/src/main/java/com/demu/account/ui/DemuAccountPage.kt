@@ -256,7 +256,7 @@ fun DemuAccountPage(
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     TextButton(
                         text = "取消",
@@ -314,7 +314,7 @@ fun DemuAccountPage(
                     // 按钮固定在面板底部，不跟字段一起滚动
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         TextButton(
                             text = "取消",
@@ -436,7 +436,7 @@ fun DemuAccountPage(
                     // 按钮固定在面板底部，不跟字段一起滚动
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         TextButton(
                             text = "取消",
@@ -547,7 +547,7 @@ fun DemuAccountPage(
                     // 按钮固定在面板底部，不跟字段一起滚动
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         TextButton(
                             text = "取消",

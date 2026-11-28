@@ -864,7 +864,7 @@ private fun DemuShell(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TextButton("刷新设备", onClick = { refreshDevice() }, modifier = Modifier.weight(1f))
                     TextButton("测试连接", onClick = { ping() }, modifier = Modifier.weight(1f))
                 }
@@ -877,7 +877,7 @@ private fun DemuShell(
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TextButton("申请权限", onClick = {
                         val node = sync.currentNode ?: run { refreshDevice(); return@TextButton }
                         sync.checkPermission(node) { dm, _ ->
@@ -1795,7 +1795,7 @@ title = "导入课表",
                         cornerRadius = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp)
+                            .padding(vertical = 6.dp)
                     ) { Text(label, fontSize = 14.sp) }
                 }
             }
@@ -2146,7 +2146,7 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (existing != null) {
                         TextButton("删除", onClick = {
                             save(
@@ -2312,7 +2312,7 @@ title = "周${dayNames[dow - 1]} · $pLabel",
             summary = "将清除本机登录状态，课表与设置不受影响",
             onDismiss = { showLogoutConfirm = false }
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TextButton("取消", onClick = { showLogoutConfirm = false }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {
@@ -2333,7 +2333,7 @@ title = "清空课程表",
     summary = "将删除全部课程（保留节次时间设置）",
     onDismiss = { showClear = false }
 ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TextButton("取消", onClick = { showClear = false }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {
@@ -2428,7 +2428,7 @@ title = "节次时间",
                 rows.add(PeriodRowState(maxId + 1, "08:00", "08:45", ""))
             })
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TextButton("取消", onClick = { onDismiss() }, modifier = Modifier.weight(1f))
                 Button(
                     onClick = {
