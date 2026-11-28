@@ -915,7 +915,10 @@
 }
 /* 上课中：整卡填充，白字 */
 .h6-hero {
-  margin: 6px 12px 10px 12px;
+  width: 168px;
+  height: 104px;
+  flex-direction: column;
+  margin: 6px 12px 8px 12px;
   padding: 8px 12px 8px 12px;
   border-radius: 22px;
   background-color: #16386e;
@@ -927,6 +930,8 @@
   align-items: center;
 }
 .h6-hero-tag {
+  width: 140px;
+  height: 22px;
   font-size: 13px;
   color: #ffffff;
   padding: 2px 8px;
@@ -939,6 +944,8 @@
   margin-left: 8px;
 }
 .h6-hero-name {
+  width: 140px;
+  height: 38px;
   font-size: 30px;
   font-weight: bold;
   color: #ffffff;
@@ -1014,6 +1021,7 @@
   flex-direction: column;
 }
 .h6-start {
+  width: 48px;
   font-size: 15px;
   font-weight: bold;
   color: #ececf0;
@@ -1037,6 +1045,7 @@
   flex-direction: column;
 }
 .h6-name {
+  width: 84px;
   font-size: 26px;
   font-weight: bold;
   color: #ffffff;
@@ -1075,6 +1084,7 @@
   align-items: center;
 }
 .h6-empty-text {
+  width: 160px;
   font-size: 23px;
   line-height: 32px;
   color: #e2e2e8;
@@ -1160,11 +1170,13 @@
   flex-direction: column;
 }
 .d6-start {
+  width: 48px;
   font-size: 15px;
   font-weight: bold;
   color: #ececf0;
 }
 .d6-row.live .d6-start {
+  width: 48px;
   color: #5df08d;
 }
 .d6-end {
@@ -1183,6 +1195,7 @@
   flex-direction: column;
 }
 .d6-name {
+  width: 100px;
   font-size: 24px;
   font-weight: bold;
   color: #ffffff;

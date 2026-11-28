@@ -1,6 +1,5 @@
 <template>
 	<div class="page">
-		<!-- 顶部：只有周几 + 周次，右上小字进设置 -->
 		<div class="h6-top">
 			<div class="h6-left">
 				<text class="h6-weekday">{{ weekdayText }}</text>
@@ -9,43 +8,40 @@
 			<text class="h6-link" @click="goSettings">设置</text>
 		</div>
 
-		<!-- 正在上的课：大卡片 -->
+		<!-- 正在上的课：不用嵌套 div，纯文字叠放 -->
 		<div class="h6-hero" if="{{ heroOn }}" @click="openDay">
-			<div class="h6-hero-head">
-				<text class="h6-hero-tag">上课中</text>
-				<text class="h6-hero-period" if="{{ heroPeriod }}">{{ heroPeriod }}</text>
-			</div>
+			<text class="h6-hero-tag">{{ heroTag }}</text>
 			<text class="h6-hero-name {{ heroNameClass }}">{{ heroName }}</text>
-			<text class="h6-hero-sub" if="{{ heroSub }}">{{ heroSub }}</text>
-			<text class="h6-hero-remain" if="{{ heroRemain }}">{{ heroRemain }}</text>
-			<div class="h6-hero-bar">
-				<div class="h6-hero-fill" style="width: {{ heroProgress }}%; background-color: {{ heroColor }};"></div>
-			</div>
+			<text class="h6-hero-sub">{{ heroSub }}</text>
+			<text class="h6-hero-remain">{{ heroRemain }}</text>
 		</div>
 
-		<text class="h6-label" if="{{ rows.length && !heroOn }}">{{ labelText }}</text>
-		<text class="h6-plain" if="{{ plainText }}">{{ plainText }}</text>
+		<text class="h6-label" if="{{ labelOn }}">{{ labelText }}</text>
 
-		<!-- 接下来几节：小行 -->
-		<div class="h6-list" if="{{ rows.length }}">
-			<div class="h6-row {{ it.cls }}" for="{{ rows }}" for-item="it">
-					<div class="h6-time">
-						<text class="h6-start">{{ it.start }}</text>
-						<text class="h6-end">{{ it.end }}</text>
-					</div>
-					<text class="h6-bar" style="background-color: {{ it.color }};"></text>
-					<div class="h6-main">
-						<text class="h6-name {{ it.nameClass }}">{{ it.name }}</text>
-						<text class="h6-meta {{ it.live ? 'live' : '' }}" if="{{ it.meta }}">{{ it.meta }}</text>
-					</div>
-			</div>
+		<!-- 课程行：不用 for（这台设备的 Vela 循环不渲染），改成 5 个固定行 -->
+		<div class="h6-row {{ r1.cls }}" if="{{ r1.on }}">
+			<text class="h6-start" style="color: {{ r1.color }};">{{ r1.start }}</text>
+			<text class="h6-name {{ r1.nameClass }}">{{ r1.name }}</text>
+		</div>
+		<div class="h6-row {{ r2.cls }}" if="{{ r2.on }}">
+			<text class="h6-start" style="color: {{ r2.color }};">{{ r2.start }}</text>
+			<text class="h6-name {{ r2.nameClass }}">{{ r2.name }}</text>
+		</div>
+		<div class="h6-row {{ r3.cls }}" if="{{ r3.on }}">
+			<text class="h6-start" style="color: {{ r3.color }};">{{ r3.start }}</text>
+			<text class="h6-name {{ r3.nameClass }}">{{ r3.name }}</text>
+		</div>
+		<div class="h6-row {{ r4.cls }}" if="{{ r4.on }}">
+			<text class="h6-start" style="color: {{ r4.color }};">{{ r4.start }}</text>
+			<text class="h6-name {{ r4.nameClass }}">{{ r4.name }}</text>
+		</div>
+		<div class="h6-row {{ r5.cls }}" if="{{ r5.on }}">
+			<text class="h6-start" style="color: {{ r5.color }};">{{ r5.start }}</text>
+			<text class="h6-name {{ r5.nameClass }}">{{ r5.name }}</text>
 		</div>
 
-		<div class="h6-empty" if="{{ !rows.length && !heroOn }}">
-			<text class="h6-empty-text">{{ emptyText }}</text>
-		</div>
+		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>
 
-		<!-- 课程表入口 -->
 		<div class="h6-btn" @click="openDay">
 			<text class="h6-btn-text">课程表</text>
 			<text class="h6-btn-arrow">›</text>
@@ -93,12 +89,19 @@ export default {
 		weekdayText: '',
 		weekText: '',
 		rows: [],
+		r1: { on: false },
+		r2: { on: false },
+		r3: { on: false },
+		r4: { on: false },
+		r5: { on: false },
+		labelOn: false,
+		emptyOn: false,
+		heroTag: '',
 		labelText: '接下来',
-		plainText: '',
 		heroOn: false,
 		heroName: '',
 		heroNameClass: '',
-		heroPeriod: '',
+		heroTag: '',
 		heroSub: '',
 		heroRemain: '',
 		heroProgress: 0,
@@ -271,7 +274,7 @@ export default {
 			const c = heroRow.course;
 			this.heroName = c.name;
 			this.heroNameClass = nameSizeClass(c.name);
-			this.heroPeriod = periodName({ id: heroRow.period, name: heroRow.name });
+			this.heroTag = '上课中 · ' + periodName({ id: heroRow.period, name: heroRow.name });
 			this.heroSub = heroRow.start + '-' + heroRow.end;
 			this.heroRemain = '还剩 ' + remainMinutes(cur.current, now) + ' 分钟';
 			const pct = Math.round(((nowMin - hm2m(heroRow.start)) / Math.max(1, hm2m(heroRow.end) - hm2m(heroRow.start))) * 100);
@@ -282,13 +285,13 @@ export default {
 		// 其余课程 → 小行
 		const rest = heroRow ? items.filter((r) => r.period !== heroRow.period) : items;
 		this.labelText = fromTomorrow ? WEEK_NAMES[showDow] : '接下来';
-		this.rows = rest.slice(0, this.heroOn ? 3 : 5).map((r, i) => {
+		const out = rest.slice(0, this.heroOn ? 3 : 5).map((r, i) => {
 			const c = r.course;
 			let meta = periodName({ id: r.period, name: r.name });
 			if (fromTomorrow) meta = WEEK_NAMES[showDow] + ' · ' + meta;
 			const isNext = !fromTomorrow && !this.heroOn && i === 0;
-			if (isNext) meta = '下一节 · ' + meta;
 			return {
+				on: true,
 				start: r.start,
 				end: r.end,
 				name: c.name,
@@ -299,10 +302,14 @@ export default {
 				cls: fromTomorrow ? 'tmr' : ''
 			};
 		});
-		// 兜底：把前两节课压成一行纯文字，方框行万一又被裁掉也还能看见内容
-		this.plainText = this.rows.length
-			? this.rows.slice(0, 2).map((r) => r.start + ' ' + r.name).join('   ')
-			: '';
+		this.rows = out;
+		this.r1 = out[0] || { on: false };
+		this.r2 = out[1] || { on: false };
+		this.r3 = out[2] || { on: false };
+		this.r4 = out[3] || { on: false };
+		this.r5 = out[4] || { on: false };
+		this.labelOn = !!(out.length && !this.heroOn);
+		this.emptyOn = !out.length && !this.heroOn;
 		if (!this.rows.length && !this.heroOn) this.emptyText = '课表里还没有课程';
 	},
 	openDay() {

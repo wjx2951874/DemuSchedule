@@ -1,6 +1,5 @@
 <template>
 	<div class="page">
-		<!-- 顶部：‹ 周几 › 左右切天 -->
 		<div class="d6-top">
 			<div class="d6-nav {{ canPrev ? '' : 'off' }}" @click="prevDay">
 				<image class="d6-arrow" src="/common/arrow-left.png"></image>
@@ -12,25 +11,64 @@
 		</div>
 		<text class="d6-sub">{{ subLabel }}</text>
 
-		<list class="d6-list" if="{{ rows.length }}">
-			<list-item type="row" for="{{ rows }}" for-item="it" style="width: 172px; height: 54px;">
-				<div class="d6-row {{ it.hot ? 'live' : '' }}" @longpress="onLongPress($item)">
-					<div class="d6-time">
-						<text class="d6-start">{{ it.start }}</text>
-						<text class="d6-end">{{ it.end }}</text>
-					</div>
-					<text class="d6-bar" style="background-color: {{ it.color }};"></text>
-					<div class="d6-main">
-						<text class="d6-name {{ it.course ? '' : 'dim' }} {{ it.nameClass }}">{{ it.course ? item.course.name : '自习' }}</text>
-						<text class="d6-meta {{ it.hot ? 'live' : '' }}" if="{{ it.subText }}">{{ it.subText }}</text>
-					</div>
-				</div>
-			</list-item>
-		</list>
-
-		<div class="h6-empty" if="{{ !rows.length }}">
-			<text class="h6-empty-text">{{ emptyText }}</text>
+		<div class="d6-row {{ d1.hot ? 'live' : '' }}" if="{{ d1.on }}" @longpress="onLongPress(d1)">
+			<text class="d6-start">{{ d1.start }}</text>
+			<text class="d6-name {{ d1.nameClass }}" style="color: {{ d1.color }};">{{ d1.name }}</text>
 		</div>
+		<div class="d6-row {{ d2.hot ? 'live' : '' }}" if="{{ d2.on }}" @longpress="onLongPress(d2)">
+			<text class="d6-start">{{ d2.start }}</text>
+			<text class="d6-name {{ d2.nameClass }}" style="color: {{ d2.color }};">{{ d2.name }}</text>
+		</div>
+		<div class="d6-row {{ d3.hot ? 'live' : '' }}" if="{{ d3.on }}" @longpress="onLongPress(d3)">
+			<text class="d6-start">{{ d3.start }}</text>
+			<text class="d6-name {{ d3.nameClass }}" style="color: {{ d3.color }};">{{ d3.name }}</text>
+		</div>
+		<div class="d6-row {{ d4.hot ? 'live' : '' }}" if="{{ d4.on }}" @longpress="onLongPress(d4)">
+			<text class="d6-start">{{ d4.start }}</text>
+			<text class="d6-name {{ d4.nameClass }}" style="color: {{ d4.color }};">{{ d4.name }}</text>
+		</div>
+		<div class="d6-row {{ d5.hot ? 'live' : '' }}" if="{{ d5.on }}" @longpress="onLongPress(d5)">
+			<text class="d6-start">{{ d5.start }}</text>
+			<text class="d6-name {{ d5.nameClass }}" style="color: {{ d5.color }};">{{ d5.name }}</text>
+		</div>
+		<div class="d6-row {{ d6.hot ? 'live' : '' }}" if="{{ d6.on }}" @longpress="onLongPress(d6)">
+			<text class="d6-start">{{ d6.start }}</text>
+			<text class="d6-name {{ d6.nameClass }}" style="color: {{ d6.color }};">{{ d6.name }}</text>
+		</div>
+		<div class="d6-row {{ d7.hot ? 'live' : '' }}" if="{{ d7.on }}" @longpress="onLongPress(d7)">
+			<text class="d6-start">{{ d7.start }}</text>
+			<text class="d6-name {{ d7.nameClass }}" style="color: {{ d7.color }};">{{ d7.name }}</text>
+		</div>
+		<div class="d6-row {{ d8.hot ? 'live' : '' }}" if="{{ d8.on }}" @longpress="onLongPress(d8)">
+			<text class="d6-start">{{ d8.start }}</text>
+			<text class="d6-name {{ d8.nameClass }}" style="color: {{ d8.color }};">{{ d8.name }}</text>
+		</div>
+		<div class="d6-row {{ d9.hot ? 'live' : '' }}" if="{{ d9.on }}" @longpress="onLongPress(d9)">
+			<text class="d6-start">{{ d9.start }}</text>
+			<text class="d6-name {{ d9.nameClass }}" style="color: {{ d9.color }};">{{ d9.name }}</text>
+		</div>
+		<div class="d6-row {{ d10.hot ? 'live' : '' }}" if="{{ d10.on }}" @longpress="onLongPress(d10)">
+			<text class="d6-start">{{ d10.start }}</text>
+			<text class="d6-name {{ d10.nameClass }}" style="color: {{ d10.color }};">{{ d10.name }}</text>
+		</div>
+		<div class="d6-row {{ d11.hot ? 'live' : '' }}" if="{{ d11.on }}" @longpress="onLongPress(d11)">
+			<text class="d6-start">{{ d11.start }}</text>
+			<text class="d6-name {{ d11.nameClass }}" style="color: {{ d11.color }};">{{ d11.name }}</text>
+		</div>
+		<div class="d6-row {{ d12.hot ? 'live' : '' }}" if="{{ d12.on }}" @longpress="onLongPress(d12)">
+			<text class="d6-start">{{ d12.start }}</text>
+			<text class="d6-name {{ d12.nameClass }}" style="color: {{ d12.color }};">{{ d12.name }}</text>
+		</div>
+		<div class="d6-row {{ d13.hot ? 'live' : '' }}" if="{{ d13.on }}" @longpress="onLongPress(d13)">
+			<text class="d6-start">{{ d13.start }}</text>
+			<text class="d6-name {{ d13.nameClass }}" style="color: {{ d13.color }};">{{ d13.name }}</text>
+		</div>
+		<div class="d6-row {{ d14.hot ? 'live' : '' }}" if="{{ d14.on }}" @longpress="onLongPress(d14)">
+			<text class="d6-start">{{ d14.start }}</text>
+			<text class="d6-name {{ d14.nameClass }}" style="color: {{ d14.color }};">{{ d14.name }}</text>
+		</div>
+
+		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>
 
 		<div class="h6-btn" @click="goBack">
 			<text class="h6-btn-text">返回</text>
@@ -188,6 +226,19 @@ export default {
 				hot: !!(this.offset === 0 && c && cur.current && cur.current.id === item.period)
 			};
 		});
+		const arr = this.rows;
+		for (let i = 1; i <= 14; i++) {
+			const it = arr[i - 1];
+			this['d' + i] = it ? {
+				on: true,
+				start: it.start,
+				name: it.course ? it.course.name : '自习',
+				nameClass: it.course ? it.nameClass : '',
+				color: it.color,
+				hot: it.hot
+			} : { on: false };
+		}
+		this.emptyOn = !arr.length;
 		this.emptyText = this.weekdayLabel + '没有课程安排';
 	},
 	// 编辑页暂时下线（安装会触发重启），长按只做提示
