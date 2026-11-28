@@ -38,6 +38,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ExpandLess
 import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
@@ -121,14 +122,28 @@ fun GlassSpinnerPreference(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Text(currentLabel, fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = MiuixIcons.Regular.ExpandMore,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                modifier = Modifier.size(18.dp),
+            // 右侧与原生 OverlaySpinnerPreference 同构：当前值 + 上下两枚小箭头竖排
+            Text(
+                currentLabel,
+                fontSize = 15.sp,
+                maxLines = 1,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
             )
+            Spacer(Modifier.width(4.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = MiuixIcons.Regular.ExpandLess,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.size(12.dp),
+                )
+                Icon(
+                    imageVector = MiuixIcons.Regular.ExpandMore,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.size(12.dp),
+                )
+            }
         }
 
         OverlayListPopup(
