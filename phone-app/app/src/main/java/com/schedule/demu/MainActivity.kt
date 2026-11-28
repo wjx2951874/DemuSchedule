@@ -1704,7 +1704,11 @@ private fun DemuShell(
             )
         },
         bottomBar = {
-            if (!navFloat) {
+            // 底栏始终组合，切换「底栏形态」时不再销毁/重建 bar：
+            // FloatingBottomBar 内部持有 rememberCoroutineScope，组件被销毁后动画再 launch 会闪退
+            Box(
+                Modifier.then(if (navFloat) Modifier.height(0.dp) else Modifier)
+            ) {
                 LiquidNavBar(
                     selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),
                     onTabSelected = { di -> selectedTab = pageOrder[di]; DemuScroll.tick++ },
@@ -1744,8 +1748,9 @@ private fun DemuShell(
                 }
             }
             // 悬浮胶囊 overlay：在录制容器【之外】（不污染录制层）、内容 Box 之内（采样坐标合法）
-            if (navFloat) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            // 同样常驻组合（隐藏时高度 0），避免切换形态时销毁持有 scope 的 bar
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.then(if (!navFloat) Modifier.height(0.dp) else Modifier)) {
                     androidx.compose.runtime.key(tabItems.size) {
                     LiquidNavBar(
                         selectedTabIndex = pageOrder.indexOf(selectedTab).coerceAtLeast(0),

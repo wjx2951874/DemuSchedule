@@ -111,7 +111,8 @@ class FloatingBottomBarColors(
 
 // Defaults object for creating the Colors instance
 object FloatingBottomBarDefaults {
-    @Composable
+
+@Composable
     fun colors(
         containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
         indicatorColor: Color = MiuixTheme.colorScheme.primary,
@@ -295,14 +296,14 @@ fun <T> FloatingBottomBar(
                 }
                 updateValue(targetIndex.toFloat())
                 intentIndex = -1
-                animationScope.launch {
+                animationScope.launchSafely {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
             onDragCancelled = {
                 updateValue(currentIndex.toFloat())
                 intentIndex = -1
-                animationScope.launch {
+                animationScope.launchSafely {
                     offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
                 }
             },
@@ -312,7 +313,7 @@ fun <T> FloatingBottomBar(
                         .fastCoerceIn(0f, (tabsCount - 1).toFloat())
                     intentIndex = newValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     updateValue(newValue)
-                    animationScope.launch {
+                    animationScope.launchSafely {
                         offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
                     }
                 }
@@ -618,5 +619,14 @@ fun <T> FloatingBottomBar(
                 }
             }
         }
+    }
+}
+
+/** rememberCoroutineScope 在组件被销毁后再 launch 会抛 "rememberCoroutineScope left the composition" */
+private fun kotlinx.coroutines.CoroutineScope.launchSafely(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+    try {
+        launch(block = block)
+    } catch (_: IllegalStateException) {
+        // 组件已离开组合：这次动画直接丢弃，不要整 app 闪退
     }
 }

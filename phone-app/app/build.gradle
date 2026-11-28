@@ -15,8 +15,8 @@ android {
         applicationId "com.schedule.demu"
         minSdk 33
         targetSdk 36
-        versionCode 32
-        versionName "1.1.0-beta22"
+        versionCode 33
+        versionName "1.1.0-beta23"
     }
 
     signingConfigs {
