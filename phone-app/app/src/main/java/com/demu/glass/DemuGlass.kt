@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -291,4 +292,15 @@ fun Modifier.demuGlassLive(
             effects = { blur(blurPx) },
         )
         .background(tint.copy(alpha = tintAlpha), glassShape)
+}
+
+/**
+ * 对话框底色：原生 Dialog 底色压到半透明，让背后的页面透出来（玻璃感），
+ * 亮色 0.86 / 暗色 0.88，与参考实现的大面板材质同一档。
+ */
+@Composable
+fun demuDialogSurfaceColor(): Color {
+    val base = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    val isLight = base.luminance() > 0.5f
+    return base.copy(alpha = if (isLight) 0.86f else 0.88f)
 }

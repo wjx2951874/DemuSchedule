@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -202,7 +203,7 @@ fun SheetOverlay(
                     .imePadding()
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-                    .background(top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor())
+                    .background(com.demu.glass.demuDialogSurfaceColor())
                     // 只吞掉点击，不做 clickable：clickable 会请求焦点，点空白处就把输入框的焦点抢走，
                     // 键盘当场收起、再点输入框又弹出来，看起来就是"闪一下输入法"
                     .pointerInput(Unit) { detectTapGestures { } }
@@ -1554,8 +1555,22 @@ private fun DemuShell(
                                 onDismissRequest = { showCourseMenu = false },
                                 enableWindowDim = false,
                             ) {
-                                ListPopupColumn {
-                                    Column(Modifier.width(206.dp)) {
+                                // 参数取自参考实现：200dp 宽 / 25dp 连续圆角 / 上下 8dp /
+                                // 浅色白 0.76、深色黑 0.84 半透明材质
+                                val menuShape = remember {
+                                    com.haooz.softglass.shape.ContinuousRoundedRectangle(25.dp)
+                                }
+                                val isLight = MiuixTheme.colorScheme.surface.luminance() > 0.5f
+                                val menuBg = if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.76f)
+                                else Color(0xFF242424).copy(alpha = 0.84f)
+                                Column(
+                                    Modifier
+                                        .width(200.dp)
+                                        .shadow(12.dp, menuShape, clip = false)
+                                        .background(menuBg, menuShape)
+                                        .clip(menuShape)
+                                        .padding(vertical = 8.dp)
+                                ) {
                                         CourseMenuItem("导入课表", MiuixIcons.Regular.Import) {
                                             showCourseMenu = false
                                             showImportMenu = true
@@ -1585,7 +1600,6 @@ private fun DemuShell(
                                             showCourseMenu = false
                                             showClear = true
                                         }
-                                    }
                                 }
                             }
                         }
@@ -2385,7 +2399,8 @@ private fun CourseMenuItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .padding(horizontal = 8.dp)
+            .clip(com.haooz.softglass.shape.ContinuousRoundedRectangle(17.dp))
             .background(
                 if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f) else Color.Transparent
             )
@@ -2394,7 +2409,7 @@ private fun CourseMenuItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 14.dp, vertical = 10.5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -2403,7 +2418,7 @@ private fun CourseMenuItem(
             tint = fg.copy(alpha = 0.9f),
             modifier = Modifier.size(23.dp)
         )
-        Spacer(Modifier.width(14.dp))
-        Text(text = text, fontSize = 16.sp, color = fg)
+        Spacer(Modifier.width(10.dp))
+        Text(text = text, fontSize = 15.6.sp, fontWeight = FontWeight.Medium, color = fg)
     }
 }

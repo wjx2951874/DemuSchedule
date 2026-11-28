@@ -589,7 +589,7 @@ private fun WheelTimePicker(
     onValueChange: (Int) -> Unit,
 ) {
     val primary = MiuixTheme.colorScheme.primary
-    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    val bg = com.demu.glass.demuDialogSurfaceColor()
     var hour by remember(value) { mutableStateOf(value / 60) }
     var minute by remember(value) { mutableStateOf((value % 60) / 5) }
     Box(
@@ -706,7 +706,7 @@ private fun TimeEditSheet(
     onCancel: () -> Unit,
 ) {
     var draft by remember(edit) { mutableStateOf(edit.value) }
-    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    val bg = com.demu.glass.demuDialogSurfaceColor()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1110,7 +1110,7 @@ private fun WheelColumn(
     chrome: Boolean = true,
 ) {
     val primary = MiuixTheme.colorScheme.primary
-    val bg = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor()
+    val bg = com.demu.glass.demuDialogSurfaceColor()
     val count = values.size
     val half = visible / 2
     val seed = remember(values, selected) {
