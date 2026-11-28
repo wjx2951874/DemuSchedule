@@ -15,8 +15,8 @@ android {
         applicationId "com.schedule.demu"
         minSdk 33
         targetSdk 36
-        versionCode 10
-        versionName "1.0.9"
+        versionCode 11
+        versionName "1.1.0-beta1"
     }
 
     signingConfigs {
@@ -78,4 +78,7 @@ dependencies {
 
     // CSES（奶酪课程表 / ClassIsland）YAML 课表解析
     implementation 'org.yaml:snakeyaml:2.3'
+
+    // 柔光玻璃内核（Apache-2.0）：https://github.com/HaoZai000/SoftGlass
+    implementation 'com.github.HaoZai000.SoftGlass:softglass:0.1.4'
 }
