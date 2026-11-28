@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1532,16 +1533,33 @@ private fun DemuShell(
                         val moreInteraction = remember { MutableInteractionSource() }
                         val morePressed by moreInteraction.collectIsPressedAsState()
                         Box {
+                            // 参考实现：收起态玻璃不吃图标；玻璃透明度跟着顶栏滚动走，
+                            // 页面在顶部时只有三个点，滚动后才浮出材质（ThemeFill 白 0.55 / 黑 0.45）
+                            val scrollLimit = topBarScroll.state.heightOffsetLimit
+                            val scrollFrac = if (scrollLimit > 0f) {
+                                (topBarScroll.state.heightOffset / scrollLimit).coerceIn(0f, 1f)
+                            } else if (topBarScroll.state.collapsedFraction > 0f) 1f else 0f
+                            val isLightTheme = MiuixTheme.colorScheme.surface.luminance() > 0.5f
                             Box(
                                 Modifier
                                     .size(42.dp)
-                                    .demuGlassLive(softGlassBackdrop)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
                                     .clickable(
                                         interactionSource = moreInteraction,
                                         indication = null
                                     ) { showCourseMenu = true },
                                 contentAlignment = Alignment.Center
                             ) {
+                                Box(
+                                    Modifier
+                                        .matchParentSize()
+                                        .graphicsLayer { alpha = scrollFrac }
+                                        .demuGlassLive(
+                                            backdrop = softGlassBackdrop,
+                                            tint = if (isLightTheme) Color.White else Color.Black,
+                                            tintAlpha = if (isLightTheme) 0.55f else 0.45f,
+                                        )
+                                )
                                 Icon(
                                     imageVector = MiuixIcons.Regular.More,
                                     contentDescription = "更多",
@@ -1554,6 +1572,7 @@ private fun DemuShell(
                                 alignment = PopupPositionProvider.Align.End,
                                 onDismissRequest = { showCourseMenu = false },
                                 enableWindowDim = false,
+                                popupPositionProvider = DemuMenuPositionProvider,
                             ) {
                                 // 参数取自参考实现：200dp 宽 / 25dp 连续圆角 / 上下 8dp /
                                 // 浅色白 0.76、深色黑 0.84 半透明材质
@@ -1563,8 +1582,20 @@ private fun DemuShell(
                                 val isLight = MiuixTheme.colorScheme.surface.luminance() > 0.5f
                                 val menuBg = if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.76f)
                                 else Color(0xFF242424).copy(alpha = 0.84f)
+                                val menuProgress by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = if (showCourseMenu) 1f else 0.2f,
+                                    animationSpec = androidx.compose.animation.core.tween(220),
+                                    label = "menu-grow",
+                                )
                                 Column(
                                     Modifier
+                                        .graphicsLayer {
+                                            val p = menuProgress
+                                            scaleX = 0.2f + 0.8f * p
+                                            scaleY = 0.2f + 0.8f * p
+                                            alpha = ((p - 0.2f) / 0.8f).coerceIn(0f, 1f)
+                                            transformOrigin = TransformOrigin(1f, 0f)
+                                        }
                                         .width(200.dp)
                                         .shadow(12.dp, menuShape, clip = false)
                                         .background(menuBg, menuShape)
@@ -2421,4 +2452,24 @@ private fun CourseMenuItem(
         Spacer(Modifier.width(10.dp))
         Text(text = text, fontSize = 15.6.sp, fontWeight = FontWeight.Medium, color = fg)
     }
+}
+
+/** 菜单顶边、右边与「更多」按钮对齐：展开后正好把按钮盖住（参考实现的容器变换效果）。 */
+private object DemuMenuPositionProvider : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect,
+        windowSize: androidx.compose.ui.unit.IntRect,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: androidx.compose.ui.unit.IntSize,
+        popupBounds: androidx.compose.ui.unit.IntRect,
+        align: PopupPositionProvider.Align,
+    ): androidx.compose.ui.unit.IntOffset {
+        val x = (anchorBounds.right - popupContentSize.width).coerceAtLeast(0)
+        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        val y = anchorBounds.top.coerceIn(0, maxY)
+        return androidx.compose.ui.unit.IntOffset(x, y)
+    }
+
+    override fun getMargins(): androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(0.dp)
 }
