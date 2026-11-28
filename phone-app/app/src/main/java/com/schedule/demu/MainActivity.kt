@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -1593,16 +1594,22 @@ private fun DemuShell(
                                         .shadow(12.dp, menuShape, clip = false)
                                         // 兜底底色：万一 backdrop 在 Popup 窗口里取不到，面板也不至于全透
                                         .background(
-                                            if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.62f)
-                                            else Color(0xFF242424).copy(alpha = 0.68f),
+                                            if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.26f)
+                                            else Color(0xFF242424).copy(alpha = 0.30f),
                                             menuShape,
                                         )
                                         .demuGlassLive(
                                             backdrop = softGlassBackdrop,
                                             shape = com.demu.glass.DemuGlassShape.Rounded(25.dp),
-                                            blurRadius = 24.dp,
+                                            blurRadius = 26.dp,
                                             tint = if (isLight) Color.White else Color.Black,
-                                            tintAlpha = if (isLight) 0.30f else 0.34f,
+                                            tintAlpha = if (isLight) 0.16f else 0.20f,
+                                        )
+                                        // 玻璃的高光边：没有这一圈，面板在浅色页面上就只是一块灰白
+                                        .border(
+                                            1.dp,
+                                            Color.White.copy(alpha = if (isLight) 0.55f else 0.18f),
+                                            menuShape,
                                         )
                                         .clip(menuShape)
                                         .padding(vertical = 8.dp)
