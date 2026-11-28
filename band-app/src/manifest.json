@@ -1,8 +1,8 @@
 {
   "package": "com.schedule.demu",
   "name": "Demu课程表",
-  "versionName": "1.0.39",
-  "versionCode": 40,
+  "versionName": "1.0.40",
+  "versionCode": 41,
   "minPlatformVersion": 1200,
   "icon": "/common/icon-1_0_14.png",
   "simulationVersion": "default",

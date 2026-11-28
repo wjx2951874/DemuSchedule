@@ -1,5 +1,5 @@
 <template>
-	<div class="page">
+	<div class="page" style="height: {{ pageH }}px;">
 		<div class="dp-top">
 			<div class="dp-nav" @click="prevDay"><text class="dp-arrow">‹</text></div>
 			<text class="dp-title">{{ weekdayLabel }}</text>
@@ -7,61 +7,11 @@
 		</div>
 		<text class="dp-sub">{{ subLabel }}</text>
 
-		<div class="dp-row" if="{{ d1.on }}">
-			<text class="dp-time">{{ d1.start }}</text>
-			<text class="dp-name">{{ d1.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d2.on }}">
-			<text class="dp-time">{{ d2.start }}</text>
-			<text class="dp-name">{{ d2.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d3.on }}">
-			<text class="dp-time">{{ d3.start }}</text>
-			<text class="dp-name">{{ d3.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d4.on }}">
-			<text class="dp-time">{{ d4.start }}</text>
-			<text class="dp-name">{{ d4.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d5.on }}">
-			<text class="dp-time">{{ d5.start }}</text>
-			<text class="dp-name">{{ d5.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d6.on }}">
-			<text class="dp-time">{{ d6.start }}</text>
-			<text class="dp-name">{{ d6.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d7.on }}">
-			<text class="dp-time">{{ d7.start }}</text>
-			<text class="dp-name">{{ d7.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d8.on }}">
-			<text class="dp-time">{{ d8.start }}</text>
-			<text class="dp-name">{{ d8.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d9.on }}">
-			<text class="dp-time">{{ d9.start }}</text>
-			<text class="dp-name">{{ d9.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d10.on }}">
-			<text class="dp-time">{{ d10.start }}</text>
-			<text class="dp-name">{{ d10.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d11.on }}">
-			<text class="dp-time">{{ d11.start }}</text>
-			<text class="dp-name">{{ d11.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d12.on }}">
-			<text class="dp-time">{{ d12.start }}</text>
-			<text class="dp-name">{{ d12.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d13.on }}">
-			<text class="dp-time">{{ d13.start }}</text>
-			<text class="dp-name">{{ d13.name }}</text>
-		</div>
-		<div class="dp-row" if="{{ d14.on }}">
-			<text class="dp-time">{{ d14.start }}</text>
-			<text class="dp-name">{{ d14.name }}</text>
+		<div class="dp-list">
+			<div class="dp-row" for="{{item in rows}}" style="height: {{ rowH }}px;">
+				<text class="dp-time" style="font-size: {{ fsTime }}px;">{{ item.startText }}</text>
+				<text class="dp-name" style="width: {{ nameW }}px; font-size: {{ fsName }}px;">{{ item.nameText }}</text>
+			</div>
 		</div>
 
 		<div class="hp-btn" @click="goBack"><text class="hp-btn-t">返回</text></div>
@@ -70,6 +20,7 @@
 
 <script>
 import router from '@system.router';
+import device from '@system.device';
 import storage from '@system.storage';
 import {
 	normalizeSchedule,
@@ -98,6 +49,11 @@ function weekDiff(now, target) {
 
 export default {
 	private: {
+		pageH: 490,
+		rowH: 24,
+		fsTime: 12,
+		fsName: 15,
+		nameW: 92,
 		offset: 0,
 		canPrev: true,
 		canNext: true,
@@ -176,6 +132,41 @@ export default {
 		}
 		return clone;
 	},
+	/* 适配不同手环：pageH 按屏幕长宽比换算（designWidth=192，故宽度恒为满屏），
+	 * 高度不够时压行高与字号，而不是溢出到屏幕外 */
+	layout(count) {
+		const c = Math.max(1, count || 8);
+		const topPart = 62 + 18 + 26;      // 顶栏 + 副标题 + 返回按钮
+		const avail = this.pageH - topPart;
+		let rh = Math.min(26, Math.floor(avail / c));
+		rh = Math.max(16, rh);
+		this.rowH = rh;
+		this.fsTime = Math.max(10, Math.min(12, Math.round(rh * 0.5)));
+		this.fsName = Math.max(11, Math.min(15, Math.round(rh * 0.62)));
+		this.nameW = 168 - 8 - 52 - 2;
+	},
+	applyScreenSize() {
+		try {
+			if (device && device.getInfo) {
+				device.getInfo({
+					success: (r) => {
+						try {
+							const w = Number(r.screenWidth);
+							const h = Number(r.screenHeight);
+							const hd = Number(r.height) || 0;
+							if (w > 0 && h > 0 && h > w) {
+								this.pageH = Math.max(200, Math.min(760, Math.round(192 * (h / w))));
+							} else if (w > 0 && hd > 0 && hd > w) {
+								this.pageH = Math.max(200, Math.min(760, Math.round(192 * (hd / w))));
+							}
+							this.layout(14);
+						} catch (e) {}
+					},
+					fail: () => {}
+				});
+			}
+		} catch (e) {}
+	},
 	refresh() {
 		try {
 			this.refreshInner();
@@ -234,18 +225,13 @@ export default {
 			};
 		});
 		const arr = this.rows;
-		for (let i = 1; i <= 14; i++) {
-			const it = arr[i - 1];
-			this['d' + i] = it ? {
-				on: true,
-				start: it.start,
-				name: it.course ? it.course.name : '自习',
-				nameClass: it.course ? it.nameClass : '',
-				color: it.color,
-				hot: it.hot
-			} : { on: false };
-		}
 		this.emptyOn = !arr.length;
+		for (let i = 0; i < arr.length; i++) {
+			arr[i].startText = arr[i].start;
+			arr[i].nameText = arr[i].course ? arr[i].course.name : '自习';
+		}
+		this.rows = arr;
+		this.layout(list.length);
 		this.emptyText = this.weekdayLabel + '没有课程安排';
 	},
 	// 编辑页暂时下线（安装会触发重启），长按只做提示
