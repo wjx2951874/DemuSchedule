@@ -891,10 +891,12 @@
   padding: 40px 20px 4px 20px;
 }
 .h6-left {
+  width: 120px;
   flex-direction: row;
   align-items: flex-end;
 }
 .h6-weekday {
+  width: 96px;
   font-size: 28px;
   font-weight: bold;
   color: #ffffff;
@@ -973,6 +975,8 @@
   border-radius: 3px;
 }
 .h6-label {
+  width: 160px;
+  height: 26px;
   font-size: 15px;
   color: #a6a6b0;
   padding: 7px 16px 4px 16px;
@@ -1058,12 +1062,15 @@
   color: #5df08d;
 }
 .h6-plain {
+  width: 160px;
+  height: 22px;
   font-size: 16px;
   color: #9aa0ab;
   padding: 2px 16px 2px 16px;
 }
 .h6-empty {
-  flex: 1;
+  width: 172px;
+  height: 240px;
   justify-content: center;
   align-items: center;
 }

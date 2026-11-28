@@ -13,16 +13,16 @@
 		<text class="d6-sub">{{ subLabel }}</text>
 
 		<list class="d6-list" if="{{ rows.length }}">
-			<list-item type="row" for="{{ rows }}" style="width: 172px; height: 54px;">
-				<div class="d6-row {{ item.hot ? 'live' : '' }}" @longpress="onLongPress($item)">
+			<list-item type="row" for="{{ rows }}" for-item="it" style="width: 172px; height: 54px;">
+				<div class="d6-row {{ it.hot ? 'live' : '' }}" @longpress="onLongPress($item)">
 					<div class="d6-time">
-						<text class="d6-start">{{ item.start }}</text>
-						<text class="d6-end">{{ item.end }}</text>
+						<text class="d6-start">{{ it.start }}</text>
+						<text class="d6-end">{{ it.end }}</text>
 					</div>
-					<text class="d6-bar" style="background-color: {{ item.color }};"></text>
+					<text class="d6-bar" style="background-color: {{ it.color }};"></text>
 					<div class="d6-main">
-						<text class="d6-name {{ item.course ? '' : 'dim' }} {{ item.nameClass }}">{{ item.course ? item.course.name : '自习' }}</text>
-						<text class="d6-meta {{ item.hot ? 'live' : '' }}" if="{{ item.subText }}">{{ item.subText }}</text>
+						<text class="d6-name {{ it.course ? '' : 'dim' }} {{ it.nameClass }}">{{ it.course ? item.course.name : '自习' }}</text>
+						<text class="d6-meta {{ it.hot ? 'live' : '' }}" if="{{ it.subText }}">{{ it.subText }}</text>
 					</div>
 				</div>
 			</list-item>

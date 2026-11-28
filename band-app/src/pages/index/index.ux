@@ -28,15 +28,15 @@
 
 		<!-- 接下来几节：小行 -->
 		<div class="h6-list" if="{{ rows.length }}">
-			<div class="h6-row {{ item.cls }}" for="{{ rows }}">
+			<div class="h6-row {{ it.cls }}" for="{{ rows }}" for-item="it">
 					<div class="h6-time">
-						<text class="h6-start">{{ item.start }}</text>
-						<text class="h6-end">{{ item.end }}</text>
+						<text class="h6-start">{{ it.start }}</text>
+						<text class="h6-end">{{ it.end }}</text>
 					</div>
-					<text class="h6-bar" style="background-color: {{ item.color }};"></text>
+					<text class="h6-bar" style="background-color: {{ it.color }};"></text>
 					<div class="h6-main">
-						<text class="h6-name {{ item.nameClass }}">{{ item.name }}</text>
-						<text class="h6-meta {{ item.live ? 'live' : '' }}" if="{{ item.meta }}">{{ item.meta }}</text>
+						<text class="h6-name {{ it.nameClass }}">{{ it.name }}</text>
+						<text class="h6-meta {{ it.live ? 'live' : '' }}" if="{{ it.meta }}">{{ it.meta }}</text>
 					</div>
 			</div>
 		</div>
@@ -263,7 +263,7 @@ export default {
 
 		// 正在上的课 → 大卡片
 		let heroRow = null;
-		if (!fromTomorrow && inSession) {
+		if (!fromTomorrow && inSession && nowMin >= hm2m(cur.current.start) && nowMin <= hm2m(cur.current.end)) {
 			heroRow = items.filter((r) => r.period === cur.current.id)[0] || null;
 		}
 		this.heroOn = !!heroRow;
