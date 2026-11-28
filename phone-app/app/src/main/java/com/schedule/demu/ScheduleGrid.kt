@@ -1,5 +1,12 @@
 package com.schedule.demu
 
+import com.demu.glass.DemuGlassBar
+import com.demu.glass.DemuGlassIconButton
+import com.demu.glass.DemuGlassShape
+import com.demu.glass.DemuGlassStyle
+import com.demu.glass.demuGlass
+import com.demu.glass.rememberDemuGlassBackdrop
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -420,7 +427,6 @@ fun TodayTabContent(
         .sortedBy { it.startMin }
 
     // 实时分钟数：停留页面时"正在上课 / 已结束"会自己刷新
-    val glass = rememberGlassBackdrop()
     var nowMinute by remember { mutableStateOf(nowMinutesOfDay()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -438,18 +444,17 @@ fun TodayTabContent(
     }
 
     Column {
-        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    "‹",
+        DemuGlassBar(
+            modifier = Modifier.fillMaxWidth(),
+            style = DemuGlassStyle(edge = 5.dp, depth = 7.dp, tintAlpha = 0.10f),
+        ) {
+                DemuGlassIconButton(
                     onClick = { onDayChange(dayOffset - 1) },
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                )
+                    size = 38.dp,
+                    style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
+                ) {
+                    Text("‹", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -478,11 +483,20 @@ fun TodayTabContent(
                         color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     )
                 }
-                TextButton(
-                    "›",
+                DemuGlassIconButton(
                     onClick = { onDayChange(dayOffset + 1) },
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                )
+                    size = 38.dp,
+                    style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
+                ) {
+                    Text("›", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
+                DemuGlassIconButton(
+                    onClick = onOpenSettings,
+                    size = 38.dp,
+                    style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
+                ) {
+                    Text("⋯", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
                 if (dayOffset != 0) {
                     TextButton(
                         "今天",
@@ -491,7 +505,6 @@ fun TodayTabContent(
                         textStyle = MiuixTheme.textStyles.body2,
                     )
                 }
-            }
         }
 
         // ---------- 此刻摘要：正在上课 / 下一节 / 今天已结束 ----------
@@ -510,7 +523,10 @@ fun TodayTabContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glassSurface(glass, radius = 26.dp)
+                    .demuGlass(
+                    DemuGlassStyle(edge = 6.dp, depth = 10.dp, tintAlpha = 0.09f),
+                    DemuGlassShape.Rounded(26.dp),
+                )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
