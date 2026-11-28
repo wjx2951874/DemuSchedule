@@ -147,9 +147,13 @@ export default {
 	startTimer() {
 		if (this._timerStarted) return;
 		this._timerStarted = true;
+		// 只在「分钟」变化时重排：原来每 30s 全量刷新会让首页内容自己跳一下
 		this._timer = setInterval(() => {
+			const m = new Date().getMinutes();
+			if (this._lastMin === m) return;
+			this._lastMin = m;
 			this.refresh();
-		}, 30000);
+		}, 10000);
 	},
 	stopTimer() {
 		this._timerStarted = false;
