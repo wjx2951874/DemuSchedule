@@ -7,6 +7,7 @@
 		</div>
 
 		<div class="hp-hero" if="{{ heroOn }}" @click="openDay">
+			<div class="hp-hero-line" style="background-color: {{ heroColor }};"></div>
 			<text class="hp-hero-tag">{{ heroTag }}</text>
 			<text class="hp-hero-name">{{ heroName }}</text>
 			<text class="hp-hero-sub">{{ heroSub }}</text>

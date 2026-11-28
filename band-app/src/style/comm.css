@@ -1508,12 +1508,14 @@
 .hp-hero {
   width: 168px; height: 96px; margin: 2px 12px 4px 12px; padding: 0;
   flex-direction: column; align-items: flex-start;
-  background-color: #16386e; border-width: 2px; border-color: #3a7bff; border-radius: 20px;
+  background-color: #141821; border-width: 1px; border-color: #2a3140; border-radius: 20px;
 }
-.hp-hero-tag { width: 146px; height: 18px; margin: 7px 0 0 10px; font-size: 12px; color: #cfe0ff; }
+/* 顶部课程色细线，代替原来的整块蓝色 */
+.hp-hero-line { width: 148px; height: 3px; margin: 8px 0 0 10px; border-radius: 2px; }
+.hp-hero-tag { width: 146px; height: 18px; margin: 6px 0 0 10px; font-size: 12px; color: #9aa3b4; }
 .hp-hero-name { width: 146px; height: 32px; margin-left: 10px; font-size: 26px; font-weight: bold; color: #ffffff; }
-.hp-hero-sub { width: 146px; height: 18px; margin-left: 10px; font-size: 13px; color: #cfe0ff; }
-.hp-hero-remain { width: 146px; height: 18px; margin-left: 10px; font-size: 14px; font-weight: bold; color: #7dffb0; }
+.hp-hero-sub { width: 146px; height: 18px; margin-left: 10px; font-size: 13px; color: #c2c9d8; }
+.hp-hero-remain { width: 146px; height: 18px; margin-left: 10px; font-size: 13px; font-weight: bold; color: #6fe0a2; }
 
 .hp-label { width: 168px; height: 22px; margin-left: 12px; font-size: 13px; color: #a6a6b0; }
 
