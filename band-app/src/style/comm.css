@@ -881,6 +881,12 @@
 
 /* ========== v6 首页：按手环9 物理屏重排（19.2mm 内宽，跑道形 R=96） ========== */
 .page {
+  /* 真机教训三：Vela 页面根节点 height:100% 解析不出高度，
+   * 里面的 flex:1 容器随之塌成 0（行生成了但没地方画）。
+   * 参照 Timetable-Vela / 奶酪课程表：页面给明确宽高。
+   * 手环9 物理分辨率 192×490。 */
+  width: 192px;
+  height: 490px;
   background-color: #000000;
 }
 /* 顶部下移 30px 避开跑道形圆角，左右 20px 内缩 */
@@ -990,12 +996,9 @@
 }
 /* 真机教训：flex:1 的滚动/列表容器会塌成 0 高（行生成了但一个字都看不见），
  * 这里必须给固定高度，让 54px 的课程行有地方画 */
-/* 真机教训二：Vela 里 div 默认 auto 宽，没写宽度会算成 0 宽，
- * 高度再足也画不出任何像素（文字节点能自适应所以仍在，方框行整片消失）。
- * 所以容器和每一行都必须显式给宽高。 */
 .h6-list {
   width: 172px;
-  height: 292px;
+  flex: 1;
   padding: 0 10px 0 10px;
 }
 .h6-row {
@@ -1149,8 +1152,22 @@
 /* 同上：天视图列表必须固定高度，否则 14 行全被裁掉 */
 .d6-list {
   width: 172px;
-  height: 340px;
+  flex: 1;
+  position: relative;
   padding: 0 10px 0 10px;
+}
+/* 滚动容器铺满父级（奶酪课程表同款写法） */
+.d6-scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  flex-direction: column;
+}
+.d6-body {
+  width: 100%;
+  flex-direction: column;
 }
 .d6-row {
   width: 152px;

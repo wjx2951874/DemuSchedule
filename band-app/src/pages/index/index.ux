@@ -18,6 +18,7 @@
 
 		<text class="h6-label" if="{{ labelOn }}">{{ labelText }}</text>
 
+		<div class="h6-list">
 		<!-- 课程行：不用 for（这台设备的 Vela 循环不渲染），改成 5 个固定行 -->
 		<div class="h6-row {{ r1.cls }}" if="{{ r1.on }}">
 			<text class="h6-start" style="color: {{ r1.color }};">{{ r1.start }}</text>
@@ -38,6 +39,8 @@
 		<div class="h6-row {{ r5.cls }}" if="{{ r5.on }}">
 			<text class="h6-start" style="color: {{ r5.color }};">{{ r5.start }}</text>
 			<text class="h6-name {{ r5.nameClass }}">{{ r5.name }}</text>
+		</div>
+
 		</div>
 
 		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>

@@ -11,6 +11,9 @@
 		</div>
 		<text class="d6-sub">{{ subLabel }}</text>
 
+		<div class="d6-list">
+			<scroll scroll-y="true" class="d6-scroll">
+			<div class="d6-body">
 		<div class="d6-row {{ d1.hot ? 'live' : '' }}" if="{{ d1.on }}" @longpress="onLongPress(d1)">
 			<text class="d6-start">{{ d1.start }}</text>
 			<text class="d6-name {{ d1.nameClass }}" style="color: {{ d1.color }};">{{ d1.name }}</text>
@@ -66,6 +69,10 @@
 		<div class="d6-row {{ d14.hot ? 'live' : '' }}" if="{{ d14.on }}" @longpress="onLongPress(d14)">
 			<text class="d6-start">{{ d14.start }}</text>
 			<text class="d6-name {{ d14.nameClass }}" style="color: {{ d14.color }};">{{ d14.name }}</text>
+		</div>
+
+			</div>
+			</scroll>
 		</div>
 
 		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>
