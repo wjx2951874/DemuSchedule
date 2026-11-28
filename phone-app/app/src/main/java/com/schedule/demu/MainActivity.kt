@@ -1553,22 +1553,34 @@ private fun DemuShell(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    Modifier
-                                        .matchParentSize()
-                                        .graphicsLayer { alpha = scrollFrac }
-                                        .demuGlassLive(
-                                            backdrop = softGlassBackdrop,
-                                            tint = if (isLightTheme) Color.White else Color.Black,
-                                            tintAlpha = if (isLightTheme) 0.55f else 0.45f,
-                                        )
+                                // 面板展开时按钮（玻璃 + 图标）整体退场：参考实现里面板是直接把按钮"吃掉"的，
+                                // 留着玻璃会和半透明面板叠成一块灰雾
+                                val buttonAlpha by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = if (showCourseMenu) 0f else 1f,
+                                    animationSpec = androidx.compose.animation.core.tween(160),
+                                    label = "more-button-alpha",
                                 )
-                                Icon(
-                                    imageVector = MiuixIcons.Regular.More,
-                                    contentDescription = "更多",
-                                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                    modifier = Modifier.size(23.dp)
-                                )
+                                Box(Modifier.matchParentSize()) {
+                                    Box(
+                                        Modifier
+                                            .matchParentSize()
+                                            .graphicsLayer { alpha = scrollFrac * buttonAlpha }
+                                            .demuGlassLive(
+                                                backdrop = softGlassBackdrop,
+                                                tint = if (isLightTheme) Color.White else Color.Black,
+                                                tintAlpha = if (isLightTheme) 0.55f else 0.45f,
+                                            )
+                                    )
+                                    Icon(
+                                        imageVector = MiuixIcons.Regular.More,
+                                        contentDescription = "更多",
+                                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .graphicsLayer { alpha = buttonAlpha }
+                                            .size(23.dp)
+                                    )
+                                }
                             }
                             if (selectedTab == PAGE_COURSE) {
                             OverlayListPopup(
