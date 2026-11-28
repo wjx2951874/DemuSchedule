@@ -996,14 +996,17 @@
 }
 /* 真机教训：flex:1 的滚动/列表容器会塌成 0 高（行生成了但一个字都看不见），
  * 这里必须给固定高度，让 54px 的课程行有地方画 */
+/* 与蓝卡对齐：卡片 margin 12 => 宽 168；列表同样 168，行撑满 168，不再内缩 */
 .h6-list {
-  width: 172px;
+  width: 192px;
   flex: 1;
-  flex-direction: column;   /* 关键：Vela div 默认 row，漏写会把课程行横向挤成细条并偏右 */
-  padding: 0 10px 0 10px;
+  flex-direction: column;
+  align-items: stretch;      /* 子行左对齐并撑满，避免居中造成的"偏移"观感 */
+  justify-content: flex-start; /* 从顶部开始排，不要垂直居中留出大空隙 */
 }
 .h6-row {
-  width: 152px;
+  width: 168px;
+  align-self: center;
   flex-direction: row;
   align-items: center;
   height: 54px;
@@ -1152,9 +1155,11 @@
 }
 /* 同上：天视图列表必须固定高度，否则 14 行全被裁掉 */
 .d6-list {
-  width: 172px;
+  width: 192px;
   flex: 1;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   position: relative;
   padding: 0 10px 0 10px;
 }
@@ -1168,11 +1173,13 @@
   flex-direction: column;
 }
 .d6-body {
-  width: 100%;
+  width: 192px;
   flex-direction: column;
+  align-items: stretch;
 }
 .d6-row {
-  width: 152px;
+  width: 168px;
+  align-self: center;
   flex-direction: row;
   align-items: center;
   height: 50px;
