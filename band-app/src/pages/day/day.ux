@@ -2,19 +2,24 @@
 	<div class="page" style="height: {{ pageH }}px;">
 		<div class="dp-top">
 			<div class="dp-nav" @click="prevDay"><text class="dp-arrow">‹</text></div>
-			<text class="dp-title">{{ weekdayLabel }}</text>
+			<div class="dp-mid">
+				<text class="dp-title">{{ weekdayLabel }}</text>
+				<text class="dp-sub">{{ subLabel }}</text>
+			</div>
 			<div class="dp-nav" @click="nextDay"><text class="dp-arrow">›</text></div>
 		</div>
-		<text class="dp-sub">{{ subLabel }}</text>
 
-		<div class="dp-list">
-			<div class="dp-row" for="{{item in rows}}" style="height: {{ rowH }}px;" @click="openDetail(item)">
-				<text class="dp-time" style="font-size: {{ fsTime }}px;">{{ item.startText }}</text>
-				<text class="dp-name" style="width: {{ nameW }}px; font-size: {{ fsName }}px;">{{ item.nameText }}</text>
+		<scroll class="dp-scroll" scroll-y="true" style="height: {{ bodyH }}px;">
+			<div class="dp-list" style="height: {{ listH }}px;">
+				<div class="dp-row" for="{{item in rows}}" style="height: {{ rowH }}px;" @click="openDetail(item)">
+					<div class="dp-tcol">
+						<text class="dp-t1">{{ item.startText }}</text>
+						<text class="dp-t2">{{ item.endText }}</text>
+					</div>
+					<text class="dp-name" style="color: {{ item.textColor }};">{{ item.nameText }}</text>
+				</div>
 			</div>
-		</div>
-
-		<div class="hp-btn" @click="goBack"><text class="hp-btn-t">返回</text></div>
+		</scroll>
 	</div>
 </template>
 
@@ -50,10 +55,12 @@ function weekDiff(now, target) {
 export default {
 	private: {
 		pageH: 490,
-		rowH: 24,
-		fsTime: 12,
-		fsName: 15,
-		nameW: 92,
+		rowH: 46,
+		bodyH: 386,
+		listH: 720,
+		fsTime: 14,
+		fsName: 18,
+		nameW: 94,
 		offset: 0,
 		canPrev: true,
 		canNext: true,
@@ -135,15 +142,10 @@ export default {
 	/* 适配不同手环：pageH 按屏幕长宽比换算（designWidth=192，故宽度恒为满屏），
 	 * 高度不够时压行高与字号，而不是溢出到屏幕外 */
 	layout(count) {
-		const c = Math.max(1, count || 8);
-		const topPart = 62 + 18 + 26;      // 顶栏 + 副标题 + 返回按钮
-		const avail = this.pageH - topPart;
-		let rh = Math.min(26, Math.floor(avail / c));
-		rh = Math.max(16, rh);
-		this.rowH = rh;
-		this.fsTime = Math.max(10, Math.min(12, Math.round(rh * 0.5)));
-		this.fsName = Math.max(11, Math.min(15, Math.round(rh * 0.62)));
-		this.nameW = 168 - 8 - 52 - 2;
+		const c = Math.max(1, count || 14);
+		this.rowH = 46;
+		this.bodyH = Math.max(200, this.pageH - 104);   // 顶栏占 104
+		this.listH = c * 52 - 6 + 12;                   // 行距 6，留底部余量
 	},
 	applyScreenSize() {
 		try {
@@ -228,6 +230,8 @@ export default {
 		this.emptyOn = !arr.length;
 		for (let i = 0; i < arr.length; i++) {
 			arr[i].startText = arr[i].start;
+			arr[i].endText = arr[i].end;
+			arr[i].textColor = arr[i].course ? arr[i].color : '#6f7789';
 			arr[i].nameText = arr[i].course ? arr[i].course.name : '自习';
 			arr[i].dow = dow(target);
 			arr[i].pname = arr[i].periodName || ('第' + arr[i].period + '节');
