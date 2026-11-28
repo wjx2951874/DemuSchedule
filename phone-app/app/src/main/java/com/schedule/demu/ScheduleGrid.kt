@@ -45,11 +45,16 @@ import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -450,10 +455,15 @@ fun TodayTabContent(
         ) {
                 DemuGlassIconButton(
                     onClick = { onDayChange(dayOffset - 1) },
-                    size = 38.dp,
+                    size = 40.dp,
                     style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
                 ) {
-                    Text("‹", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(
+                        imageVector = MiuixIcons.Regular.ChevronBackward,
+                        contentDescription = "前一天",
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -485,17 +495,27 @@ fun TodayTabContent(
                 }
                 DemuGlassIconButton(
                     onClick = { onDayChange(dayOffset + 1) },
-                    size = 38.dp,
+                    size = 40.dp,
                     style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
                 ) {
-                    Text("›", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(
+                        imageVector = MiuixIcons.Regular.ChevronForward,
+                        contentDescription = "后一天",
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 DemuGlassIconButton(
                     onClick = onOpenSettings,
-                    size = 38.dp,
+                    size = 40.dp,
                     style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
                 ) {
-                    Text("⋯", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(
+                        imageVector = MiuixIcons.Regular.More,
+                        contentDescription = "更多",
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 if (dayOffset != 0) {
                     TextButton(
