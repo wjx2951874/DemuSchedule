@@ -1596,8 +1596,6 @@ private fun DemuShell(
                                     com.haooz.softglass.shape.ContinuousRoundedRectangle(25.dp)
                                 }
                                 val isLight = MiuixTheme.colorScheme.surface.luminance() > 0.5f
-                                val menuBg = if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.76f)
-                                else Color(0xFF242424).copy(alpha = 0.84f)
                                 val menuProgress by androidx.compose.animation.core.animateFloatAsState(
                                     targetValue = if (showCourseMenu) 1f else 0.2f,
                                     animationSpec = androidx.compose.animation.core.tween(220),
@@ -1614,7 +1612,19 @@ private fun DemuShell(
                                         }
                                         .width(200.dp)
                                         .shadow(12.dp, menuShape, clip = false)
-                                        .background(menuBg, menuShape)
+                                        // 兜底底色：万一 backdrop 在 Popup 窗口里取不到，面板也不至于全透
+                                        .background(
+                                            if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.62f)
+                                            else Color(0xFF242424).copy(alpha = 0.68f),
+                                            menuShape,
+                                        )
+                                        .demuGlassLive(
+                                            backdrop = softGlassBackdrop,
+                                            shape = com.demu.glass.DemuGlassShape.Rounded(25.dp),
+                                            blurRadius = 24.dp,
+                                            tint = if (isLight) Color.White else Color.Black,
+                                            tintAlpha = if (isLight) 0.30f else 0.34f,
+                                        )
                                         .clip(menuShape)
                                         .padding(vertical = 8.dp)
                                 ) {
@@ -1639,6 +1649,10 @@ private fun DemuShell(
                                                     MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                                                 )
                                         )
+                                        CourseMenuItem("课表设置", MiuixIcons.Regular.Settings) {
+                                            showCourseMenu = false
+                                            showScheduleSettings = true
+                                        }
                                         CourseMenuItem("节次时间", MiuixIcons.Regular.Timer) {
                                             showCourseMenu = false
                                             showPeriods = true

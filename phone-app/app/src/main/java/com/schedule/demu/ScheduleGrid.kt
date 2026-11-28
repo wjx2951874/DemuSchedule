@@ -164,12 +164,6 @@ fun ScheduleGridCard(
                     onClick = onWeekNext,
                     insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 )
-                TextButton(
-                    "设置",
-                    onClick = onSettings,
-                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    textStyle = MiuixTheme.textStyles.body2,
-                )
             }
             Spacer(Modifier.height(6.dp))
 
@@ -827,11 +821,5 @@ fun TodayTabContent(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        TextButton(
-            "课表与节次设置",
-            onClick = onOpenSettings,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
