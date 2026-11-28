@@ -1529,7 +1529,7 @@ private fun DemuShell(
                 actions = {
                     // 课程表页右上角「⋮」
                     // 菜单用 Miuix 原生 OverlayListPopup：锚在这颗按钮上展开、自带圆角/底色/缩放动画/点外关闭
-                    if (selectedTab == PAGE_COURSE) {
+                    if (selectedTab == PAGE_COURSE || selectedTab == PAGE_TODAY) {
                         val moreInteraction = remember { MutableInteractionSource() }
                         val morePressed by moreInteraction.collectIsPressedAsState()
                         Box {
@@ -1547,7 +1547,10 @@ private fun DemuShell(
                                     .clickable(
                                         interactionSource = moreInteraction,
                                         indication = null
-                                    ) { showCourseMenu = true },
+                                    ) {
+                                        if (selectedTab == PAGE_COURSE) showCourseMenu = true
+                                        else showScheduleSettings = true
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Box(
@@ -1567,6 +1570,7 @@ private fun DemuShell(
                                     modifier = Modifier.size(23.dp)
                                 )
                             }
+                            if (selectedTab == PAGE_COURSE) {
                             OverlayListPopup(
                                 show = showCourseMenu,
                                 alignment = PopupPositionProvider.Align.End,
@@ -1632,6 +1636,7 @@ private fun DemuShell(
                                             showClear = true
                                         }
                                 }
+                            }
                             }
                         }
                     }

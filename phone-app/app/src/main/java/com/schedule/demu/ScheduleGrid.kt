@@ -54,7 +54,6 @@ import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -501,18 +500,6 @@ fun TodayTabContent(
                     Icon(
                         imageVector = MiuixIcons.Regular.ChevronForward,
                         contentDescription = "后一天",
-                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                DemuGlassIconButton(
-                    onClick = onOpenSettings,
-                    size = 40.dp,
-                    style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.More,
-                        contentDescription = "更多",
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                         modifier = Modifier.size(20.dp),
                     )
