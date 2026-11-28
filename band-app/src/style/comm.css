@@ -1496,11 +1496,13 @@
  * 因此首页/天视图改为：全部固定宽高 div + 直接 text 子节点，与设置页同构。
  */
 /* —— 首页 —— */
+/* 顶部下移到 44px：手环顶部有一段屏幕开孔/深色弧形区，
+ * 原来 26px 时"周六"会被压进去，露出半截。左边距 20px 再避让一次。 */
 .hp-top {
-  width: 192px; height: 70px; padding: 26px 12px 0 12px;
+  width: 192px; height: 86px; padding: 44px 12px 0 20px;
   flex-direction: row; align-items: center;
 }
-.hp-day { width: 84px; height: 34px; font-size: 26px; font-weight: bold; color: #ffffff; }
+.hp-day { width: 84px; height: 34px; margin-left: 8px; font-size: 26px; font-weight: bold; color: #ffffff; }
 .hp-week { width: 62px; height: 20px; font-size: 13px; color: #c2c2cc; }
 .hp-set { width: 42px; height: 34px; justify-content: center; align-items: center; flex-direction: row; }
 .hp-set-t { font-size: 16px; font-weight: bold; color: #d6d6de; }
