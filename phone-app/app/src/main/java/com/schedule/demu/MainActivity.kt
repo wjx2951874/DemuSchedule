@@ -121,6 +121,10 @@ import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Months
 import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.extended.ConvertFile
+import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -1552,15 +1556,15 @@ private fun DemuShell(
                             ) {
                                 ListPopupColumn {
                                     Column(Modifier.width(206.dp)) {
-                                        CourseMenuItem("导入课表") {
+                                        CourseMenuItem("导入课表", MiuixIcons.Regular.Import) {
                                             showCourseMenu = false
                                             showImportMenu = true
                                         }
-                                        CourseMenuItem("导出 JSON") {
+                                        CourseMenuItem("导出 JSON", MiuixIcons.Regular.ConvertFile) {
                                             showCourseMenu = false
                                             exportJson(schedule)
                                         }
-                                        CourseMenuItem("导出 ICS") {
+                                        CourseMenuItem("导出 ICS", MiuixIcons.Regular.ConvertFile) {
                                             showCourseMenu = false
                                             exportIcs(schedule)
                                         }
@@ -1573,11 +1577,11 @@ private fun DemuShell(
                                                     MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                                                 )
                                         )
-                                        CourseMenuItem("节次时间") {
+                                        CourseMenuItem("节次时间", MiuixIcons.Regular.Timer) {
                                             showCourseMenu = false
                                             showPeriods = true
                                         }
-                                        CourseMenuItem("清空课程表", danger = true) {
+                                        CourseMenuItem("清空课程表", MiuixIcons.Regular.Delete, danger = true) {
                                             showCourseMenu = false
                                             showClear = true
                                         }
@@ -2369,13 +2373,19 @@ private fun uriToAvatarDataUrl(context: android.content.Context, uri: android.ne
 
 /** 右上角浮层菜单的一行：MIUI 那种整行 50dp、左对齐、按下整行变亮 */
 @Composable
-private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () -> Unit) {
+private fun CourseMenuItem(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Box(
+    val fg = if (danger) Color(0xFFE5484D) else MiuixTheme.colorScheme.onSurface
+    Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 52.dp)
             .background(
                 if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f) else Color.Transparent
             )
@@ -2385,12 +2395,15 @@ private fun CourseMenuItem(text: String, danger: Boolean = false, onClick: () ->
                 onClick = onClick
             )
             .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.CenterStart
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = text,
-            fontSize = 15.sp,
-            color = if (danger) Color(0xFFE5484D) else MiuixTheme.colorScheme.onSurface
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg.copy(alpha = 0.9f),
+            modifier = Modifier.size(23.dp)
         )
+        Spacer(Modifier.width(14.dp))
+        Text(text = text, fontSize = 16.sp, color = fg)
     }
 }
