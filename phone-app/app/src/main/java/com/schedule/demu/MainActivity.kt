@@ -118,6 +118,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop as softRememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.GridView
@@ -132,6 +133,7 @@ import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -1189,12 +1191,20 @@ private fun DemuShell(
                     val themeOptions = listOf("跟随系统", "浅色", "深色")
                     val themeValues = listOf("system", "light", "dark")
                     val themeIndex = themeValues.indexOf(themeMode).coerceAtLeast(0)
-                    GlassSpinnerPreference(
+                    OverlaySpinnerPreference(
                         title = "界面外观",
                         summary = "可单独设置App的界面外观",
-                        options = themeOptions,
+                        items = themeOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == themeIndex,
+                                onClick = { onThemeChange(themeValues[i]) }
+                            )
+                        },
                         selectedIndex = themeIndex,
-                        onSelectedIndexChange = { i -> onThemeChange(themeValues[i]) },
+                        onSelectedIndexChange = { i ->
+                            onThemeChange(themeValues[i])
+                        }
                     )
                     // 底栏形态：默认 / 悬浮 / 液态玻璃（1.1.0 起由两个开关合并为三选一）
                     val barOptions = listOf("默认", "悬浮", "液态玻璃")
@@ -1204,10 +1214,23 @@ private fun DemuShell(
                         !glassEffect -> 1
                         else -> 2
                     }
-                    GlassSpinnerPreference(
+                    OverlaySpinnerPreference(
                         title = "底栏形态",
                         summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
-                        options = barOptions,
+                        items = barOptions.mapIndexed { i, label ->
+                            DropdownItem(
+                                text = label,
+                                selected = i == barIndex,
+                                onClick = {
+                                    navFloat = i >= 1
+                                    glassEffect = i == 2
+                                    prefs.edit()
+                                        .putBoolean("nav_float", navFloat)
+                                        .putBoolean("glass_effect", glassEffect)
+                                        .apply()
+                                }
+                            )
+                        },
                         selectedIndex = barIndex,
                         onSelectedIndexChange = { i ->
                             navFloat = i >= 1
@@ -1216,7 +1239,7 @@ private fun DemuShell(
                                 .putBoolean("nav_float", navFloat)
                                 .putBoolean("glass_effect", glassEffect)
                                 .apply()
-                        },
+                        }
                     )
                 }
             }
@@ -1495,8 +1518,6 @@ private fun DemuShell(
     }
     // SoftGlass 采样层：顶栏玻璃按钮采的是页面真实内容（与系统一致的白色玻璃）
     val softGlassBackdrop = softRememberLayerBackdrop()
-    // 页面内下拉面板也走同一份采样层
-    DemuGlassBackdrop.current = softGlassBackdrop
     Scaffold(
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
