@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -75,9 +77,11 @@ fun courseVisibleIn(course: Course, week: Int?, weekType: Int): Boolean {
     if (course.weeks != null && course.weeks.isNotEmpty()) {
         return week == null || course.weeks.contains(week)
     }
+    // 未设学期起始日时 week 为 null，无法判断单双周 -> 不要隐藏课程，
+    // 否则单/双周课会被两个分支都判 false，整天的课凭空消失（正在上课卡片也跟着不见了）
     return when (course.week) {
-        1 -> weekType == 1
-        2 -> weekType == 2
+        1 -> weekType != 2
+        2 -> weekType != 1
         else -> true
     }
 }
@@ -367,6 +371,11 @@ fun ScheduleSettingsDialog(
 
 private data class TodayEntry(val course: Course, val period: Period, val startMin: Int, val endMin: Int)
 
+private fun todayEpochKey(): Long {
+    val c = java.util.Calendar.getInstance()
+    return c.get(java.util.Calendar.YEAR).toLong() * 1000L + c.get(java.util.Calendar.DAY_OF_YEAR)
+}
+
 private fun nowMinutesOfDay(): Int {
     val c = java.util.Calendar.getInstance()
     return c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
@@ -387,7 +396,9 @@ fun TodayTabContent(
     onEditCourse: (Int, Int) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val cal = remember(dayOffset) {
+    // 跨零点：日期用 dayEpoch 参与记忆化，隔夜后 dow / 日期自动跟上
+    var dayEpoch by remember { mutableStateOf(todayEpochKey()) }
+    val cal = remember(dayOffset, dayEpoch) {
         java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, dayOffset) }
     }
     val dow = ((cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7) + 1
@@ -414,6 +425,7 @@ fun TodayTabContent(
         while (true) {
             kotlinx.coroutines.delay(30_000)
             nowMinute = nowMinutesOfDay()
+            dayEpoch = todayEpochKey()
         }
     }
     fun stateOf(e: TodayEntry): String? = when {
@@ -486,51 +498,130 @@ fun TodayTabContent(
             Spacer(Modifier.height(8.dp))
             val ongoing = entries.firstOrNull { nowMinute in it.startMin until it.endMin }
             val next = entries.firstOrNull { it.startMin > nowMinute }
-            val headline = when {
-                ongoing != null -> "正在上课"
-                next != null -> "下一节"
-                else -> "今天的课结束了"
-            }
-            val body = when {
-                ongoing != null -> buildString {
-                    append(ongoing.course.name.ifBlank { "特殊课程" })
-                    append(" · ${ongoing.period.start}-${ongoing.period.end}")
-                    append(" · 还剩 ${ongoing.endMin - nowMinute} 分钟")
-                }
-                next != null -> buildString {
-                    append(next.period.start)
-                    append("  ")
-                    append(next.course.name.ifBlank { "特殊课程" })
-                    append(" · ${next.startMin - nowMinute} 分钟后开始")
-                    if (next.course.location.isNotBlank()) append(" · ${next.course.location}")
-                }
-                else -> "今天没有更多课，好好休息"
-            }
-            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
-                Row(
+            val target = ongoing ?: next
+            val accent = target?.let { courseToneOf(it.course.name, it.course.color).fg }
+                ?: MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+            val progress = if (ongoing != null) {
+                val total = (ongoing.endMin - ongoing.startMin).coerceAtLeast(1)
+                ((nowMinute - ongoing.startMin).toFloat() / total).coerceIn(0f, 1f)
+            } else 0f
+
+            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { target?.let { onEditCourse(dow, it.period.id) } }
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(
-                                if (ongoing != null) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                RoundedCornerShape(3.dp),
-                            )
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(headline, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .background(accent, CircleShape)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = body,
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                            maxLines = 2,
+                            text = when {
+                                ongoing != null -> "正在上课"
+                                next != null -> "下一节"
+                                else -> "今天的课结束了"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accent,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (target != null) {
+                            Text(
+                                text = "${periodShortName(target.period)}节 · ${target.period.start}-${target.period.end}",
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                            )
+                        }
+                    }
+
+                    if (target != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = target.course.name.ifBlank { "特殊课程" },
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = buildString {
+                                if (target.course.teacher.isNotBlank()) {
+                                    append(target.course.teacher)
+                                    append("　")
+                                }
+                                if (target.course.location.isNotBlank()) append(target.course.location)
+                            }.ifBlank { if (ongoing != null) "正在教室上课" else "即将开始" },
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+                        if (ongoing != null) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .background(
+                                        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                        RoundedCornerShape(2.dp),
+                                    )
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(progress)
+                                        .fillMaxHeight()
+                                        .background(accent, RoundedCornerShape(2.dp))
+                                )
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "已上 ${nowMinute - ongoing.startMin} 分钟",
+                                    fontSize = 11.sp,
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = "还剩 ${ongoing.endMin - nowMinute} 分钟",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent,
+                                )
+                            }
+                        } else if (next != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${next.startMin - nowMinute} 分钟后开始",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = next.period.start,
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "今天没有更多课了，好好休息",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         )
                     }
                 }
