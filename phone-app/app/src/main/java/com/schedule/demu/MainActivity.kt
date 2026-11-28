@@ -78,6 +78,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.demu.glass.DemuGlassShape
+import com.demu.glass.DemuGlassStyle
+import com.demu.glass.demuGlass
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collect
@@ -98,7 +101,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -1551,8 +1553,17 @@ private fun DemuShell(
                                 onDismissRequest = { showCourseMenu = false },
                                 enableWindowDim = false,
                             ) {
-                                ListPopupColumn {
-                                    Column(Modifier.width(206.dp)) {
+                                // 原生同一套：28dp 连续圆角 + 玻璃底 + 投影，行高 50dp
+                                Column(
+                                    Modifier
+                                        .width(206.dp)
+                                        .shadow(18.dp, RoundedCornerShape(28.dp, 28.dp, 28.dp, 28.dp))
+                                        .demuGlass(
+                                            DemuGlassStyle(tintAlpha = 0.14f),
+                                            DemuGlassShape.Rounded(28.dp),
+                                        )
+                                        .padding(vertical = 6.dp)
+                                ) {
                                         CourseMenuItem("导入课表") {
                                             showCourseMenu = false
                                             showImportMenu = true
@@ -1582,7 +1593,6 @@ private fun DemuShell(
                                             showCourseMenu = false
                                             showClear = true
                                         }
-                                    }
                                 }
                             }
                         }
