@@ -12,67 +12,92 @@
 		<text class="d6-sub">{{ subLabel }}</text>
 
 		<div class="d6-list">
-			<scroll scroll-y="true" class="d6-scroll">
-			<div class="d6-body">
-		<div class="d6-row {{ d1.hot ? 'live' : '' }}" if="{{ d1.on }}" @longpress="onLongPress(d1)">
-			<text class="d6-start">{{ d1.start }}</text>
-			<text class="d6-name {{ d1.nameClass }}" style="color: {{ d1.color }};">{{ d1.name }}</text>
-		</div>
-		<div class="d6-row {{ d2.hot ? 'live' : '' }}" if="{{ d2.on }}" @longpress="onLongPress(d2)">
-			<text class="d6-start">{{ d2.start }}</text>
-			<text class="d6-name {{ d2.nameClass }}" style="color: {{ d2.color }};">{{ d2.name }}</text>
-		</div>
-		<div class="d6-row {{ d3.hot ? 'live' : '' }}" if="{{ d3.on }}" @longpress="onLongPress(d3)">
-			<text class="d6-start">{{ d3.start }}</text>
-			<text class="d6-name {{ d3.nameClass }}" style="color: {{ d3.color }};">{{ d3.name }}</text>
-		</div>
-		<div class="d6-row {{ d4.hot ? 'live' : '' }}" if="{{ d4.on }}" @longpress="onLongPress(d4)">
-			<text class="d6-start">{{ d4.start }}</text>
-			<text class="d6-name {{ d4.nameClass }}" style="color: {{ d4.color }};">{{ d4.name }}</text>
-		</div>
-		<div class="d6-row {{ d5.hot ? 'live' : '' }}" if="{{ d5.on }}" @longpress="onLongPress(d5)">
-			<text class="d6-start">{{ d5.start }}</text>
-			<text class="d6-name {{ d5.nameClass }}" style="color: {{ d5.color }};">{{ d5.name }}</text>
-		</div>
-		<div class="d6-row {{ d6.hot ? 'live' : '' }}" if="{{ d6.on }}" @longpress="onLongPress(d6)">
-			<text class="d6-start">{{ d6.start }}</text>
-			<text class="d6-name {{ d6.nameClass }}" style="color: {{ d6.color }};">{{ d6.name }}</text>
-		</div>
-		<div class="d6-row {{ d7.hot ? 'live' : '' }}" if="{{ d7.on }}" @longpress="onLongPress(d7)">
-			<text class="d6-start">{{ d7.start }}</text>
-			<text class="d6-name {{ d7.nameClass }}" style="color: {{ d7.color }};">{{ d7.name }}</text>
-		</div>
-		<div class="d6-row {{ d8.hot ? 'live' : '' }}" if="{{ d8.on }}" @longpress="onLongPress(d8)">
-			<text class="d6-start">{{ d8.start }}</text>
-			<text class="d6-name {{ d8.nameClass }}" style="color: {{ d8.color }};">{{ d8.name }}</text>
-		</div>
-		<div class="d6-row {{ d9.hot ? 'live' : '' }}" if="{{ d9.on }}" @longpress="onLongPress(d9)">
-			<text class="d6-start">{{ d9.start }}</text>
-			<text class="d6-name {{ d9.nameClass }}" style="color: {{ d9.color }};">{{ d9.name }}</text>
-		</div>
-		<div class="d6-row {{ d10.hot ? 'live' : '' }}" if="{{ d10.on }}" @longpress="onLongPress(d10)">
-			<text class="d6-start">{{ d10.start }}</text>
-			<text class="d6-name {{ d10.nameClass }}" style="color: {{ d10.color }};">{{ d10.name }}</text>
-		</div>
-		<div class="d6-row {{ d11.hot ? 'live' : '' }}" if="{{ d11.on }}" @longpress="onLongPress(d11)">
-			<text class="d6-start">{{ d11.start }}</text>
-			<text class="d6-name {{ d11.nameClass }}" style="color: {{ d11.color }};">{{ d11.name }}</text>
-		</div>
-		<div class="d6-row {{ d12.hot ? 'live' : '' }}" if="{{ d12.on }}" @longpress="onLongPress(d12)">
-			<text class="d6-start">{{ d12.start }}</text>
-			<text class="d6-name {{ d12.nameClass }}" style="color: {{ d12.color }};">{{ d12.name }}</text>
-		</div>
-		<div class="d6-row {{ d13.hot ? 'live' : '' }}" if="{{ d13.on }}" @longpress="onLongPress(d13)">
-			<text class="d6-start">{{ d13.start }}</text>
-			<text class="d6-name {{ d13.nameClass }}" style="color: {{ d13.color }};">{{ d13.name }}</text>
-		</div>
-		<div class="d6-row {{ d14.hot ? 'live' : '' }}" if="{{ d14.on }}" @longpress="onLongPress(d14)">
-			<text class="d6-start">{{ d14.start }}</text>
-			<text class="d6-name {{ d14.nameClass }}" style="color: {{ d14.color }};">{{ d14.name }}</text>
-		</div>
-
-			</div>
-			</scroll>
+			<list class="d6-l">
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d1.on }}">
+					<text class="d6-start">{{ d1.start }}</text>
+					<text class="d6-name {{ d1.nameClass }}">{{ d1.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d2.on }}">
+					<text class="d6-start">{{ d2.start }}</text>
+					<text class="d6-name {{ d2.nameClass }}">{{ d2.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d3.on }}">
+					<text class="d6-start">{{ d3.start }}</text>
+					<text class="d6-name {{ d3.nameClass }}">{{ d3.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d4.on }}">
+					<text class="d6-start">{{ d4.start }}</text>
+					<text class="d6-name {{ d4.nameClass }}">{{ d4.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d5.on }}">
+					<text class="d6-start">{{ d5.start }}</text>
+					<text class="d6-name {{ d5.nameClass }}">{{ d5.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d6.on }}">
+					<text class="d6-start">{{ d6.start }}</text>
+					<text class="d6-name {{ d6.nameClass }}">{{ d6.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d7.on }}">
+					<text class="d6-start">{{ d7.start }}</text>
+					<text class="d6-name {{ d7.nameClass }}">{{ d7.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d8.on }}">
+					<text class="d6-start">{{ d8.start }}</text>
+					<text class="d6-name {{ d8.nameClass }}">{{ d8.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d9.on }}">
+					<text class="d6-start">{{ d9.start }}</text>
+					<text class="d6-name {{ d9.nameClass }}">{{ d9.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d10.on }}">
+					<text class="d6-start">{{ d10.start }}</text>
+					<text class="d6-name {{ d10.nameClass }}">{{ d10.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d11.on }}">
+					<text class="d6-start">{{ d11.start }}</text>
+					<text class="d6-name {{ d11.nameClass }}">{{ d11.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d12.on }}">
+					<text class="d6-start">{{ d12.start }}</text>
+					<text class="d6-name {{ d12.nameClass }}">{{ d12.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d13.on }}">
+					<text class="d6-start">{{ d13.start }}</text>
+					<text class="d6-name {{ d13.nameClass }}">{{ d13.name }}</text>
+				</div>
+			</list-item>
+			<list-item class="d6-item" type="row">
+				<div class="d6-row" show="{{ d14.on }}">
+					<text class="d6-start">{{ d14.start }}</text>
+					<text class="d6-name {{ d14.nameClass }}">{{ d14.name }}</text>
+				</div>
+			</list-item>
+			</list>
 		</div>
 
 		<text class="h6-empty-text" if="{{ emptyOn }}">{{ emptyText }}</text>

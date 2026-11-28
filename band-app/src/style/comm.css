@@ -1164,22 +1164,22 @@
   padding: 0 10px 0 10px;
 }
 /* 滚动容器铺满父级（奶酪课程表同款写法） */
-.d6-scroll {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  flex-direction: column;
-}
-.d6-body {
+/* 用 list（参考 Timetable-Vela 真机可用写法）替代 scroll：scroll 在该设备上不布局子节点 */
+.d6-l {
   width: 192px;
+  height: 100%;
+}
+.d6-item {
+  width: 192px;
+  height: 54px;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
 }
 .d6-row {
   width: 168px;
   align-self: center;
+  align-items: center;
   flex-direction: row;
   align-items: center;
   height: 50px;
