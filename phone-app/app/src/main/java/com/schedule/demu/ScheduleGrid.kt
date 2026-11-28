@@ -420,6 +420,7 @@ fun TodayTabContent(
         .sortedBy { it.startMin }
 
     // 实时分钟数：停留页面时"正在上课 / 已结束"会自己刷新
+    val glass = rememberGlassBackdrop()
     var nowMinute by remember { mutableStateOf(nowMinutesOfDay()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -506,16 +507,16 @@ fun TodayTabContent(
                 ((nowMinute - ongoing.startMin).toFloat() / total).coerceIn(0f, 1f)
             } else 0f
 
-            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 26.dp) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { target?.let { onEditCourse(dow, it.period.id) } }
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassSurface(glass, radius = 26.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { target?.let { onEditCourse(dow, it.period.id) } }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+            ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier
@@ -624,7 +625,6 @@ fun TodayTabContent(
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         )
                     }
-                }
             }
         }
 
