@@ -517,6 +517,24 @@ private fun DemuShell(
                 .putBoolean("cloud_is_admin", me.isAdmin)
                 .apply()
         }
+        // 会员状态也要每次启动跟云端对一次：以前只在登录那一刻拉，激活后重启/换设备就显示"未开通"
+        runCatching { CloudApi.bizMe(cloudToken) }.onSuccess { (user, vip) ->
+            val expire = user.optLong("planExpire", 0L)
+            cloudVip = vip
+            if (expire > 0L) cloudVipExpire = expire
+            prefs.edit().putBoolean("cloud_vip", vip).putLong("cloud_vip_expire", cloudVipExpire).apply()
+        }
+    }
+
+    // 打开账户页时再对一次会员状态（云端为准），避免本地缓存 outdated
+    LaunchedEffect(showAccount) {
+        if (!showAccount || cloudToken.isBlank()) return@LaunchedEffect
+        runCatching { CloudApi.bizMe(cloudToken) }.onSuccess { (user, vip) ->
+            val expire = user.optLong("planExpire", 0L)
+            cloudVip = vip
+            if (expire > 0L) cloudVipExpire = expire
+            prefs.edit().putBoolean("cloud_vip", vip).putLong("cloud_vip_expire", cloudVipExpire).apply()
+        }
     }
 
     fun saveCloud(token: String, email: String, username: String, nickname: String) {
