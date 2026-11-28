@@ -300,40 +300,91 @@ fun ScheduleSettingsDialog(
     toast: (String) -> Unit,
 ) {
     SheetOverlay(title = "课表设置", onDismiss = onDismiss) {
-        Column {
-            Text(
-                "单双周（AB 周）",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(6.dp))
-            val weekModes = listOf("auto" to "自动", "a" to "强制单周", "b" to "强制双周")
-            TabRow(
-                tabs = weekModes.map { it.second },
-                selectedTabIndex = weekModes.indexOfFirst { it.first == weekMode }.coerceAtLeast(0),
-                height = 32.dp,
-                onTabSelected = { onWeekMode(weekModes[it].first) }
-            )
-            Spacer(Modifier.height(12.dp))
-            TextField(
-                state = startState,
-                label = "学期起始日（周一，如 2026-02-23）",
-                insideMargin = DpSize(12.dp, 6.dp),
-                textStyle = MiuixTheme.textStyles.body2,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton("设为本周一", onClick = {
-                    val c = java.util.Calendar.getInstance()
-                    c.add(java.util.Calendar.DAY_OF_YEAR, -(c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
-                    startState.setTextAndPlaceCursorAtEnd(AbWeek.format(c))
-                }, modifier = Modifier.weight(1f))
-                TextButton("清除", onClick = {
-                    startState.setTextAndPlaceCursorAtEnd("")
-                }, modifier = Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // ---------- 单双周 ----------
+            Column {
+                SectionLabel("单双周（AB 周）")
+                Spacer(Modifier.height(8.dp))
+                val weekModes = listOf("auto" to "自动", "a" to "强制单周", "b" to "强制双周")
+                TabRow(
+                    tabs = weekModes.map { it.second },
+                    selectedTabIndex = weekModes.indexOfFirst { it.first == weekMode }.coerceAtLeast(0),
+                    height = 40.dp,
+                    onTabSelected = { onWeekMode(weekModes[it].first) }
+                )
             }
-            Spacer(Modifier.height(8.dp))
+
+            // ---------- 学期起始日 ----------
+            Column {
+                SectionLabel("学期起始日")
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    state = startState,
+                    label = "yyyy-MM-dd（当学期第一个周一）",
+                    insideMargin = DpSize(14.dp, 12.dp),
+                    textStyle = MiuixTheme.textStyles.body1,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton("设为本周一", onClick = {
+                        val c = java.util.Calendar.getInstance()
+                        c.add(java.util.Calendar.DAY_OF_YEAR, -(c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
+                        startState.setTextAndPlaceCursorAtEnd(AbWeek.format(c))
+                    }, modifier = Modifier.weight(1f), insideMargin = PaddingValues(vertical = 10.dp))
+                    TextButton("清除", onClick = {
+                        startState.setTextAndPlaceCursorAtEnd("")
+                    }, modifier = Modifier.weight(1f), insideMargin = PaddingValues(vertical = 10.dp))
+                }
+            }
+
+            // ---------- 显示选项 ----------
+            Card {
+                Column {
+                    SettingSwitchRow(
+                        title = "智能隐藏周末",
+                        summary = "周末没有课时只显示周一到周五",
+                        checked = hideWeekend,
+                        onCheckedChange = onHideWeekend,
+                    )
+                    SettingDivider()
+                    SettingSwitchRow(
+                        title = "显示非本周课程",
+                        summary = "关闭后只显示当前周次生效的课程",
+                        checked = showOtherWeek,
+                        onCheckedChange = onShowOtherWeek,
+                    )
+                }
+            }
+
+            // ---------- 节次时间入口 ----------
+            Card {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onDismiss(); onOpenPeriods() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("节次时间与课程时段", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "调整上下课时间与作息形态",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    Icon(
+                        imageVector = MiuixIcons.Regular.ChevronForward,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // ---------- 保存 ----------
             Button(
                 onClick = {
                     val v = startState.text.toString().trim()
@@ -344,40 +395,57 @@ fun ScheduleSettingsDialog(
                     onDismiss()
                 },
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("保存") }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("智能隐藏周末", fontSize = 14.sp)
-                    Text(
-                        "周末没有课时只显示周一到周五",
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    )
-                }
-                Switch(checked = hideWeekend, onCheckedChange = onHideWeekend)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("显示非本周课程", fontSize = 14.sp)
-                    Text(
-                        "关闭后只显示当前周次生效的课程",
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    )
-                }
-                Switch(checked = showOtherWeek, onCheckedChange = onShowOtherWeek)
-            }
-            Spacer(Modifier.height(10.dp))
-            TextButton(
-                "节次时间与课程时段",
-                onClick = { onDismiss(); onOpenPeriods() },
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) { Text("保存", fontSize = 16.sp, fontWeight = FontWeight.Medium) }
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
+            Text(summary, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(0.6.dp)
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+    )
 }
 
 private data class TodayEntry(val course: Course, val period: Period, val startMin: Int, val endMin: Int)
