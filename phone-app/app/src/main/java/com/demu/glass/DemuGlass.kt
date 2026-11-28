@@ -37,7 +37,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Shape
 import com.haooz.softglass.GlassPreset
+import com.haooz.softglass.backdrop.GlassBackdrop
+import com.haooz.softglass.backdrop.drawBackdrop
+import com.haooz.softglass.backdrop.effects.blur
+import com.haooz.softglass.shape.ContinuousCapsule
+import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.haooz.softglass.glass.SoftGlassBackdrop
 import com.haooz.softglass.glass.prepareSoftGlassBackdrop
 import com.haooz.softglass.glass.softGlass
@@ -250,3 +257,38 @@ fun DemuGlassBar(
 
 /** 便于在圆角 Dp 与形状之间切换。 */
 fun glassRounded(dp: Dp): DemuGlassShape = DemuGlassShape.Rounded(dp)
+
+/**
+ * 采样「页面真实内容」的玻璃（SoftGlass 的 layerBackdrop 路径）。
+ *
+ * 与 [demuGlass] 的区别：那个采样系统壁纸，这个采样控件脚下页面的实际绘制结果，
+ * 所以白底页面上会得到跟系统一致的白色玻璃，而不是一块壁纸色。
+ * 调用方必须把控件放在录制层之外，否则会自采样。
+ */
+@Composable
+fun Modifier.demuGlassLive(
+    backdrop: GlassBackdrop?,
+    shape: DemuGlassShape = DemuGlassShape.Circle,
+    blurRadius: Dp = 18.dp,
+    tint: Color = Color.White,
+    tintAlpha: Float = 0.72f,
+): Modifier {
+    if (backdrop == null) {
+        return fallbackGlass(DemuGlassStyle(tint = tint, tintAlpha = tintAlpha), shape)
+    }
+    val density = LocalDensity.current
+    val glassShape: Shape = remember(shape) {
+        when (shape) {
+            is DemuGlassShape.Rounded -> ContinuousRoundedRectangle(shape.radius)
+            else -> ContinuousCapsule()
+        }
+    }
+    val blurPx = remember(density, blurRadius) { with(density) { blurRadius.toPx() } }
+    return this
+        .drawBackdrop(
+            backdrop = backdrop,
+            shape = { glassShape },
+            effects = { blur(blurPx) },
+        )
+        .background(tint.copy(alpha = tintAlpha), glassShape)
+}

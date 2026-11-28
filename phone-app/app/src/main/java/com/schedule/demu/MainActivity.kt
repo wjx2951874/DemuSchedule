@@ -81,6 +81,8 @@ import androidx.compose.ui.unit.dp
 import com.demu.glass.DemuGlassShape
 import com.demu.glass.DemuGlassStyle
 import com.demu.glass.demuGlass
+import com.demu.glass.demuGlassLive
+import com.haooz.softglass.backdrop.backdrops.layerBackdrop as softGlassLayerBackdrop
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collect
@@ -98,6 +100,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -110,12 +113,14 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop as softRememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Months
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -1503,6 +1508,8 @@ private fun DemuShell(
         drawRect(glassSurface)
         drawContent()
     }
+    // SoftGlass 采样层：顶栏玻璃按钮采的是页面真实内容（与系统一致的白色玻璃）
+    val softGlassBackdrop = softRememberLayerBackdrop()
     Scaffold(
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
@@ -1522,30 +1529,20 @@ private fun DemuShell(
                         Box {
                             Box(
                                 Modifier
-                                    .size(44.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(
-                                        if (morePressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                        else Color.Transparent
-                                    )
+                                    .size(42.dp)
+                                    .demuGlassLive(softGlassBackdrop)
                                     .clickable(
                                         interactionSource = moreInteraction,
                                         indication = null
                                     ) { showCourseMenu = true },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    repeat(3) {
-                                        Box(
-                                            Modifier
-                                                .size(4.dp)
-                                                .background(
-                                                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.92f),
-                                                    androidx.compose.foundation.shape.CircleShape
-                                                )
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = MiuixIcons.Regular.More,
+                                    contentDescription = "更多",
+                                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                    modifier = Modifier.size(23.dp)
+                                )
                             }
                             OverlayListPopup(
                                 show = showCourseMenu,
@@ -1553,17 +1550,8 @@ private fun DemuShell(
                                 onDismissRequest = { showCourseMenu = false },
                                 enableWindowDim = false,
                             ) {
-                                // 原生同一套：28dp 连续圆角 + 玻璃底 + 投影，行高 50dp
-                                Column(
-                                    Modifier
-                                        .width(206.dp)
-                                        .shadow(18.dp, RoundedCornerShape(28.dp, 28.dp, 28.dp, 28.dp))
-                                        .demuGlass(
-                                            DemuGlassStyle(tintAlpha = 0.14f),
-                                            DemuGlassShape.Rounded(28.dp),
-                                        )
-                                        .padding(vertical = 6.dp)
-                                ) {
+                                ListPopupColumn {
+                                    Column(Modifier.width(206.dp)) {
                                         CourseMenuItem("导入课表") {
                                             showCourseMenu = false
                                             showImportMenu = true
@@ -1593,6 +1581,7 @@ private fun DemuShell(
                                             showCourseMenu = false
                                             showClear = true
                                         }
+                                    }
                                 }
                             }
                         }
@@ -1631,6 +1620,7 @@ private fun DemuShell(
                     .background(MiuixTheme.colorScheme.surface)
                     .graphicsLayer { DemuScroll.tick }
                     .then(if (glassEffect) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                    .then(Modifier.softGlassLayerBackdrop(softGlassBackdrop))
             ) {
                 when (selectedTab) {
                     PAGE_TODAY -> TodayTab(innerPadding)
