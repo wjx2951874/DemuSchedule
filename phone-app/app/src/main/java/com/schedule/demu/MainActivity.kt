@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animateFloatAsState
@@ -1591,7 +1592,11 @@ private fun DemuShell(
                                             transformOrigin = TransformOrigin(1f, 0f)
                                         }
                                         .width(200.dp)
-                                        .shadow(12.dp, menuShape, clip = false)
+                                        .shadow(
+                                            18.dp, menuShape, clip = false,
+                                            ambientColor = Color.Black.copy(alpha = 0.10f),
+                                            spotColor = Color.Black.copy(alpha = 0.16f),
+                                        )
                                         // 兜底底色：万一 backdrop 在 Popup 窗口里取不到，面板也不至于全透
                                         .background(
                                             if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.26f)
@@ -1603,12 +1608,19 @@ private fun DemuShell(
                                             shape = com.demu.glass.DemuGlassShape.Rounded(25.dp),
                                             blurRadius = 26.dp,
                                             tint = if (isLight) Color.White else Color.Black,
-                                            tintAlpha = if (isLight) 0.16f else 0.20f,
+                                            tintAlpha = if (isLight) 0.10f else 0.16f,
                                         )
-                                        // 玻璃的高光边：没有这一圈，面板在浅色页面上就只是一块灰白
+                                        // 玻璃的高光边 + 内侧顶部反光：纯白背景上靠这两样才看得出"是块玻璃"
                                         .border(
                                             1.dp,
-                                            Color.White.copy(alpha = if (isLight) 0.55f else 0.18f),
+                                            Color.White.copy(alpha = if (isLight) 0.75f else 0.22f),
+                                            menuShape,
+                                        )
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0f to Color.White.copy(alpha = if (isLight) 0.12f else 0.06f),
+                                                0.45f to Color.Transparent,
+                                            ),
                                             menuShape,
                                         )
                                         .clip(menuShape)

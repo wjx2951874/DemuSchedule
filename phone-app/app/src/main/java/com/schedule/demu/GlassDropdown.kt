@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.IntOffset
@@ -140,7 +141,11 @@ fun GlassSpinnerPreference(
             Column(
                 Modifier
                     .width(200.dp)
-                    .shadow(12.dp, panelShape, clip = false)
+                    .shadow(
+                        18.dp, panelShape, clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.10f),
+                        spotColor = Color.Black.copy(alpha = 0.16f),
+                    )
                     .background(
                         if (isLight) Color(0xFFFAFAFA).copy(alpha = 0.26f)
                         else Color(0xFF242424).copy(alpha = 0.30f),
@@ -151,11 +156,18 @@ fun GlassSpinnerPreference(
                         shape = DemuGlassShape.Rounded(25.dp),
                         blurRadius = 26.dp,
                         tint = if (isLight) Color.White else Color.Black,
-                        tintAlpha = if (isLight) 0.16f else 0.20f,
+                        tintAlpha = if (isLight) 0.10f else 0.16f,
                     )
                     .border(
                         1.dp,
-                        Color.White.copy(alpha = if (isLight) 0.55f else 0.18f),
+                        Color.White.copy(alpha = if (isLight) 0.75f else 0.22f),
+                        panelShape,
+                    )
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = if (isLight) 0.12f else 0.06f),
+                            0.45f to Color.Transparent,
+                        ),
                         panelShape,
                     )
                     .clip(panelShape)
