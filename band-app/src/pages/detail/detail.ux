@@ -1,0 +1,68 @@
+<template>
+	<div class="page">
+		<div class="dt-top">
+			<div class="dt-back" @click="goBack"><text class="dt-back-t">‹</text></div>
+			<text class="dt-title">课程详情</text>
+		</div>
+
+		<div class="dt-hero">
+			<div class="dt-line" style="background-color: {{ color }};"></div>
+			<text class="dt-name">{{ name }}</text>
+			<text class="dt-sub">{{ dayText }} · {{ periodText }}</text>
+		</div>
+
+		<div class="dt-row">
+			<text class="dt-k">时间</text>
+			<text class="dt-v">{{ timeText }}</text>
+		</div>
+		<div class="dt-row">
+			<text class="dt-k">教室</text>
+			<text class="dt-v">{{ locationText }}</text>
+		</div>
+		<div class="dt-row">
+			<text class="dt-k">教师</text>
+			<text class="dt-v">{{ teacherText }}</text>
+		</div>
+		<div class="dt-row">
+			<text class="dt-k">周次</text>
+			<text class="dt-v">{{ weekText }}</text>
+		</div>
+
+		<div class="dt-btn" @click="goBack"><text class="dt-btn-t">返回</text></div>
+	</div>
+</template>
+
+<script>
+import router from '@system.router';
+
+export default {
+	private: {
+		name: '课程',
+		color: '#3a7bff',
+		dayText: '',
+		periodText: '',
+		timeText: '—',
+		locationText: '未填写',
+		teacherText: '未填写',
+		weekText: '—'
+	},
+	onInit() {
+		const p = router.getParams() || {};
+		this.name = p.name ? String(p.name) : '课程';
+		this.color = p.color ? String(p.color) : '#3a7bff';
+		this.dayText = p.day ? String(p.day) : '';
+		this.periodText = p.pname ? String(p.pname) : '';
+		this.timeText = p.start && p.end ? String(p.start) + ' - ' + String(p.end) : '—';
+		this.locationText = p.location ? String(p.location) : '未填写';
+		this.teacherText = p.teacher ? String(p.teacher) : '未填写';
+		this.weekText = p.week ? String(p.week) : '—';
+	},
+	onBackPress() {
+		router.back();
+		return true;
+	},
+	goBack() {
+		router.back();
+	}
+};
+</script>

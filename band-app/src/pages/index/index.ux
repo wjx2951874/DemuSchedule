@@ -16,23 +16,23 @@
 
 		<text class="hp-label" if="{{ labelOn }}">{{ labelText }}</text>
 
-		<div class="hp-row" if="{{ r1.on }}">
+		<div class="hp-row" if="{{ r1.on }}" @click="openDetail(r1)">
 			<text class="hp-time" style="color: {{ r1.color }};">{{ r1.start }}</text>
 			<text class="hp-name">{{ r1.name }}</text>
 		</div>
-		<div class="hp-row" if="{{ r2.on }}">
+		<div class="hp-row" if="{{ r2.on }}" @click="openDetail(r2)">
 			<text class="hp-time" style="color: {{ r2.color }};">{{ r2.start }}</text>
 			<text class="hp-name">{{ r2.name }}</text>
 		</div>
-		<div class="hp-row" if="{{ r3.on }}">
+		<div class="hp-row" if="{{ r3.on }}" @click="openDetail(r3)">
 			<text class="hp-time" style="color: {{ r3.color }};">{{ r3.start }}</text>
 			<text class="hp-name">{{ r3.name }}</text>
 		</div>
-		<div class="hp-row" if="{{ r4.on }}">
+		<div class="hp-row" if="{{ r4.on }}" @click="openDetail(r4)">
 			<text class="hp-time" style="color: {{ r4.color }};">{{ r4.start }}</text>
 			<text class="hp-name">{{ r4.name }}</text>
 		</div>
-		<div class="hp-row" if="{{ r5.on }}">
+		<div class="hp-row" if="{{ r5.on }}" @click="openDetail(r5)">
 			<text class="hp-time" style="color: {{ r5.color }};">{{ r5.start }}</text>
 			<text class="hp-name">{{ r5.name }}</text>
 		</div>
@@ -296,7 +296,12 @@ export default {
 				meta: meta,
 				color: c.color || courseColor(c.name),
 				live: isNext,
-				cls: fromTomorrow ? 'tmr' : ''
+				cls: fromTomorrow ? 'tmr' : '',
+				period: r.period,
+				dow: showDow,
+				pname: periodName({ id: r.period, name: r.name }),
+				teacher: c.teacher || '',
+				location: c.location || ''
 			};
 		});
 		this.rows = out;
@@ -308,6 +313,24 @@ export default {
 		this.labelOn = !!(out.length && !this.heroOn);
 		this.emptyOn = !out.length && !this.heroOn;
 		if (!this.rows.length && !this.heroOn) this.emptyText = '课表里还没有课程';
+	},
+	// 课程行点击 → 详情页（时间/教室/教师/周次）
+	openDetail(it) {
+		if (!it || !it.on) return;
+		router.push({
+			uri: 'pages/detail',
+			params: {
+				name: it.name,
+				color: it.color,
+				day: WEEK_NAMES[it.dow] || '',
+				pname: it.pname || '',
+				start: it.start || '',
+				end: it.end || '',
+				location: it.location || '',
+				teacher: it.teacher || '',
+				week: this.weekText || ''
+			}
+		});
 	},
 	openDay() {
 		router.push({ uri: 'pages/day', params: { offset: 0 } });

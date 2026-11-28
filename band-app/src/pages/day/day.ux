@@ -8,7 +8,7 @@
 		<text class="dp-sub">{{ subLabel }}</text>
 
 		<div class="dp-list">
-			<div class="dp-row" for="{{item in rows}}" style="height: {{ rowH }}px;">
+			<div class="dp-row" for="{{item in rows}}" style="height: {{ rowH }}px;" @click="openDetail(item)">
 				<text class="dp-time" style="font-size: {{ fsTime }}px;">{{ item.startText }}</text>
 				<text class="dp-name" style="width: {{ nameW }}px; font-size: {{ fsName }}px;">{{ item.nameText }}</text>
 			</div>
@@ -229,6 +229,10 @@ export default {
 		for (let i = 0; i < arr.length; i++) {
 			arr[i].startText = arr[i].start;
 			arr[i].nameText = arr[i].course ? arr[i].course.name : '自习';
+			arr[i].dow = dow(target);
+			arr[i].pname = arr[i].periodName || ('第' + arr[i].period + '节');
+			arr[i].teacher = arr[i].course ? (arr[i].course.teacher || '') : '';
+			arr[i].location = arr[i].course ? (arr[i].course.location || '') : '';
 		}
 		this.rows = arr;
 		this.layout(list.length);
@@ -239,6 +243,23 @@ export default {
 		if (!item.course) return;
 		this.emptyText = '请在手机端编辑课程';
 		setTimeout(() => { this.emptyText = ''; }, 2000);
+	},
+	openDetail(it) {
+		if (!it) return;
+		router.push({
+			uri: 'pages/detail',
+			params: {
+				name: it.nameText || '课程',
+				color: it.color,
+				day: this.weekdayLabel || '',
+				pname: it.pname || '',
+				start: it.start || '',
+				end: it.end || '',
+				location: it.location || '',
+				teacher: it.teacher || '',
+				week: (this.subLabel || '').split(' · ').pop() || ''
+			}
+		});
 	},
 	goBack() {
 		try {

@@ -1562,3 +1562,33 @@
 }
 .dp-time { width: 52px; height: 18px; margin-left: 8px; font-size: 12px; color: #9aa0ab; }
 .dp-name { width: 92px; height: 20px; margin-left: 2px; font-size: 15px; font-weight: bold; color: #ffffff; }
+
+/* ===== 课程详情页（1.0.42） ===== */
+.dt-top {
+  width: 192px; height: 86px; padding: 44px 12px 0 12px;
+  flex-direction: row; align-items: center;
+}
+.dt-back { width: 40px; height: 34px; justify-content: center; align-items: center; flex-direction: row; }
+.dt-back-t { font-size: 24px; color: #e8e8f0; }
+.dt-title { width: 124px; height: 30px; font-size: 17px; font-weight: bold; color: #ffffff; text-align: center; }
+.dt-hero {
+  width: 168px; height: 96px; margin: 2px 12px 6px 12px; padding: 0;
+  flex-direction: column; align-items: flex-start;
+  background-color: #141821; border-width: 1px; border-color: #2a3140; border-radius: 20px;
+}
+.dt-line { width: 148px; height: 3px; margin: 10px 0 0 10px; border-radius: 2px; }
+.dt-name { width: 148px; height: 34px; margin: 8px 0 0 10px; font-size: 26px; font-weight: bold; color: #ffffff; }
+.dt-sub { width: 148px; height: 18px; margin-left: 10px; font-size: 12px; color: #9aa3b4; }
+.dt-row {
+  width: 168px; height: 40px; margin: 0 12px 4px 12px; padding: 0;
+  flex-direction: row; align-items: center;
+  background-color: #17181c; border-radius: 12px;
+}
+.dt-k { width: 52px; height: 20px; margin-left: 12px; font-size: 12px; color: #8a90a0; }
+.dt-v { width: 98px; height: 20px; font-size: 14px; color: #ffffff; }
+.dt-btn {
+  width: 168px; height: 42px; margin: 8px 12px 0 12px; padding: 0;
+  justify-content: center; align-items: center; flex-direction: row;
+  background-color: #16386e; border-radius: 21px;
+}
+.dt-btn-t { font-size: 16px; color: #ffffff; }
