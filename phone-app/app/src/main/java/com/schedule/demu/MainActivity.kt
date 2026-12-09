@@ -2135,10 +2135,10 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                     tabs = weekTabs,
                     selectedTabIndex = weekType.coerceIn(0, 2),
                     onTabSelected = { weekType = it },
-                    // 轨道/未选中按钮默认取 theme.surface（纯黑），与弹窗 DialogDefaults 底色不一致，
-                    // 会露出一条纯黑横条；这里让轨道跟随弹窗底色，选中态保留 surfaceContainer
+                    // 轨道/未选中按钮默认取 theme.surface（纯黑），玻璃面板上会露出一条纯黑横条；
+                    // 面板本身是 PixelCopy 模糊玻璃，轨道直接透明透出，选中态保留 surfaceContainer
                     colors = TabRowDefaults.tabRowColors(
-                        backgroundColor = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor(),
+                        backgroundColor = Color.Transparent,
                         selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer,
                         contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         selectedContentColor = MiuixTheme.colorScheme.onBackground
