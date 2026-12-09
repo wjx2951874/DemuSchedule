@@ -111,6 +111,7 @@ import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -2133,7 +2134,15 @@ title = "周${dayNames[dow - 1]} · $pLabel",
                 TabRow(
                     tabs = weekTabs,
                     selectedTabIndex = weekType.coerceIn(0, 2),
-                    onTabSelected = { weekType = it }
+                    onTabSelected = { weekType = it },
+                    // 轨道/未选中按钮默认取 theme.surface（纯黑），与弹窗 DialogDefaults 底色不一致，
+                    // 会露出一条纯黑横条；这里让轨道跟随弹窗底色，选中态保留 surfaceContainer
+                    colors = TabRowDefaults.tabRowColors(
+                        backgroundColor = top.yukonga.miuix.kmp.layout.DialogDefaults.backgroundColor(),
+                        selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+                        contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        selectedContentColor = MiuixTheme.colorScheme.onBackground
+                    )
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
