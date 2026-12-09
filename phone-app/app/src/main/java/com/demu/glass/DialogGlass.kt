@@ -99,7 +99,10 @@ fun Modifier.demuGlassDialogSurface(
     snapshot: ImageBitmap?,
     isLight: Boolean,
 ): Modifier {
-    val scrim = if (isLight) Color(0xFFF7F7F7).copy(alpha = 0.68f) else Color(0xFF141414).copy(alpha = 0.62f)
+    // 快照是下层课表的降采样，暖桃/奶油色课程格会把整面板带成棕褐色；
+    // 这里把快照压到低透明度，再用中性深色罩层压住，避免偏暖发闷。
+    val scrim = if (isLight) Color(0xFFF5F5F5).copy(alpha = 0.72f) else Color(0xFF17181B).copy(alpha = 0.80f)
+    val snapshotAlpha = if (isLight) 0.5f else 0.32f
     val border = if (isLight) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.18f)
     val highlight = Brush.verticalGradient(
         0f to Color.White.copy(alpha = if (isLight) 0.16f else 0.09f),
@@ -115,6 +118,7 @@ fun Modifier.demuGlassDialogSurface(
                     dstOffset = IntOffset.Zero,
                     dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                     filterQuality = FilterQuality.Low,
+                    alpha = snapshotAlpha,
                 )
             }
             drawRect(scrim)
