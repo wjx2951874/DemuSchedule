@@ -1988,7 +1988,7 @@ title = "导入课表",
                     }
                 },
                 onClose = { showLogin = false },
-                subtitle = "一个账户，同步你的课表与手环数据"
+                subtitle = "Demu课程表 · 登录后同步课表与手环数据"
             )
         }
     }
