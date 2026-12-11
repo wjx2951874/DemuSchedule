@@ -117,7 +117,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import com.demu.glass.DemuGlassBackdrop
 import com.demu.glass.demuGlassDialogSurface
-import com.demu.glass.rememberDialogBackdropSnapshot
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop as softRememberLayerBackdrop
@@ -204,15 +203,19 @@ fun SheetOverlay(
             contentAlignment = Alignment.BottomCenter
         ) {
             val isLightDialog = MiuixTheme.colorScheme.surface.luminance() > 0.5f
-            val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
+            // 外层只管定位和键盘避让，不画任何东西
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
+            ) {
+            // 玻璃挂在面板本身上：这一层的边界就是面板边界，截图不用再按外距反推偏移
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .demuGlassDialogSurface(
                         androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
-                        snapshot,
                         isLightDialog,
                     )
                     // 只吞掉点击，不做 clickable：clickable 会请求焦点，点空白处就把输入框的焦点抢走，
@@ -250,6 +253,7 @@ fun SheetOverlay(
                 }
                 Spacer(Modifier.height(14.dp))
                 content()
+            }
             }
         }
     }

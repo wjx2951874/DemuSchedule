@@ -693,16 +693,19 @@ private fun DemuSheetDialog(
             // 面板就会被键盘顶出屏幕（表现为弹窗整体上移、标题被裁）。
             val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 12.dp
             val isLightDialog = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface.luminance() > 0.5f
-            val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
+            // 外层只负责外距；玻璃挂在内层，量到的边界才是面板真正的边界
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
+                    // 小米原生弹窗口径：左右 16dp、上下 12dp、圆角 32dp
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+            ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .heightIn(max = panelMaxHeight.coerceAtLeast(180.dp))
                     .demuGlassDialogSurface(
                         RoundedCornerShape(32.dp),
-                        snapshot,
                         isLightDialog,
                     )
                     .clickable(
@@ -745,6 +748,7 @@ private fun DemuSheetDialog(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -773,7 +777,6 @@ private fun SheetToast(
                 .fillMaxWidth(0.84f)
                 .demuGlassDialogSurface(
                     RoundedCornerShape(28.dp),
-                    com.demu.glass.rememberDialogBackdropSnapshot(),
                     isLightDialog2,
                 )
                 .clickable(

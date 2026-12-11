@@ -709,13 +709,11 @@ private fun TimeEditSheet(
 ) {
     var draft by remember(edit) { mutableStateOf(edit.value) }
     val isLightSheet = MiuixTheme.colorScheme.surface.luminance() > 0.5f
-    val snapshot = com.demu.glass.rememberDialogBackdropSnapshot()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .demuGlassDialogSurface(
                 androidx.compose.ui.graphics.RectangleShape,
-                snapshot,
                 isLightSheet,
             ),
     ) {
