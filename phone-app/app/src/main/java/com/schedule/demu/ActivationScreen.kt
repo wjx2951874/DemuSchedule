@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -186,7 +186,7 @@ fun ActivationScreen(
                         .fillMaxSize()
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
                     contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+                ) { InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.onSurface) }
             }
         }
     }
