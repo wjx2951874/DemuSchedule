@@ -62,7 +62,7 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
     // 共享账户 UI：JitPack 独立仓库，改一处三工程跟随
-    implementation('com.github.wjx2951874:demu-account-ui:v1.0.0')
+    implementation('com.github.wjx2951874:demu-account-ui:v1.0.1')
 
     // Compose BOM（HyperFlow beta 官方栈：BOM 2025.06.01 = compose 1.8.x；miuix 0.9.4 已验证组合）
     implementation platform('androidx.compose:compose-bom:2025.06.01')
