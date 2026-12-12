@@ -12,8 +12,8 @@
 | 服务名 | `demu-cloud`（Cloudflare Worker） |
 | API 地址 | **https://api.handemu.com**（自定义域名，国内可访问） |
 | 备用地址 | https://demu-cloud.hdm2951874.workers.dev（workers.dev 域名大陆被墙，仅作备用） |
-| 数据库 | Cloudflare D1 `demu-db`（id: `60a9902b-e489-4524-a233-3fd6837c2944`） |
-| Cloudflare 账号 | Hdm2951874@gmail.com's Account（id: `f7ef343bb134c6856c799e81d43ca14d`） |
+| 数据库 | Cloudflare D1 `demu-db`（实例 id 由本地 wrangler 配置持有，不写进仓库） |
+| Cloudflare 账号 | 账号标识由本地环境持有，不公开记录 |
 | 域名 | `handemu.com`（Spaceship 注册，NS 已切到 Cloudflare：dahlia/lloyd.ns.cloudflare.com，zone active） |
 | 代码位置 | 仓库 `wjx2951874/DemuSchedule` → `demu-cloud/` |
 | 部署方式 | `npx wrangler deploy`（需 CLOUDFLARE_API_TOKEN） |

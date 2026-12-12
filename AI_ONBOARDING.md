@@ -27,10 +27,10 @@
 | 应用名 | Demu课程表 |
 | 包名（双端一致，用户锁定） | `com.schedule.demu` |
 | 版本 | 1.0.0 |
-| GitHub 仓库 | `wjx2951874/DemuSchedule`（**private**，注意大写 D；默认分支 `main`） |
+| GitHub 仓库 | `wjx2951874/DemuSchedule`（**public**；默认分支 `main`） |
 | Release | v1.0.0（CI 每次成功自动 gh release upload 覆盖同 tag assets，页面 https://github.com/wjx2951874/DemuSchedule/releases/tag/v1.0.0 ） |
-| 签名（双端必须一致） | `phone-app/keystore/keystore.jks`，alias `handemu`，store/key 密码 `handemu2026`；`phone-app/keystore.properties` 引用同一 jks；手环端 `band-app/sign/{debug,release}/{private,certificate}.pem` 由同一 jks 导出（互联前提：包名+签名一致） |
-| GitHub 访问 | 用户提供 PAT（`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`，已存 `~/.git-credentials`；`gh` CLI 未登录；`GITHUB_TOKEN` 环境变量无效 401）。调用 GitHub REST 一律：`curl -H "Authorization: token $PAT" ...` |
+| 签名（双端必须一致） | release 签名库与密码不进仓库，改走 GitHub Actions secret（`DEMU_KEYSTORE_BASE64` / `DEMU_KEYSTORE_PASSWORD`，alias `handemu`）；手环端 `band-app/sign/{debug,release}/{private,certificate}.pem` 由同一 jks 导出（互联前提：包名+签名一致） |
+| GitHub 访问 | 凭据只存本机 `~/.git-credentials` 与本地环境，不写进仓库；调用 GitHub REST 用本机已配置的 PAT（不在文档留存明文） |
 | 本机 JDK | Java 11（apt JDK17 会被还原，**不要在本机跑 APK 构建**） |
 | 参考项目 | `wjx2951874/HyperFlow`（**beta 分支**）——安卓端 UI 复刻的唯一蓝本 |
 
@@ -113,9 +113,9 @@ cd band9-schedule
 git add -A && git commit -m "描述性提交信息" && git push origin main
 # CI 自动：sdkmanager platforms;android-37.2 + build-tools;36.0.0 → gradlew assembleDebug/Release → gh release upload
 ```
-查询 CI 结果（PAT 见第 2 节）：
+查询 CI 结果（PAT 从本机环境/凭据读取，不在文档留存）：
 ```bash
-PAT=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
+PAT="${GITHUB_PAT:-}"
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs?per_page=1"
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/actions/runs/{run_id}/jobs"
 curl -s -H "Authorization: token $PAT" "https://api.github.com/repos/wjx2951874/DemuSchedule/releases/tags/v1.0.0"
