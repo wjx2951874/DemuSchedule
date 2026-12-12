@@ -499,6 +499,33 @@ private fun DemuShell(
     }
     val cloudScope = rememberCoroutineScope()
 
+    // 共享账户库适配层：token 现取，资料 / 新 token 变更后回写本地状态与缓存
+    val accountAdapter = remember {
+        DemuAuthAdapter(
+            tokenProvider = { cloudToken },
+            onMeChanged = { me ->
+                cloudAvatar = me.avatar
+                cloudCreatedAt = me.createdAt
+                cloudIsAdmin = me.isAdmin
+                if (me.nickname.isNotBlank()) cloudNickname = me.nickname
+                if (me.username.isNotBlank()) cloudUsername = me.username
+                if (me.email.isNotBlank()) cloudEmail = me.email
+                prefs.edit()
+                    .putString("cloud_avatar", me.avatar)
+                    .putString("cloud_created_at", me.createdAt)
+                    .putString("cloud_nickname", cloudNickname)
+                    .putString("cloud_username", cloudUsername)
+                    .putString("cloud_email", cloudEmail)
+                    .putBoolean("cloud_is_admin", me.isAdmin)
+                    .apply()
+            },
+            onTokenUpdated = { newToken ->
+                cloudToken = newToken
+                prefs.edit().putString("cloud_token", newToken).apply()
+            },
+        )
+    }
+
     // 首次启动（或还没选过学段）弹一次学段向导：学段决定了默认节次与作息形态
     LaunchedEffect(Unit) {
         if (schedule.stage.isBlank() && !prefs.getBoolean("stage_onboarded", false)) showStagePicker = true
@@ -786,32 +813,7 @@ private fun DemuShell(
         context.startActivity(Intent.createChooser(send, "导出课程表 ICS"))
     }
 
-    // 头像：系统相册选图 → 压缩成 data URL（worker 上限 200KB）→ 上传
-    val avatarLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        cloudScope.launch {
-            try {
-                val dataUrl = withContext(Dispatchers.IO) { uriToAvatarDataUrl(context, uri) }
-                if (dataUrl == null) {
-                    toast("读取图片失败")
-                    return@launch
-                }
-                if (dataUrl.length > 200 * 1024) {
-                    toast("图片太大，请换一张（上限 200KB）")
-                    return@launch
-                }
-                val me = CloudApi.updateProfile(cloudToken, avatar = dataUrl)
-                cloudAvatar = me.avatar.ifBlank { dataUrl }
-                prefs.edit().putString("cloud_avatar", cloudAvatar).apply()
-                toast("头像已同步到 Demu 账户")
-            } catch (e: Exception) {
-                toast("头像上传失败：${e.message ?: "网络异常"}")
-            }
-        }
-    }
-
+    var showAiImport by remember { mutableStateOf(false) }
     var showAiImport by remember { mutableStateOf(false) }
     var aiText by remember { mutableStateOf("") }
     var aiPreview by remember { mutableStateOf<ImportResult?>(null) }
@@ -1070,64 +1072,40 @@ private fun DemuShell(
         ) {
             // ---------- 账号（Demu 账户 · 云端会员） ----------
             GroupTitle("Demu账户")
-            Card(Modifier.fillMaxWidth()) {
-                Column {
-                    if (cloudToken.isEmpty()) {
+            val accountProfile = if (cloudToken.isNotEmpty()) {
+                com.demu.account.ui.DemuProfile(
+                    username = cloudUsername,
+                    nickname = cloudNickname,
+                    email = cloudEmail,
+                    avatarUrl = cloudAvatar,
+                    createdAt = cloudCreatedAt,
+                )
+            } else null
+            com.demu.account.ui.DemuAccountCard(
+                profile = accountProfile,
+                loginSubtitle = "邮箱验证码注册，云端同步与会员功能",
+                onClick = { if (cloudToken.isEmpty()) showLogin = true else showAccount = true },
+            )
+            if (cloudToken.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Card(Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = "会员状态",
+                        summary = if (cloudVip)
+                            if (cloudVipExpire > 0) "会员有效期至 ${formatDate(cloudVipExpire)}"
+                            else "会员已开通"
+                        else "未开通会员",
+                        onClick = { showActivate = true },
+                    )
+                }
+                if (cloudIsAdmin) {
+                    Spacer(Modifier.height(8.dp))
+                    Card(Modifier.fillMaxWidth()) {
                         ArrowPreference(
-                            title = "登录 / 注册 Demu 账户",
-                            summary = "邮箱验证码注册，云端同步与会员功能",
-                            onClick = { showLogin = true }
+                            title = "管理后台",
+                            summary = "兑换码 · 概览 · 作废",
+                            onClick = { showAdmin = true },
                         )
-                    } else {
-                        // 登录后：头像 + 昵称 + 会员状态，整行可点进账户二级页
-                        com.demu.account.ui.DemuAccountEntry(
-                            profile = com.demu.account.ui.DemuProfile(
-                                username = cloudUsername,
-                                nickname = cloudNickname,
-                                email = cloudEmail,
-                                avatarUrl = cloudAvatar,
-                                vip = cloudVip,
-                                vipExpire = cloudVipExpire
-                            ),
-                            subtitle = if (cloudVip)
-                                if (cloudVipExpire > 0) "会员有效期至 ${formatDate(cloudVipExpire)} · $cloudEmail"
-                                else "会员已开通 · $cloudEmail"
-                            else "未开通会员 · $cloudEmail",
-                            onClick = { showAccount = true }
-                        )
-                        // 管理后台：账户卡内第二行（细分隔线分隔），仅管理员可见
-                        if (cloudToken.isNotEmpty() && cloudIsAdmin) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .height(0.6.dp)
-                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showAdmin = true }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("管理后台", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        "兑换码 · 概览 · 作废",
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                    )
-                                }
-                                Icon(
-                                    imageVector = MiuixIcons.Regular.ChevronForward,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -1967,7 +1945,7 @@ title = "导入课表",
         ) {
             // 共享账户模块（demu-account-ui）：全屏 Miuix 二级页，表单直铺
             com.demu.account.ui.DemuAccountScreen(
-                api = DemuAuthAdapter,
+                api = accountAdapter,
                 onLoggedIn = { session ->
                     saveCloud(session.token, session.email, session.username, session.nickname)
                     showLogin = false
@@ -2001,53 +1979,28 @@ title = "导入课表",
                 .background(MiuixTheme.colorScheme.surface)
         ) {
             com.demu.account.ui.DemuAccountPage(
+                api = accountAdapter,
                 profile = com.demu.account.ui.DemuProfile(
                     username = cloudUsername,
                     nickname = cloudNickname,
                     email = cloudEmail,
                     avatarUrl = cloudAvatar,
                     createdAt = cloudCreatedAt,
-                    vip = cloudVip,
-                    vipExpire = cloudVipExpire
                 ),
                 onBack = { showAccount = false },
                 onLogout = { showAccount = false; showLogoutConfirm = true },
-                onActivate = { showAccount = false; showActivate = true },
-                onPickAvatar = { avatarLauncher.launch("image/*") },
-                onSendEmailCode = { target, newEmail ->
-                    CloudApi.sendEmailChangeCode(cloudToken, target, newEmail)
+                onSessionExpired = { sessionExpired() },
+                onSessionUpdated = { session ->
+                    cloudToken = session.token
+                    prefs.edit().putString("cloud_token", session.token).apply()
                 },
-                onChangeEmail = { oldCode, newCode, newEmail ->
-                    val me = CloudApi.changeEmail(cloudToken, oldCode, newCode, newEmail)
-                    cloudEmail = me.email
-                    prefs.edit().putString("cloud_email", me.email).apply()
-                    com.demu.account.ui.DemuProfile(
-                        username = cloudUsername,
-                        nickname = cloudNickname,
-                        email = me.email,
-                        avatarUrl = cloudAvatar,
-                        createdAt = cloudCreatedAt,
-                        vip = cloudVip,
-                        vipExpire = cloudVipExpire,
-                    )
-                },
-                onChangePassword = { oldPwd, newPwd ->
-                    val (newToken, msg) = CloudApi.changePassword(cloudToken, oldPwd, newPwd)
-                    cloudToken = newToken
-                    prefs.edit().putString("cloud_token", newToken).apply()
-                    toast(msg)
-                    msg
-                },
-                onUpdateNickname = { name ->
-                    cloudScope.launch {
-                        try {
-                            val me = CloudApi.updateProfile(cloudToken, nickname = name)
-                            cloudNickname = me.nickname.ifBlank { name }
-                            prefs.edit().putString("cloud_nickname", cloudNickname).apply()
-                            toast("昵称已更新")
-                        } catch (e: Exception) {
-                            toast("昵称保存失败：${e.message ?: "网络异常"}")
-                        }
+                extraContent = {
+                    Card(Modifier.fillMaxWidth()) {
+                        ArrowPreference(
+                            title = "会员激活",
+                            summary = "兑换码开通 / 查看会员有效期",
+                            onClick = { showAccount = false; showActivate = true },
+                        )
                     }
                 }
             )

@@ -40,6 +40,7 @@ data class CloudMe(
     val emailVerified: Boolean,
     val createdAt: String,
     val avatar: String = "",
+    val avatarPrevious: String? = null,
     val isAdmin: Boolean = false,
 )
 
@@ -185,6 +186,7 @@ object CloudApi {
             emailVerified = o.optBoolean("email_verified", false),
             createdAt = o.optString("created_at", ""),
             avatar = o.optString("avatar").ifBlank { o.optString("avatarUrl") },
+            avatarPrevious = o.optString("avatar_previous").takeIf { it.isNotBlank() },
             isAdmin = o.optBoolean("is_admin", false),
         )
     }
@@ -206,7 +208,87 @@ object CloudApi {
                 emailVerified = o.optBoolean("email_verified", false),
                 createdAt = o.optString("created_at", ""),
                 avatar = o.optString("avatar", ""),
+                avatarPrevious = o.optString("avatar_previous").takeIf { it.isNotBlank() },
+                isAdmin = false,
             )
+        }
+
+    /** 头像写回：dataUrl 传 null 为清空（旧图入历史）；返回最新账户信息 */
+    suspend fun updateAvatar(token: String, dataUrl: String?): CloudMe =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject()
+            if (dataUrl == null) body.put("avatar", JSONObject.NULL)
+            else body.put("avatar", dataUrl)
+            val (c, t) = rawRequest("PATCH", "$AUTH/api/auth/profile", body.toString(), token)
+            throwIfError(c, t)
+            val o = JSONObject(t)
+            CloudMe(
+                id = o.optLong("id", 0),
+                email = o.optString("email", ""),
+                username = o.optString("username", ""),
+                nickname = o.optString("nickname", ""),
+                emailVerified = o.optBoolean("email_verified", false),
+                createdAt = o.optString("created_at", ""),
+                avatar = o.optString("avatar", ""),
+                avatarPrevious = o.optString("avatar_previous").takeIf { it.isNotBlank() },
+                isAdmin = false,
+            )
+        }
+
+    /** 恢复上一次头像：后端把 avatar_previous 回填为当前头像 */
+    suspend fun restoreAvatar(token: String): CloudMe =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("avatar", "__restore__")
+            val (c, t) = rawRequest("PATCH", "$AUTH/api/auth/profile", body.toString(), token)
+            throwIfError(c, t)
+            val o = JSONObject(t)
+            CloudMe(
+                id = o.optLong("id", 0),
+                email = o.optString("email", ""),
+                username = o.optString("username", ""),
+                nickname = o.optString("nickname", ""),
+                emailVerified = o.optBoolean("email_verified", false),
+                createdAt = o.optString("created_at", ""),
+                avatar = o.optString("avatar", ""),
+                avatarPrevious = o.optString("avatar_previous").takeIf { it.isNotBlank() },
+                isAdmin = false,
+            )
+        }
+
+    /** 用户名占用检测：true=未被占用；不可用 / 格式不符抛异常并带可读 message */
+    suspend fun checkUsername(username: String): Boolean = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("username", username.trim())
+        val (c, t) = rawRequest("POST", "$AUTH/api/auth/check-username", body.toString(), null)
+        if (c in 200..299) {
+            val available = runCatching { JSONObject(t).optBoolean("available", false) }.getOrNull()
+            if (available == true) return@withContext true
+        }
+        val msg = runCatching { JSONObject(t).optString("detail") }.getOrNull()
+        throw CloudException(msg ?: "用户名不可用，请更换")
+    }
+
+    /** 第一步预检：校验邮箱验证码是否正确，不消费验证码；404（老 Worker）直接放过 */
+    suspend fun checkCode(email: String, code: String) = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("email", email.trim()).put("code", code.trim())
+        val (c, t) = rawRequest("POST", "$AUTH/api/auth/check-code", body.toString(), null)
+        if (c == 404) return@withContext
+        throwIfError(c, t)
+    }
+
+    /** 已登录：给当前绑定邮箱发重置验证码，返回提示文案 */
+    suspend fun sendResetCode(token: String): String = withContext(Dispatchers.IO) {
+        val (c, t) = rawRequest("POST", "$AUTH/api/auth/send-reset-code", "{}", token)
+        throwIfError(c, t)
+        runCatching { JSONObject(t).optString("message") }.getOrNull() ?: "验证码已发送到当前邮箱"
+    }
+
+    /** 已登录：邮箱验证码重置密码，返回带新 token 的登录态（旧会话全部失效） */
+    suspend fun resetPasswordByCode(token: String, code: String, password: String): CloudLogin =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("code", code.trim()).put("password", password)
+            val (c, t) = rawRequest("POST", "$AUTH/api/auth/reset-password-by-code", body.toString(), token)
+            throwIfError(c, t)
+            parseLogin(t)
         }
 
     /** 换绑邮箱验证码：target="old" 发到当前邮箱，"new" 发到 newEmail */
