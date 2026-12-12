@@ -814,7 +814,6 @@ private fun DemuShell(
     }
 
     var showAiImport by remember { mutableStateOf(false) }
-    var showAiImport by remember { mutableStateOf(false) }
     var aiText by remember { mutableStateOf("") }
     var aiPreview by remember { mutableStateOf<ImportResult?>(null) }
 
