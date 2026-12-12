@@ -5,7 +5,14 @@ plugins {
 
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
-keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+// 签名优先读 CI 环境变量（DEMU_KEYSTORE_FILE / PASSWORD / ALIAS）；本地兜底读 keystore.properties（不进仓库）
+def envStoreFile = System.getenv("DEMU_KEYSTORE_FILE")
+def envStorePassword = System.getenv("DEMU_KEYSTORE_PASSWORD")
+def envKeyAlias = System.getenv("DEMU_KEYSTORE_ALIAS")
 
 android {
     namespace 'com.schedule.demu'
@@ -20,17 +27,11 @@ android {
     }
 
     signingConfigs {
-        debug {
-            storeFile file(keystoreProperties['debug.store.file'])
-            storePassword keystoreProperties['debug.store.password']
-            keyAlias keystoreProperties['debug.key.alias']
-            keyPassword keystoreProperties['debug.key.password']
-        }
         release {
-            storeFile file(keystoreProperties['release.store.file'])
-            storePassword keystoreProperties['release.store.password']
-            keyAlias keystoreProperties['release.key.alias']
-            keyPassword keystoreProperties['release.key.password']
+            storeFile = file(envStoreFile ?: keystoreProperties['release.store.file'] ?: "../demu-release.jks")
+            storePassword = envStorePassword ?: keystoreProperties['release.store.password']
+            keyAlias = envKeyAlias ?: keystoreProperties['release.key.alias'] ?: "handemu"
+            keyPassword = envStorePassword ?: keystoreProperties['release.key.password']
         }
     }
 

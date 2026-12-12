@@ -34,3 +34,8 @@ phone-app/.kotlin/
 phone-app/build/
 phone-app/app/build/
 .temp_band-app/
+
+# 签名库与签名密码：不进仓库，改走 CI secret / 本地
+phone-app/keystore.properties
+phone-app/keystore/
+*.jks

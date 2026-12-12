@@ -52,8 +52,17 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
 
+      - name: Decode release keystore
+        run: |
+          echo "${{ secrets.DEMU_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/demu-release.jks"
+          ls -la "$GITHUB_WORKSPACE/demu-release.jks"
+
       - name: Build APK (debug + release)
         working-directory: phone-app
+        env:
+          DEMU_KEYSTORE_FILE: ${{ github.workspace }}/demu-release.jks
+          DEMU_KEYSTORE_PASSWORD: ${{ secrets.DEMU_KEYSTORE_PASSWORD }}
+          DEMU_KEYSTORE_ALIAS: handemu
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug assembleRelease
