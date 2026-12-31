@@ -42,6 +42,8 @@ data class CloudMe(
     val avatar: String = "",
     val avatarPrevious: String? = null,
     val isAdmin: Boolean = false,
+    /** /me 校验通过后回发的新令牌（滑动续期），落地后替换本地旧 token；没有则保持原样 */
+    val token: String? = null,
 )
 
 object CloudApi {
@@ -188,6 +190,7 @@ object CloudApi {
             avatar = o.optString("avatar").ifBlank { o.optString("avatarUrl") },
             avatarPrevious = o.optString("avatar_previous").takeIf { it.isNotBlank() },
             isAdmin = o.optBoolean("is_admin", false),
+            token = o.optString("token").ifBlank { null },
         )
     }
 
