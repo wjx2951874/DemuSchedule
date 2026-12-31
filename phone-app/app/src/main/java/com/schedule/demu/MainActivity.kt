@@ -538,7 +538,10 @@ private fun DemuShell(
             // 云端说 token 已失效：本地仍留着 token 会出现「界面显示已登录、同步却提示未登录」的撕裂
             if (e is CloudAuthExpired) tokenInvalid = true
         }.onSuccess { me ->
-            applyRenewedToken(me)
+            me.token?.takeIf { it.isNotBlank() }?.let {
+                cloudToken = it
+                prefs.edit().putString("cloud_token", it).apply()
+            }
             cloudAvatar = me.avatar
             cloudCreatedAt = me.createdAt
             cloudIsAdmin = me.isAdmin
@@ -570,14 +573,6 @@ private fun DemuShell(
         }
     }
 
-    /** /me 回发了新令牌就就地替换，实现滑动续期，正常使用不再被有效期踢下线。 */
-    fun applyRenewedToken(me: CloudMe) {
-        me.token?.takeIf { it.isNotBlank() }?.let {
-            cloudToken = it
-            prefs.edit().putString("cloud_token", it).apply()
-        }
-    }
-
     fun saveCloud(token: String, email: String, username: String, nickname: String) {
         cloudToken = token; cloudEmail = email; cloudUsername = username; cloudNickname = nickname
         prefs.edit().putString("cloud_token", token).putString("cloud_email", email)
@@ -586,7 +581,10 @@ private fun DemuShell(
         cloudScope.launch {
             try {
                 val me = CloudApi.me(token)
-                applyRenewedToken(me)
+                me.token?.takeIf { it.isNotBlank() }?.let {
+                    cloudToken = it
+                    prefs.edit().putString("cloud_token", it).apply()
+                }
                 cloudAvatar = me.avatar
                 cloudCreatedAt = me.createdAt
                 if (cloudNickname.isBlank() && me.nickname.isNotBlank()) cloudNickname = me.nickname
