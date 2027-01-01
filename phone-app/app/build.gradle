@@ -16,7 +16,12 @@ def envKeyAlias = System.getenv("DEMU_KEYSTORE_ALIAS")
 
 android {
     namespace 'com.schedule.demu'
-    compileSdk 37
+    // Miuix 0.9.5 传递引入 androidx.compose.ui 1.13.0-rc01，AAR 元数据要求 compileSdk >= 37.1
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId "com.schedule.demu"
@@ -73,10 +78,14 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
-    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
-    implementation 'top.yukonga.miuix.kmp:miuix-preference-android:0.9.4'
-    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4'
-    implementation 'top.yukonga.miuix.kmp:miuix-icons-android:0.9.4'
+    // Miuix 0.9.5-rc02：保留 Regular 图标体系（rc03 起换 Symbol），同时提供官方玻璃材质
+    def miuixVersion = '0.9.5-rc02'
+    implementation "top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-blur-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-icons-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-material-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion"
 
     // 弹窗兜底返回分发器（HyperFlow beta31 根治 miuix 菜单闪退：OverlaySpinnerPreference 等
     // 提层后需要 LocalNavigationEventDispatcherOwner 兜底，否则点击即崩）
