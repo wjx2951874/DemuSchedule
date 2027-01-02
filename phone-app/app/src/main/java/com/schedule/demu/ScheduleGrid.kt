@@ -370,7 +370,7 @@ fun ScheduleSettingsDialog(
                         )
                     }
                     Icon(
-                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).ChevronForward,
+                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward,
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
@@ -520,7 +520,7 @@ fun TodayTabContent(
                     style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
                 ) {
                     Icon(
-                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).ChevronBackward,
+                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronBackward,
                         contentDescription = "前一天",
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                         modifier = Modifier.size(20.dp),
@@ -560,7 +560,7 @@ fun TodayTabContent(
                     style = DemuGlassStyle(edge = 4.dp, depth = 5.dp, tintAlpha = 0.12f),
                 ) {
                     Icon(
-                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).ChevronForward,
+                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward,
                         contentDescription = "后一天",
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                         modifier = Modifier.size(20.dp),

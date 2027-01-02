@@ -1139,7 +1139,7 @@ private fun DemuShell(
                         )
                     }
                     Icon(
-                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).ChevronForward,
+                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward,
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
@@ -1518,10 +1518,10 @@ private fun DemuShell(
     }
     val tabIcons = pageOrder.map {
         when (it) {
-            PAGE_TODAY -> rememberMiuixIcon(MiuixIcons.Symbol.Regular).Home
-            PAGE_COURSE -> rememberMiuixIcon(MiuixIcons.Symbol.Regular).GridView
-            PAGE_DEVICE -> rememberMiuixIcon(MiuixIcons.Symbol.Regular).SearchDevice
-            else -> rememberMiuixIcon(MiuixIcons.Symbol.Regular).Settings
+            PAGE_TODAY -> rememberMiuixIcon(MiuixIcons.Symbol.Home
+            PAGE_COURSE -> rememberMiuixIcon(MiuixIcons.Symbol.GridView
+            PAGE_DEVICE -> rememberMiuixIcon(MiuixIcons.Symbol.SearchDevice
+            else -> rememberMiuixIcon(MiuixIcons.Symbol.Settings
         }
     }
     val tabItems: List<Pair<ImageVector, String>> = tabIcons.zip(tabTitles)
@@ -1595,7 +1595,7 @@ private fun DemuShell(
                                             )
                                     )
                                     Icon(
-                                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).More,
+                                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.More,
                                         contentDescription = "更多",
                                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                         modifier = Modifier
@@ -1668,15 +1668,15 @@ private fun DemuShell(
                                         .clip(menuShape)
                                         .padding(vertical = 8.dp)
                                 ) {
-                                        CourseMenuItem("导入课表", rememberMiuixIcon(MiuixIcons.Symbol.Regular).Import) {
+                                        CourseMenuItem("导入课表", rememberMiuixIcon(MiuixIcons.Symbol.Import) {
                                             showCourseMenu = false
                                             showImportMenu = true
                                         }
-                                        CourseMenuItem("导出 JSON", rememberMiuixIcon(MiuixIcons.Symbol.Regular).ConvertFile) {
+                                        CourseMenuItem("导出 JSON", rememberMiuixIcon(MiuixIcons.Symbol.ConvertFile) {
                                             showCourseMenu = false
                                             exportJson(schedule)
                                         }
-                                        CourseMenuItem("导出 ICS", rememberMiuixIcon(MiuixIcons.Symbol.Regular).ConvertFile) {
+                                        CourseMenuItem("导出 ICS", rememberMiuixIcon(MiuixIcons.Symbol.ConvertFile) {
                                             showCourseMenu = false
                                             exportIcs(schedule)
                                         }
@@ -1689,15 +1689,15 @@ private fun DemuShell(
                                                     MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                                                 )
                                         )
-                                        CourseMenuItem("课表设置", rememberMiuixIcon(MiuixIcons.Symbol.Regular).Settings) {
+                                        CourseMenuItem("课表设置", rememberMiuixIcon(MiuixIcons.Symbol.Settings) {
                                             showCourseMenu = false
                                             showScheduleSettings = true
                                         }
-                                        CourseMenuItem("节次时间", rememberMiuixIcon(MiuixIcons.Symbol.Regular).Timer) {
+                                        CourseMenuItem("节次时间", rememberMiuixIcon(MiuixIcons.Symbol.Timer) {
                                             showCourseMenu = false
                                             showPeriods = true
                                         }
-                                        CourseMenuItem("清空课程表", rememberMiuixIcon(MiuixIcons.Symbol.Regular).Delete, danger = true) {
+                                        CourseMenuItem("清空课程表", rememberMiuixIcon(MiuixIcons.Symbol.Delete, danger = true) {
                                             showCourseMenu = false
                                             showClear = true
                                         }
