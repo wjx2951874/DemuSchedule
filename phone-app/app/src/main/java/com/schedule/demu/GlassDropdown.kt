@@ -41,7 +41,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -175,7 +175,7 @@ fun GlassSpinnerPreference(
                         )
                         if (i == selectedIndex) {
                             Icon(
-                                imageVector = MiuixIcons.Regular.Ok,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Regular).Ok,
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),

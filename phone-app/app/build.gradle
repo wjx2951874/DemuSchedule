@@ -27,7 +27,7 @@ android {
         applicationId "com.schedule.demu"
         minSdk 33
         targetSdk 36
-        versionCode 41
+        versionCode 42
         versionName "1.1.0-beta31"
     }
 
@@ -67,7 +67,7 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
     // 共享账户 UI：JitPack 独立仓库，改一处三工程跟随
-    implementation('com.github.wjx2951874:demu-account-ui:v1.0.2')
+    implementation('com.github.wjx2951874:demu-account-ui:v1.0.3')
 
     // Compose BOM（HyperFlow beta 官方栈：BOM 2025.06.01 = compose 1.8.x；miuix 0.9.4 已验证组合）
     implementation platform('androidx.compose:compose-bom:2025.06.01')
@@ -78,12 +78,12 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
-    // Miuix 0.9.5-rc02：保留 Regular 图标体系（rc03 起换 Symbol），同时提供官方玻璃材质
-    def miuixVersion = '0.9.5-rc02'
+    // Miuix 0.9.5-rc08：保留 Regular 图标体系（rc03 起换 Symbol），同时提供官方玻璃材质
+    def miuixVersion = '0.9.5-rc08'
     implementation "top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion"
     implementation "top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion"
     implementation "top.yukonga.miuix.kmp:miuix-blur-android:$miuixVersion"
-    implementation "top.yukonga.miuix.kmp:miuix-icons-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion"
     implementation "top.yukonga.miuix.kmp:miuix-material-android:$miuixVersion"
     implementation "top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion"
 
