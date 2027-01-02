@@ -175,7 +175,7 @@ fun GlassSpinnerPreference(
                         )
                         if (i == selectedIndex) {
                             Icon(
-                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),

@@ -1139,7 +1139,7 @@ private fun DemuShell(
                         )
                     }
                     Icon(
-                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward,
+                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
@@ -1595,7 +1595,7 @@ private fun DemuShell(
                                             )
                                     )
                                     Icon(
-                                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.More,
+                                        imageVector = rememberMiuixIcon(MiuixIcons.Symbol.More),
                                         contentDescription = "更多",
                                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                         modifier = Modifier
